@@ -899,6 +899,12 @@ def _get_voter_weights() -> dict:
 
 
 # ── V6 UPGRADE: Time-Decaying Stop ──────────────────────────────────────────
+# When the judge returns no direction in bot mode, the old code derived one
+# from a 5-signal indicator vote. backtest.py measured that rule losing on 5 of
+# 5 assets versus buy-and-hold (see the block in _autotrader_loop for numbers).
+# V3 now abstains. Flip to True to restore the old behavior.
+DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS = False
+
 BREAKEVEN_TRIGGER_PCT = 0.3
 
 def _time_decay_stop(hard_stop_pct: float, age_seconds: int, max_hold_seconds: int) -> float:
@@ -1968,7 +1974,31 @@ async def _autotrader_loop():
                         confidence = max(50, min(58, result.get('quant', {}).get('confidence', 55)))
                         print(f"  {asset_name}: USING quant direction {direction}")
                     else:
-                        # Last resort: simple indicator consensus
+                        # Last resort: simple indicator consensus.
+                        #
+                        # MEASURED 2026-12-04 by backtest.py over ~2 years of
+                        # real hourly history, after costs. This exact rule,
+                        # versus simply holding:
+                        #     SPY  -28.6% vs +22.5%   Sharpe -1.01
+                        #     NVDA -30.9% vs +16.5%   Sharpe -0.13
+                        #     BTC  -88.3% vs -51.0%   Sharpe -2.20  (hit rate
+                        #                              24.5% over 1722 trades)
+                        #     ETH  -92.2% vs -59.5%   Sharpe -1.63
+                        #     SOL  -84.3% vs -68.5%   Sharpe -0.86
+                        # Losing on 5 of 5 assets across equities and crypto is
+                        # not noise. A 5-signal trend vote at 100% exposure in a
+                        # choppy market buys every bounce, sells every dip, and
+                        # pays the spread each time.
+                        #
+                        # So V3 now ABSTAINS instead of deriving a direction.
+                        # When the judge has no opinion, flat is the correct
+                        # position -- not a coin flip dressed up as a consensus.
+                        #
+                        # V2 deliberately keeps the old behavior: it is the
+                        # untouched reference baseline, and changing it would
+                        # silently redefine what every V2-vs-V3 comparison
+                        # means. Set DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS=True
+                        # to restore the old V3 behavior.
                         ind_data = result.get('ind', {})
                         score_buy = sum([
                             1 if ind_data.get('macd_hist', 0) > 0 else -1,
@@ -1977,6 +2007,14 @@ async def _autotrader_loop():
                             1 if ind_data.get('supertrend_bull', False) else -1,
                             1 if ind_data.get('kalman_trend', 0) > 0 else -1,
                         ])
+                        if pipe_version >= 3 and not DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS:
+                            msg = (f"{asset_name}: ABSTAIN — judge gave no direction and the "
+                                   f"indicator-consensus fallback is a measured loser "
+                                   f"(-29% to -92% vs buy-and-hold on 5/5 assets). Staying flat.")
+                            print(f"  {msg}")
+                            cycle_summary.append(f"{asset_name}: abstain (no judge direction)")
+                            forensic_log.log_event_simple('abstain_no_direction', asset_name, msg)
+                            continue
                         direction = 'BUY' if score_buy > 0 else 'SELL'
                         confidence = 52
                         print(f"  {asset_name}: DERIVED {direction} (indicator score={score_buy}/5)")
