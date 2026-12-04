@@ -156,6 +156,8 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <a href="bot?brain=shadow" target="_blank" style="font-size:7px;color:#00e5ff;margin-left:6px">OPEN 2ND DASHBOARD ↗</a>
       <span id="b-vscore" style="font-size:7px;color:var(--cyan);margin-left:auto"></span>
     </div>
+    <div style="font-size:9px;color:var(--yellow);padding:3px 14px" id="b-alltime">ALL-TIME: —</div>
+    <div style="font-size:9px;padding:3px 14px;color:var(--muted)" id="b-edge">EDGE CHECK: loading…</div>
     <div style="font-size:8px;color:var(--muted);padding:2px 14px" id="b-v6info">V6 upgrades active</div>
     <div style="font-size:8px;padding:2px 14px" id="b-sentry-panel">Sentry: idle</div>
     <div class="ctrl-row" style="margin-top:4px">
@@ -519,6 +521,15 @@ async function bRefresh() {
       vsEl.textContent = txt;
     }
     // V6: Voter weights + market intelligence
+    // All-time stats: ONE win definition (pnl > 0). REAL counts open positions
+    // at mark-to-market; CLOSED is the old headline-style number.
+    const atEl = document.getElementById('b-alltime');
+    if (atEl && d.all_time) {
+      const a = d.all_time, f = v => (v === null || v === undefined) ? '—' : v;
+      atEl.textContent = `ALL-TIME: REAL win ${f(a.win_rate_real)}% | CLOSED win ${f(a.win_rate_closed)}% `
+        + `(${a.wins}W/${a.losses}L/${a.flat}F of ${a.closed_trades}) | PROFIT FACTOR ${f(a.profit_factor)} | `
+        + `EXPECTANCY $${f(a.expectancy_usd)}/trade | avg win $${f(a.avg_win_usd)} vs avg loss $${f(a.avg_loss_usd)}`;
+    }
     const vwEl = document.getElementById('b-v6info');
     if (vwEl) {
       let v6 = '';
@@ -798,6 +809,21 @@ function resetFeatures() {
   localStorage.setItem('um_features', JSON.stringify(_featuresState));
   renderFeaturesPanel();
 }
+
+// Edge check: is the win rate real edge or a lucky sample? (95% intervals)
+async function bEdge() {
+  const el = document.getElementById('b-edge'); if (!el) return;
+  try {
+    const r = await fetch(`${backendUrl}/edge/report`, {signal:AbortSignal.timeout(20000)});
+    const d = await r.json(); const m = SHADOW_VIEW ? d.shadow : d.main;
+    if (!m || !m.n) { el.textContent = 'EDGE CHECK: no trades yet'; return; }
+    const ci = a => (a && a[0] !== null) ? `${a[0]}–${a[1]}` : '—';
+    el.textContent = `EDGE CHECK (${m.n} trades): win ${m.win_rate_real}% [95%: ${ci(m.win_rate_95ci)}] | `
+      + `need ${m.breakeven_win_rate ?? '—'}% to break even | expectancy $${m.expectancy_usd}/trade [${ci(m.expectancy_95ci)}] | ${m.verdict}`;
+    el.style.color = m.verdict.startsWith('EDGE') ? '#00e676' : m.verdict.startsWith('NEG') ? '#ff1744' : '#ffd600';
+  } catch(e) { el.textContent = 'EDGE CHECK: unavailable'; }
+}
+bEdge(); setInterval(bEdge, 60000);
 
 // Init
 loadFeaturesRegistry();

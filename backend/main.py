@@ -5162,6 +5162,29 @@ async def autotrader_v2_status():
     }
 
 
+@app.get("/edge/report")
+async def edge_report_endpoint():
+    """Is each book's win rate real edge or a lucky sample? Uses the bot's own
+    trades: closed P&L plus open positions marked to market, with confidence
+    intervals. Verdict is EDGE only when the pessimistic end of expectancy is > 0."""
+    from edge_report import report
+    out = {}
+    for name, eng in (('main', get_trading_engine()), ('shadow', get_shadow_engine()),
+                      ('v2_dashboard', get_v2_engine())):
+        open_p = []
+        for p in [p for p in eng.positions.values() if p.status == 'open']:
+            try:
+                pr = (await fetch_current_price(p.asset)).get('price', 0)
+            except Exception:
+                pr = 0
+            if pr:
+                open_p.append((pr - p.entry_price) / p.entry_price
+                              * (1 if p.direction == 'BUY' else -1) * p.size)
+        out[name] = report([t.get('pnl', 0) for t in eng._trade_log], open_p)
+    out['_main_brain'] = f"V{_autotrader.get('pipeline_version', 3)}"
+    return out
+
+
 @app.get("/autotrader/status")
 async def autotrader_status():
     engine = get_trading_engine()
