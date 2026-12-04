@@ -33,7 +33,7 @@ from correlation_engine import get_correlation_summary
 from cluster_engine import assign_cluster
 from alert_engine import scan_for_alerts, get_latest_alerts
 from telegram_bot import send_prediction, send_scanner_summary
-from trading_engine import get_engine as get_trading_engine, TradingEngine, Position
+from trading_engine import get_engine as get_trading_engine, TradingEngine, Position, breakeven_offset_pct
 from dataclasses import asdict as _pos_asdict
 from portfolio import scan_portfolio
 from calibration import calibrate_confidence
@@ -2112,7 +2112,12 @@ async def _autotrader_loop():
                     max_hold_seconds = int(float(_autotrader.get('time_decay_hours', 7.0)) * 3600)
 
                     # V6: BREAKEVEN STOP — once position was green by +0.3%, can never turn red
-                    if peak_pnl >= BREAKEVEN_TRIGGER_PCT and pnl_pct <= 0:
+                    # Fee-aware for V3: "break-even" at pnl<=0 nets -fees, i.e. a booked
+                    # LOSS on a trade that was green. V3 arms once the peak clears
+                    # cost+trigger and exits while still net-positive. V2 unchanged.
+                    _v3_be = int(_autotrader.get('pipeline_version', 3) or 3) >= 3
+                    _be_off = breakeven_offset_pct(asset_name) if _v3_be else 0.0
+                    if peak_pnl >= BREAKEVEN_TRIGGER_PCT + _be_off and pnl_pct <= _be_off:
                         print(f"  {asset_name}: BREAKEVEN STOP — was +{peak_pnl:.2f}%, now {pnl_pct:+.2f}%")
                         close_result = await engine.close_position(current_pos.id, price, 'breakeven_stop')
                         be_pnl = close_result.get('pnl', 0)
@@ -2377,6 +2382,8 @@ async def _autotrader_loop():
                     pos_id = pos_data.get('id', '')
                     if pos_id and pos_id in engine.positions:
                         engine.positions[pos_id].entry_confidence = confidence
+                        if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
+                            engine.positions[pos_id].fee_aware_be = True
                     _autopsy = {
                         "judge": {
                             "primary_reason": result.get('primary_reason'),
