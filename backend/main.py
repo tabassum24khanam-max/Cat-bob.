@@ -913,6 +913,10 @@ def _get_voter_weights() -> dict:
 # V3 now abstains. Flip to True to restore the old behavior.
 DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS = False
 
+# Mark-to-market drawdown breaker (V3). See the block in _autotrader_loop.
+MTM_DD_LIMIT_PCT = 8.0     # flatten if equity incl. open positions drops this far below peak
+MTM_PAUSE_HOURS = 12.0     # then stand aside this long
+
 BREAKEVEN_TRIGGER_PCT = 0.3
 
 def _time_decay_stop(hard_stop_pct: float, age_seconds: int, max_hold_seconds: int) -> float:
@@ -1805,7 +1809,61 @@ async def _autotrader_loop():
 
         cycle_summary = []
 
-        for asset_name in _autotrader['assets']:
+        # ── MARK-TO-MARKET DRAWDOWN BREAKER (V3) ────────────────────────────
+        # The daily breaker above only sees REALIZED P&L. A strategy that
+        # banks small wins and holds losers open can show a near-100% win rate
+        # while the account is deep underwater -- the exit lab measured exactly
+        # that: a no-stop scalp showed 97.7% win rate on BTC with a 59% drop in
+        # mark-to-market equity. This breaker watches equity INCLUDING open
+        # positions at current prices. If it falls more than MTM_DD_LIMIT_PCT
+        # below its peak, it flattens everything and stands aside for
+        # MTM_PAUSE_HOURS. In the same lab this cut BTC's loss from -392% to
+        # -64% and NVDA's from -32% to -14%. V2 is untouched.
+        _mtm_paused = False
+        if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
+            try:
+                _now = int(time.time())
+                if _now < _autotrader.get('_mtm_pause_until', 0):
+                    _mtm_paused = True
+                    _left_h = (_autotrader['_mtm_pause_until'] - _now) / 3600
+                    cycle_summary.append(f"MTM BREAKER: standing aside {_left_h:.1f}h more")
+                else:
+                    _unreal = 0.0
+                    for _p in [p for p in engine.positions.values() if p.status == 'open']:
+                        _pr = (await fetch_current_price(_p.asset)).get('price', 0)
+                        if _pr:
+                            _unreal += ((_pr - _p.entry_price) / _p.entry_price
+                                        * (1 if _p.direction == 'BUY' else -1) * _p.size)
+                    _mtm = engine._equity + _unreal
+                    _peak = max(_autotrader.get('_mtm_peak', 0) or 0, _mtm)
+                    _autotrader['_mtm_peak'] = _peak
+                    _mdd = (_peak - _mtm) / _peak * 100 if _peak > 0 else 0
+                    if _mdd >= MTM_DD_LIMIT_PCT:
+                        _closed_n, _closed_pnl = 0, 0.0
+                        for _p in [p for p in engine.positions.values() if p.status == 'open']:
+                            _pr = (await fetch_current_price(_p.asset)).get('price', 0) or _p.entry_price
+                            _r = await engine.close_position(_p.id, _pr, 'mtm_breaker')
+                            _closed_n += 1; _closed_pnl += _r.get('pnl', 0)
+                            forensic_log.log_trade_close(_p.asset, _p.direction, _p.entry_price, _pr,
+                                _r.get('pnl', 0), 'mtm_breaker',
+                                hold_seconds=_now - _p.entry_time, was_correct=_r.get('pnl', 0) > 0)
+                        _autotrader['_mtm_pause_until'] = _now + int(MTM_PAUSE_HOURS * 3600)
+                        # reset the peak to post-flatten equity so the next run
+                        # is measured from where we actually stand
+                        _autotrader['_mtm_peak'] = engine._equity
+                        _mtm_paused = True
+                        _msg = (f"MTM DRAWDOWN BREAKER: equity incl. open positions fell {_mdd:.1f}% "
+                                f"from peak ${_peak:,.0f} (limit {MTM_DD_LIMIT_PCT}%). Flattened "
+                                f"{_closed_n} positions (${_closed_pnl:+,.2f}); standing aside "
+                                f"{MTM_PAUSE_HOURS}h.")
+                        print(f"🛑 {_msg}")
+                        forensic_log.log_event_simple('mtm_breaker', '*', _msg)
+                        cycle_summary.append(_msg)
+                        asyncio.create_task(send_message(f"🛑 {_msg}"))
+            except Exception as _be:
+                forensic_log.log_error('*', 'mtm_breaker', str(_be)[:150])
+
+        for asset_name in (_autotrader['assets'] if not _mtm_paused else []):
             try:
                 if my_gen != _autotrader['_run_generation']:
                     break  # superseded by a newer START -- abandon this cycle
@@ -4698,6 +4756,8 @@ async def autotrader_start(req: AutotraderStartRequest):
     # a full RESET ALL).
     engine.daily_pnl = 0.0
     engine.daily_trades = 0
+    _autotrader['_mtm_peak'] = engine._equity
+    _autotrader['_mtm_pause_until'] = 0
     # Orphan cleanup: close any carried-over positions for assets no longer selected
     for _p in list(engine.positions.values()):
         if _p.status == 'open' and _p.asset not in valid_assets:
