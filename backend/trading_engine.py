@@ -25,6 +25,11 @@ _pos_id_counter = itertools.count()
 # round trip is a material share of the edge and must be in the baseline.
 ROUND_TRIP_COST_BPS = {'crypto': 12, 'stock': 5, 'macro': 6}
 
+def breakeven_offset_pct(asset: str) -> float:
+    """Price move (%) needed for a close to be NET positive: round-trip cost
+    plus a 0.05% cushion for slippage on the stop fill itself."""
+    return ROUND_TRIP_COST_BPS.get(get_asset_type(asset), 6) / 100.0 + 0.05
+
 # D10: Safety Controls — V4: raised floors, quality-first philosophy
 MAX_POSITIONS = 10
 MAX_DAILY_LOSS_PCT = 5.0
@@ -52,6 +57,11 @@ class Position:
     paper: bool = True
     entry_confidence: int = 0
     stop_breach_count: int = 0  # anti-wick-out: a stop must stay breached across checks, not flicker
+    # Fee-aware break-even (set True by V3 only). A "break-even" stop at the
+    # exact entry price nets -round_trip_cost after fees, so every one of
+    # them was booked as a LOSS. With this on, the break-even stop sits at
+    # entry + cost + 0.05% so it locks a small NET win instead.
+    fee_aware_be: bool = False
 
 class TradingEngine:
     def __init__(self):
@@ -208,6 +218,8 @@ class TradingEngine:
     def check_exit(self, pos: Position, current_price: float) -> dict:
         """Decide whether to stay or exit a position."""
         trail_pct = pos.trailing_stop_pct or 0.5
+        # Break-even offset in %: 0 keeps the old exact-entry behavior (V2).
+        be_off = (breakeven_offset_pct(pos.asset) if pos.fee_aware_be else 0.0)
 
         if pos.direction == 'BUY':
             pnl_pct = (current_price - pos.entry_price) / pos.entry_price * 100
@@ -215,8 +227,8 @@ class TradingEngine:
             trailing_stop = pos.highest_price * (1 - trail_pct / 100)
 
             # Break-even: once profit >= trail_pct, move SL to entry (protect capital)
-            if pnl_pct >= trail_pct and pos.stop_loss < pos.entry_price:
-                pos.stop_loss = pos.entry_price
+            if pnl_pct >= trail_pct and pos.stop_loss < pos.entry_price * (1 + be_off / 100):
+                pos.stop_loss = pos.entry_price * (1 + be_off / 100)
 
             # Profit ratchet: once up 2x trail, lock in 1x trail profit
             if pnl_pct >= trail_pct * 2:
@@ -241,8 +253,8 @@ class TradingEngine:
             pos.lowest_price = min(pos.lowest_price, current_price)
             trailing_stop = pos.lowest_price * (1 + trail_pct / 100)
 
-            if pnl_pct >= trail_pct and pos.stop_loss > pos.entry_price:
-                pos.stop_loss = pos.entry_price
+            if pnl_pct >= trail_pct and pos.stop_loss > pos.entry_price * (1 - be_off / 100):
+                pos.stop_loss = pos.entry_price * (1 - be_off / 100)
 
             if pnl_pct >= trail_pct * 2:
                 lock_price = pos.entry_price * (1 - trail_pct / 100)
