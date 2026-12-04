@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>ULTRAMAX BOT — Autonomous Trading</title>
+<title>V3.5 — ULTRAMAX</title>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.7/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -93,9 +93,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 <div class="app">
   <!-- Header -->
   <div class="hdr">
-    <div class="logo">ULTRAMAX BOT</div>
+    <div class="logo">ULTRAMAX V3.5</div>
     <a href="/" class="nav-btn">PREDICT MODE</a>
-    <a href="/bot2" class="nav-btn" style="color:#ffd600;border-color:#ffd600">V2 DASHBOARD ↗</a>
+    <a href="/v2o/bot" class="nav-btn" style="color:#ffd600;border-color:#ffd600" title="The original V3 code, frozen, running separately with its own book">V2 FROZEN ORIGINAL ↗</a>
+    <a href="/bot2" class="nav-btn" style="color:#ffd600;border-color:#ffd600">BOT/HYBRID DASHBOARD ↗</a>
     <button class="nav-btn" onclick="openFeatures()" style="color:#ab47bc;border-color:#ab47bc">FEATURES</button>
     <div class="status-badge" id="b-badge" style="background:var(--dim);color:var(--muted)">STOPPED</div>
   </div>
@@ -143,7 +144,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     </div>
     <div class="ctrl-row" style="margin-top:6px;gap:10px">
       <span style="font-size:7px;color:var(--muted)">BRAIN:</span>
-      <button class="int-btn active" id="b-v3-btn" onclick="bSetVersion(3,this)">V3 NEW BRAIN</button>
+      <button class="int-btn active" id="b-v3-btn" onclick="bSetVersion(3,this)">V3.5 (EXPERIMENT)</button>
       <button class="int-btn" id="b-v2-btn" onclick="bSetVersion(2,this)">V2.4 CLASSIC</button>
       <label style="font-size:7px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-left:8px">
         <input type="checkbox" id="b-compare-chk" onchange="localStorage.setItem('um_compare', this.checked?'1':'0')">
@@ -512,7 +513,7 @@ async function bRefresh() {
     // Brain version + V3-vs-V2 comparison scoreboard
     const vsEl = document.getElementById('b-vscore');
     if (vsEl && d.pipeline_version !== undefined) {
-      let txt = `ACTIVE: V${d.pipeline_version}`;
+      let txt = `ACTIVE: ${d.pipeline_version >= 3 ? 'V3.5' : 'V2.4 CLASSIC'}`;
       const sb = d.version_scoreboard;
       if (sb && (sb.v3.resolved > 0 || sb.v2.resolved > 0)) {
         const f = s => `${s.win_rate}% (${s.wins}W/${s.losses}L, avg ${s.avg_return_pct >= 0 ? '+' : ''}${s.avg_return_pct}%)`;

@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>ULTRAMAX v4 — Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.7/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root {
+  --bg: #04080f;
+  --surface: #080e1a;
+  --border: rgba(0,229,255,.12);
+  --cyan: #00e5ff;
+  --green: #00e676;
+  --red: #ff1744;
+  --yellow: #ffd600;
+  --muted: #2d4d6e;
+  --dim: #1a3a5c;
+  --text: #c8e0f4;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Space Mono', monospace; }
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Bebas+Neue&display=swap');
+
+.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* Header */
+.hdr { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; flex-wrap: wrap; }
+.logo { font-family: 'Bebas Neue'; font-size: 18px; letter-spacing: 3px; color: var(--cyan); }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+.status-dot.on { background: var(--green); box-shadow: 0 0 5px var(--green); }
+.status-dot.idle { background: var(--yellow); animation: blink 2s infinite; }
+.status-txt { font-size: 8px; color: var(--muted); flex: 1; }
+.key-btn { background: none; border: 1px solid var(--border); color: var(--cyan); font-family: 'Space Mono'; font-size: 7px; padding: 3px 8px; border-radius: 3px; cursor: pointer; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* Asset tabs */
+.tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; overflow-x: auto; }
+.tab { padding: 7px 14px; font-size: 9px; letter-spacing: 1px; border: none; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tab.active { color: var(--cyan); border-bottom: 2px solid var(--cyan); }
+
+.asset-row { display: flex; gap: 6px; padding: 6px 12px; overflow-x: auto; flex-shrink: 0; border-bottom: 1px solid var(--border); }
+.asset-btn { padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; background: none; color: var(--text); font-family: 'Space Mono'; font-size: 8px; cursor: pointer; white-space: nowrap; }
+.asset-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,.07); }
+
+/* Chart area */
+.chart-wrap { flex: 1; min-height: 200px; position: relative; overflow: hidden; }
+#chart { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+#chart-err { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 9px; color: var(--muted); text-align: center; z-index: 5; }
+.chart-overlay { position: absolute; top: 0; left: 0; right: 0; padding: 8px 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; z-index: 10; }
+.price-live { font-size: 20px; font-weight: 700; color: var(--text); }
+.price-chg { font-size: 10px; padding: 2px 6px; border-radius: 3px; }
+.price-chg.up { color: var(--green); }
+.price-chg.dn { color: var(--red); }
+
+/* Bottom controls */
+.bottom { flex-shrink: 0; }
+
+/* Horizon + Predict */
+.ctrl-row { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+.hz-btn { padding: 4px 10px; border: 1px solid var(--border); border-radius: 3px; background: none; color: var(--muted); font-family: 'Space Mono'; font-size: 8px; cursor: pointer; }
+.hz-btn.active { border-color: var(--yellow); color: var(--yellow); }
+.predict-btn { margin-left: auto; padding: 7px 20px; background: var(--cyan); color: #000; font-family: 'Bebas Neue'; font-size: 16px; letter-spacing: 2px; border: none; border-radius: 4px; cursor: pointer; flex-shrink: 0; }
+.predict-btn:disabled { background: var(--muted); cursor: not-allowed; }
+
+/* Loading overlay */
+.loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(4,8,15,.9); z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.loading-overlay.on { display: flex; }
+.spin { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--cyan); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-title { font-family: 'Bebas Neue'; font-size: 22px; letter-spacing: 3px; color: var(--cyan); }
+.loading-step { font-size: 8px; color: var(--muted); max-width: 280px; text-align: center; }
+.agent-steps { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.astep { display: flex; align-items: center; gap: 8px; font-size: 8px; }
+.astep-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.astep-dot.running { background: var(--cyan); animation: blink .5s infinite; }
+.astep-dot.done { background: var(--green); }
+.syslog { max-height: 100px; overflow-y: auto; background: rgba(0,0,0,.4); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; font-size: 7px; color: var(--muted); text-align: left; width: 300px; margin-top: 6px; }
+
+/* Result panel */
+.result-panel { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 2px solid var(--border); transform: translateY(100%); transition: transform .3s; z-index: 50; max-height: 70vh; overflow-y: auto; }
+.result-panel.show { transform: translateY(0); }
+.rp-header { display: flex; align-items: center; padding: 10px 14px; gap: 10px; border-bottom: 1px solid var(--border); }
+.rp-close { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.verdict { font-family: 'Bebas Neue'; font-size: 32px; letter-spacing: 4px; }
+.verdict.BUY { color: var(--green); }
+.verdict.SELL { color: var(--red); }
+.verdict.NO_TRADE { color: var(--yellow); }
+.conf { font-size: 12px; color: var(--muted); }
+
+.rp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+.rp-cell { background: var(--surface); padding: 8px 12px; }
+.rp-lbl { font-size: 7px; color: var(--muted); letter-spacing: 1px; margin-bottom: 2px; }
+.rp-val { font-size: 11px; color: var(--text); }
+.rp-val.up { color: var(--green); }
+.rp-val.dn { color: var(--red); }
+.rp-val.dim { color: var(--muted); font-size: 9px; }
+
+.insight { padding: 10px 14px; font-size: 9px; color: var(--muted); line-height: 1.6; border-top: 1px solid var(--border); }
+.insight strong { color: var(--cyan); }
+
+/* Agent bars */
+.agent-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); }
+.ab { background: var(--surface); padding: 8px; text-align: center; }
+.ab-lbl { font-size: 7px; color: var(--muted); }
+.ab-verdict { font-size: 10px; font-weight: 700; margin: 2px 0; }
+.ab-verdict.bull { color: var(--green); }
+.ab-verdict.bear { color: var(--red); }
+.ab-verdict.neu { color: var(--yellow); }
+.ab-conf { font-size: 8px; color: var(--muted); }
+
+/* Prob bar */
+.prob-row { display: flex; gap: 6px; padding: 8px 14px; align-items: center; border-top: 1px solid var(--border); }
+.prob-bar { height: 6px; border-radius: 3px; transition: width .5s; }
+.prob-up { background: var(--green); }
+.prob-dn { background: var(--red); }
+.prob-txt { font-size: 8px; color: var(--muted); }
+
+/* System log in result */
+.result-log { padding: 8px 14px; border-top: 1px solid var(--border); }
+.log-title { font-size: 7px; color: var(--muted); margin-bottom: 4px; }
+.log-entry { font-size: 7px; color: rgba(0,229,255,.5); padding: 1px 0; }
+
+/* History panel */
+.history-panel { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg); z-index: 200; display: none; flex-direction: column; overflow: hidden; }
+.history-panel.on { display: flex; }
+.hp-hdr { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); gap: 10px; }
+.hp-title { font-family: 'Bebas Neue'; font-size: 18px; letter-spacing: 2px; color: var(--cyan); }
+.hp-stats { display: flex; gap: 14px; margin-left: auto; }
+.hp-stat { text-align: center; }
+.hp-stat-val { font-size: 14px; font-weight: 700; }
+.hp-stat-lbl { font-size: 7px; color: var(--muted); }
+.hp-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; margin-left: 8px; }
+.hp-list { flex: 1; overflow-y: auto; padding: 8px; }
+.he { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin-bottom: 6px; cursor: pointer; }
+.he:active { opacity: .8; }
+.he.correct { border-left: 3px solid var(--green); }
+.he.wrong { border-left: 3px solid var(--red); }
+.he-top { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.he-asset { font-size: 11px; font-weight: 700; color: var(--cyan); }
+.he-dec { font-size: 9px; padding: 1px 6px; border-radius: 3px; }
+.he-dec.BUY { color: var(--green); background: rgba(0,230,118,.1); }
+.he-dec.SELL { color: var(--red); background: rgba(255,23,68,.1); }
+.he-dec.NO_TRADE { color: var(--yellow); background: rgba(255,214,0,.08); }
+.he-row { display: flex; justify-content: space-between; font-size: 8px; color: var(--muted); margin: 2px 0; }
+.he-fb { font-size: 8px; margin-top: 4px; padding: 3px 6px; border-radius: 3px; }
+.he-fb.correct { color: var(--green); background: rgba(0,230,118,.1); }
+.he-fb.wrong { color: var(--red); background: rgba(255,23,68,.1); }
+.he-fb.pending { color: var(--yellow); background: rgba(255,214,0,.08); }
+.check-btn { background: rgba(0,229,255,.15); border: 1px solid rgba(0,229,255,.4); color: var(--cyan); font-family: 'Space Mono'; font-size: 7px; padding: 2px 8px; border-radius: 3px; cursor: pointer; }
+
+/* Modal */
+.modal-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.8); z-index: 300; display: none; align-items: center; justify-content: center; }
+.modal-bg.on { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; width: 320px; max-width: 95vw; }
+.modal-title { font-family: 'Bebas Neue'; font-size: 20px; letter-spacing: 2px; color: var(--cyan); margin-bottom: 4px; }
+.modal-sub { font-size: 8px; color: var(--muted); margin-bottom: 14px; }
+.modal-lbl { font-size: 8px; color: var(--muted); margin: 10px 0 4px; }
+.modal-input { width: 100%; background: rgba(0,229,255,.05); border: 1px solid var(--border); color: var(--text); font-family: 'Space Mono'; font-size: 10px; padding: 8px 10px; border-radius: 4px; }
+.modal-save { width: 100%; margin-top: 14px; padding: 10px; background: var(--cyan); color: #000; font-family: 'Bebas Neue'; font-size: 16px; letter-spacing: 2px; border: none; border-radius: 4px; cursor: pointer; }
+
+/* R1 toggle */
+.r1-toggle { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+.r1-toggle .r1-switch { width: 28px; height: 14px; border-radius: 7px; background: var(--muted); position: relative; transition: background .2s; }
+.r1-toggle .r1-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #555; transition: transform .2s, background .2s; }
+.r1-toggle.on .r1-switch { background: var(--cyan); }
+.r1-toggle.on .r1-switch::after { transform: translateX(14px); background: #fff; }
+.r1-toggle.on.local .r1-switch { background: #22c55e; }
+.r1-toggle .r1-label { font-size: 7px; color: var(--muted); letter-spacing: 1px; }
+.r1-toggle.on .r1-label { color: var(--cyan); }
+.r1-toggle.on.local .r1-label { color: #22c55e; }
+.backend-bar { padding: 3px 14px; font-size: 7px; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
+.backend-dot { width: 4px; height: 4px; border-radius: 50%; }
+.backend-dot.ok { background: var(--green); }
+.backend-dot.err { background: var(--red); animation: blink 1s infinite; }
+
+/* Feature Panel */
+.feature-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 320px; max-width: 90vw; background: var(--bg); border-left: 1px solid var(--border); z-index: 250; display: none; flex-direction: column; transform: translateX(100%); transition: transform .25s ease; }
+.feature-panel.on { display: flex; transform: translateX(0); }
+.fp-hdr { display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface); gap: 10px; }
+.fp-title { font-family: 'Bebas Neue'; font-size: 18px; letter-spacing: 2px; color: var(--cyan); }
+.fp-close { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+.fp-body { flex: 1; overflow-y: auto; padding: 12px; }
+.fp-item { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+.fp-item-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.fp-item-label { font-size: 10px; color: var(--text); font-weight: 700; flex: 1; }
+.fp-item-desc { font-size: 8px; color: var(--muted); line-height: 1.5; }
+.fp-item-status { font-size: 7px; margin-top: 6px; padding: 2px 6px; border-radius: 3px; display: inline-block; }
+.fp-item-status.applied { background: rgba(0,230,118,.1); color: var(--green); }
+.fp-item-status.skipped { background: rgba(255,23,68,.1); color: var(--red); }
+.fp-item-status.idle { background: rgba(45,77,110,.2); color: var(--muted); }
+.fp-reset { width: 100%; margin-top: 8px; padding: 8px; background: none; border: 1px solid var(--border); color: var(--muted); font-family: 'Space Mono'; font-size: 8px; border-radius: 4px; cursor: pointer; }
+.fp-reset:hover { border-color: var(--cyan); color: var(--cyan); }
+/* Toggle switch */
+.toggle { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: var(--dim); border-radius: 20px; transition: .2s; }
+.toggle .slider:before { content: ''; position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px; background: var(--muted); border-radius: 50%; transition: .2s; }
+.toggle input:checked + .slider { background: rgba(0,229,255,.25); }
+.toggle input:checked + .slider:before { transform: translateX(16px); background: var(--cyan); }
+
+/* Toast */
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: rgba(0,229,255,.15); border: 1px solid var(--cyan); color: var(--cyan); font-size: 9px; padding: 8px 16px; border-radius: 6px; z-index: 400; display: none; white-space: nowrap; }
+.toast.on { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <div class="hdr">
+    <div class="logo">ULTRAMAX</div>
+    <div class="status-dot idle" id="dot"></div>
+    <div class="status-txt" id="stxt">Connecting...</div>
+    <button class="key-btn" onclick="openHistory()">HISTORY</button>
+    <button class="key-btn" onclick="openAlerts()" id="alerts-btn">ALERTS</button>
+    <button class="key-btn" onclick="exportForensic()" style="color:var(--cyan);border-color:var(--cyan)">📥 LOG</button>
+    <button class="key-btn" onclick="openFeatures()" id="features-btn" style="color:#ab47bc;border-color:#ab47bc">FEATURES</button>
+    <a href="/bot" class="key-btn" id="bot-btn" style="color:var(--yellow);border-color:var(--yellow);text-decoration:none">BOT</a>
+    <button class="key-btn" onclick="openModal()">⚙ KEYS</button>
+  </div>
+
+  <!-- Backend status -->
+  <div class="backend-bar">
+    <div class="backend-dot err" id="backend-dot"></div>
+    <span id="backend-txt">Backend not connected</span>
+  </div>
+
+  <!-- Asset tabs -->
+  <div class="tabs">
+    <button class="tab active" id="tab-c" onclick="switchTab('crypto')">CRYPTO</button>
+    <button class="tab" id="tab-s" onclick="switchTab('stocks')">STOCKS</button>
+    <button class="tab" id="tab-m" onclick="switchTab('macro')">MACRO</button>
+  </div>
+  <div class="asset-row" id="asset-row"></div>
+
+  <!-- Chart -->
+  <div class="chart-wrap">
+    <div id="chart"></div>
+    <div id="chart-err"></div>
+    <div class="chart-overlay">
+      <span class="price-live" id="plive">—</span>
+      <span class="price-chg" id="pchg">—</span>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="bottom">
+    <div class="ctrl-row">
+      <button class="hz-btn" onclick="setHz(1,this)">1H</button>
+      <button class="hz-btn active" onclick="setHz(4,this)">4H</button>
+      <button class="hz-btn" onclick="setHz(8,this)">8H</button>
+      <button class="hz-btn" onclick="setHz(24,this)">1D</button>
+      <button class="hz-btn" onclick="setHz(72,this)">3D</button>
+      <button class="hz-btn" onclick="setHz(168,this)">1W</button>
+      <div class="r1-toggle" id="r1-toggle" onclick="toggleR1()">
+        <div class="r1-switch"></div>
+        <span class="r1-label" id="r1-label">R1</span>
+      </div>
+      <button class="predict-btn" id="pb" onclick="predict()">PREDICT</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loading">
+  <div class="spin"></div>
+  <div class="loading-title">ANALYZING</div>
+  <div class="loading-step" id="lstep">Starting agents...</div>
+  <div class="agent-steps">
+    <div class="astep"><div class="astep-dot" id="a1dot"></div><span id="a1txt">📐 Quant Agent — waiting</span></div>
+    <div class="astep"><div class="astep-dot" id="a2dot"></div><span id="a2txt">📰 News Agent — waiting</span></div>
+    <div class="astep"><div class="astep-dot" id="a3dot"></div><span id="a3txt">🧠 Decision Agent — waiting</span></div>
+  </div>
+  <div class="syslog" id="syslog"></div>
+</div>
+
+<!-- Result panel -->
+<div class="result-panel" id="result-panel">
+  <div class="rp-header">
+    <div class="verdict" id="rp-verdict">—</div>
+    <div class="conf" id="rp-conf">—</div>
+    <button class="rp-close" onclick="closeResult()">✕</button>
+  </div>
+  <div class="prob-row">
+    <span class="prob-txt" id="pu-txt">—%</span>
+    <div style="flex:1;display:flex;height:6px;border-radius:3px;overflow:hidden;gap:1px">
+      <div class="prob-bar prob-up" id="bup" style="width:50%"></div>
+      <div class="prob-bar prob-dn" id="bdn" style="width:50%"></div>
+    </div>
+    <span class="prob-txt" id="pd-txt">—%</span>
+  </div>
+  <div class="agent-bars">
+    <div class="ab"><div class="ab-lbl">QUANT</div><div class="ab-verdict neu" id="ab1">—</div><div class="ab-conf" id="ac1">—</div></div>
+    <div class="ab"><div class="ab-lbl">NEWS</div><div class="ab-verdict neu" id="ab2">—</div><div class="ab-conf" id="ac2">—</div></div>
+    <div class="ab"><div class="ab-lbl">DECISION</div><div class="ab-verdict neu" id="ab3">—</div><div class="ab-conf" id="ac3">—</div></div>
+  </div>
+  <div class="rp-grid">
+    <div class="rp-cell"><div class="rp-lbl">💰 ENTRY PRICE</div><div class="rp-val" id="rp-entry">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🎯 TARGET</div><div class="rp-val" id="rp-target">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">📈 BULL TARGET</div><div class="rp-val up" id="rp-bull">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">📉 BEAR TARGET</div><div class="rp-val dn" id="rp-bear">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">⚡ REGIME</div><div class="rp-val" id="rp-regime">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🤖 MODEL</div><div class="rp-val dim" id="rp-model">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🏄 HURST</div><div class="rp-val" id="rp-hurst">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">📊 HMM STATE</div><div class="rp-val" id="rp-hmm">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🔮 CLUSTER</div><div class="rp-val" id="rp-cluster">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">💬 SENTIMENT</div><div class="rp-val" id="rp-sentiment">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🔗 CORRELATION</div><div class="rp-val" id="rp-corr">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🤖 ML ENSEMBLE</div><div class="rp-val" id="rp-ml">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">⭐ PQS SCORE</div><div class="rp-val" id="rp-pqs">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">↔ RSI DIVERGENCE</div><div class="rp-val" id="rp-rsidiv">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🏗 SMC</div><div class="rp-val" id="rp-smc">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">📖 ORDERBOOK</div><div class="rp-val" id="rp-orderbook">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🐋 WHALES</div><div class="rp-val" id="rp-whale">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">📋 OPTIONS</div><div class="rp-val" id="rp-options">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">💰 SMART MONEY</div><div class="rp-val" id="rp-smartmoney">—</div></div>
+    <div class="rp-cell"><div class="rp-lbl">🎯 CALIBRATION</div><div class="rp-val" id="rp-calibration">—</div></div>
+    <div class="rp-cell" style="grid-column: 1 / -1; background: rgba(0,229,255,.03)">
+      <div class="rp-lbl">🕵️ SMART MONEY INTEL (Politicians · Insiders · Funds · Options · Dark Pool · Top Traders)</div>
+      <div class="rp-val" id="rp-smi" style="font-size:11px">—</div>
+      <div id="rp-smi-detail" style="font-size:7px;color:var(--muted);margin-top:4px"></div>
+    </div>
+  </div>
+  <div class="insight" id="rp-insight">—</div>
+  <div id="gate-box" style="padding:6px 14px;border-top:1px solid var(--border);font-size:8px;color:var(--red);display:none"></div>
+  <div class="result-log" id="result-log" style="display:none">
+    <div class="log-title">SYSTEM LOG</div>
+    <div id="log-entries"></div>
+  </div>
+</div>
+
+<!-- History panel -->
+<div class="history-panel" id="history-panel">
+  <div class="hp-hdr">
+    <div class="hp-title">HISTORY</div>
+    <div class="hp-stats">
+      <div class="hp-stat"><div class="hp-stat-val" id="hs-total" style="color:var(--cyan)">0</div><div class="hp-stat-lbl">TOTAL</div></div>
+      <div class="hp-stat"><div class="hp-stat-val" id="hs-correct" style="color:var(--green)">0</div><div class="hp-stat-lbl">CORRECT</div></div>
+      <div class="hp-stat"><div class="hp-stat-val" id="hs-wrong" style="color:var(--red)">0</div><div class="hp-stat-lbl">WRONG</div></div>
+      <div class="hp-stat"><div class="hp-stat-val" id="hs-acc">—</div><div class="hp-stat-lbl">ACCURACY</div></div>
+    </div>
+    <button class="hp-close" onclick="closeHistory()">✕</button>
+  </div>
+  <div style="display:flex;gap:6px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex-wrap:wrap">
+    <button class="key-btn" onclick="checkAllOutcomes()" style="flex:1;min-width:45%">⚡ CHECK ALL</button>
+    <button class="key-btn" onclick="backfillML()" style="flex:1;min-width:45%">📥 BACKFILL</button>
+    <button class="key-btn" onclick="exportPredictions()" style="flex:1;min-width:45%">📄 EXPORT LOG</button>
+  </div>
+  <div class="hp-list" id="hp-list"></div>
+</div>
+
+<!-- Keys modal -->
+<div class="modal-bg" id="kmodal">
+  <div class="modal">
+    <div class="modal-title">API CONFIGURATION</div>
+    <div class="modal-sub">Settings saved in browser. Backend URL connects to your Python server.</div>
+    <div class="modal-lbl">BACKEND URL</div>
+    <input class="modal-input" id="k-backend" type="text" placeholder="http://localhost:8000" autocomplete="off">
+    <div class="modal-lbl">OPENAI API KEY (Agents 1 & 2)</div>
+    <input class="modal-input" id="k-openai" type="password" placeholder="sk-..." autocomplete="off">
+    <div class="modal-lbl">DEEPSEEK API KEY (R1 + V4)</div>
+    <input class="modal-input" id="k-deepseek" type="password" placeholder="sk-..." autocomplete="off">
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+      <div style="font-size:8px;color:var(--muted);margin-bottom:8px">OPTIONAL — unlock extra data sources</div>
+      <div class="modal-lbl">FRED API KEY (macro data)</div>
+      <input class="modal-input" id="k-fred" type="password" placeholder="Get free at fred.stlouisfed.org" autocomplete="off">
+      <div class="modal-lbl">FINNHUB API KEY (insider + institutional data)</div>
+      <input class="modal-input" id="k-finnhub" type="password" placeholder="Get free at finnhub.io" autocomplete="off">
+      <div class="modal-lbl">ALPACA KEY (market data)</div>
+      <input class="modal-input" id="k-alpaca-key" type="password" placeholder="Alpaca API key" autocomplete="off">
+      <div class="modal-lbl">ALPACA SECRET</div>
+      <input class="modal-input" id="k-alpaca-secret" type="password" placeholder="Alpaca secret" autocomplete="off">
+      <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">
+        <div style="font-size:8px;color:var(--muted);margin-bottom:6px">TELEGRAM — get alerts on your phone</div>
+        <div class="modal-lbl">TELEGRAM BOT TOKEN</div>
+        <input class="modal-input" id="k-tg-token" type="password" placeholder="From @BotFather" autocomplete="off">
+        <div class="modal-lbl">TELEGRAM CHAT ID</div>
+        <input class="modal-input" id="k-tg-chat" type="text" placeholder="Your chat ID (from @userinfobot)" autocomplete="off">
+      </div>
+    </div>
+    <button class="modal-save" onclick="saveKeys()">SAVE & CONNECT</button>
+  </div>
+</div>
+
+<!-- Alerts panel -->
+<div class="history-panel" id="alerts-panel">
+  <div class="hp-hdr">
+    <div class="hp-title">ALERTS</div>
+    <div style="margin-left:auto;font-size:8px;color:var(--muted)" id="alerts-info">Scanning...</div>
+    <button class="hp-close" onclick="closeAlerts()">✕</button>
+  </div>
+  <div class="hp-list" id="alerts-list"></div>
+</div>
+
+<!-- Autotrader Panel -->
+<div class="history-panel" id="autotrader-panel" style="z-index:55">
+  <div class="hp-hdr" style="flex-wrap:wrap;gap:6px">
+    <div class="hp-title" style="color:var(--cyan)">AUTONOMOUS TRADER</div>
+    <div id="at-status-badge" style="font-size:8px;padding:2px 8px;border-radius:3px;background:var(--dim);color:var(--muted)">STOPPED</div>
+    <button class="hp-close" onclick="closeAutotrader()">✕</button>
+  </div>
+
+  <!-- Equity + stats bar -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border)">
+    <div style="background:var(--surface);padding:8px;text-align:center">
+      <div style="font-size:7px;color:var(--muted)">EQUITY</div>
+      <div style="font-size:14px;font-weight:700;color:var(--cyan)" id="at-equity">$10,000</div>
+    </div>
+    <div style="background:var(--surface);padding:8px;text-align:center">
+      <div style="font-size:7px;color:var(--muted)">P&L TODAY</div>
+      <div style="font-size:14px;font-weight:700" id="at-pnl">$0.00</div>
+    </div>
+    <div style="background:var(--surface);padding:8px;text-align:center">
+      <div style="font-size:7px;color:var(--muted)">OPEN POS</div>
+      <div style="font-size:14px;font-weight:700;color:var(--text)" id="at-positions">0</div>
+    </div>
+    <div style="background:var(--surface);padding:8px;text-align:center">
+      <div style="font-size:7px;color:var(--muted)">WIN RATE</div>
+      <div style="font-size:14px;font-weight:700" id="at-winrate">—</div>
+    </div>
+  </div>
+
+  <!-- Asset selection -->
+  <div style="padding:8px 12px;border-bottom:1px solid var(--border)">
+    <div style="font-size:7px;color:var(--muted);margin-bottom:6px">SELECT ASSETS TO TRADE</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px" id="at-asset-picks"></div>
+  </div>
+
+  <!-- Interval + controls -->
+  <div style="display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);align-items:center;flex-wrap:wrap">
+    <div style="font-size:7px;color:var(--muted)">INTERVAL</div>
+    <button class="hz-btn at-interval active" onclick="setATInterval(30,this)">30m</button>
+    <button class="hz-btn at-interval" onclick="setATInterval(60,this)">1H</button>
+    <button class="hz-btn at-interval" onclick="setATInterval(120,this)">2H</button>
+    <div style="flex:1"></div>
+    <button class="predict-btn" id="at-start-btn" onclick="toggleAutotrader()" style="padding:5px 16px;font-size:13px">START BOT</button>
+    <button class="key-btn" onclick="cashoutAutotrader()" style="color:var(--yellow);border-color:var(--yellow)">CASHOUT</button>
+    <button class="key-btn" onclick="resetAutotrader()" style="color:#ff5252;border-color:#ff5252">RESET ALL</button>
+  </div>
+
+  <!-- Recommendation -->
+  <div style="padding:8px 12px;border-bottom:1px solid var(--border);font-size:9px;color:var(--muted)" id="at-recommendation">Bot is stopped. Select assets and press START.</div>
+
+  <!-- Open positions -->
+  <div style="padding:6px 12px;border-bottom:1px solid var(--border)">
+    <div style="font-size:7px;color:var(--muted);margin-bottom:4px">OPEN POSITIONS</div>
+    <div id="at-open-positions" style="font-size:8px;color:var(--muted)">No open positions</div>
+  </div>
+
+  <!-- Trade log -->
+  <div style="padding:6px 12px">
+    <div style="font-size:7px;color:var(--muted);margin-bottom:4px">TRADE LOG</div>
+    <div id="at-trade-log" style="max-height:200px;overflow-y:auto;font-size:8px;color:var(--muted)">No trades yet</div>
+  </div>
+</div>
+
+<!-- Feature Panel -->
+<div class="feature-panel" id="feature-panel">
+  <div class="fp-hdr">
+    <div class="fp-title">FEATURES</div>
+    <div style="font-size:7px;color:var(--muted)">Toggle ON/OFF to A/B test</div>
+    <button class="fp-close" onclick="closeFeatures()">&#10005;</button>
+  </div>
+  <div class="fp-body" id="fp-body">
+    <div style="font-size:8px;color:var(--muted);text-align:center;padding:20px">Loading features...</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/app.js?v=8.0"></script>
+</body>
+</html>

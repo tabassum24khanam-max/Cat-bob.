@@ -14,9 +14,10 @@ RUN pip install --no-cache-dir -r requirements-deploy.txt
 # Copy application
 COPY backend/ ./backend/
 COPY frontend/ ./frontend/
+COPY frozen_v2/ ./frozen_v2/
 
 # Create data directory
-RUN mkdir -p /app/backend/data
+RUN mkdir -p /app/backend/data /app/frozen_v2/backend/data
 
 # Expose port
 EXPOSE 8000

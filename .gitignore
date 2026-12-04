@@ -9,3 +9,9 @@ __pycache__/
 # Runtime bot memory (crash-proof state) — machine-specific, never commit
 backend/data/bot_state.json
 .venv-audit/
+
+# frozen V2 box runtime data
+frozen_v2/backend/data/bot_state.json
+frozen_v2/backend/data/ultramax.db
+frozen_v2/backend/data/*.jsonl
+frozen_v2/**/__pycache__/

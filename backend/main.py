@@ -7,7 +7,7 @@ import json
 import os
 import time
 from typing import Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, PlainTextResponse
@@ -33,6 +33,7 @@ from correlation_engine import get_correlation_summary
 from cluster_engine import assign_cluster
 from alert_engine import scan_for_alerts, get_latest_alerts
 from telegram_bot import send_prediction, send_scanner_summary
+import frozen_box
 from trading_engine import get_engine as get_trading_engine, TradingEngine, Position, breakeven_offset_pct
 from dataclasses import asdict as _pos_asdict
 from portfolio import scan_portfolio
@@ -972,6 +973,11 @@ if os.path.exists(frontend_path):
 @app.on_event("startup")
 async def startup():
     await init_db()
+    # Frozen V2 box (original V3 code, own process + own book). Never let it block the live app.
+    try:
+        await frozen_box.start()
+    except Exception as _fe:
+        print(f"⚠ frozen V2 box failed to start: {_fe}")
     print(f"✓ ULTRAMAX Backend started")
     print(f"  Database: {DB_PATH}")
     print(f"  Worker: {WORKER_URL}")
@@ -2680,6 +2686,24 @@ async def serve_appjs():
     if os.path.exists(fp):
         return FileResponse(fp, media_type="application/javascript")
     raise HTTPException(404, "app.js not found")
+
+
+@app.on_event("shutdown")
+async def _stop_frozen_box():
+    await frozen_box.stop()
+
+
+@app.get("/v2o")
+@app.get("/v2")
+async def frozen_box_redirect():
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/v2o/bot")
+
+
+@app.api_route("/v2o/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
+async def frozen_box_proxy(path: str, request: Request):
+    """Everything under /v2o/ is served by the frozen V2 box (see frozen_box.py)."""
+    return await frozen_box.proxy(path, request)
 
 
 @app.get("/bot")
