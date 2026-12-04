@@ -603,19 +603,19 @@ def save_bot_state():
                                if k not in ('_loop_running',)},
             'engine': {
                 'equity': engine._equity, 'daily_pnl': engine.daily_pnl,
-                'lifetime_pnl': engine.lifetime_pnl, 'day_stamp': engine._day_stamp,
+                'lifetime_pnl': engine.lifetime_pnl, 'day_stamp': engine._day_stamp, 'counters': engine.counters,
                 'positions': [_pos_asdict(p) for p in engine.positions.values()],
                 'trade_log': engine._trade_log[-500:],
             },
             'shadow': {
                 'equity': sh._equity, 'daily_pnl': sh.daily_pnl,
-                'lifetime_pnl': sh.lifetime_pnl, 'day_stamp': sh._day_stamp,
+                'lifetime_pnl': sh.lifetime_pnl, 'day_stamp': sh._day_stamp, 'counters': sh.counters,
                 'positions': [_pos_asdict(p) for p in sh.positions.values()],
                 'trade_log': sh._trade_log[-500:],
             },
             'v2_engine': {
                 'equity': v2e._equity, 'daily_pnl': v2e.daily_pnl,
-                'lifetime_pnl': v2e.lifetime_pnl, 'day_stamp': v2e._day_stamp,
+                'lifetime_pnl': v2e.lifetime_pnl, 'day_stamp': v2e._day_stamp, 'counters': v2e.counters,
                 'positions': [_pos_asdict(p) for p in v2e.positions.values()],
                 'trade_log': v2e._trade_log[-500:],
             },
@@ -639,6 +639,14 @@ def _restore_book(book: TradingEngine, data: dict):
     book.daily_pnl = data.get('daily_pnl', 0.0)
     book.lifetime_pnl = data.get('lifetime_pnl', book.daily_pnl)
     book._day_stamp = data.get('day_stamp', book._day_stamp)
+    if data.get('counters'):
+        book.counters.update(data['counters'])
+    else:  # older save: rebuild from whatever trade log survived
+        for t in data.get('trade_log', []):
+            pnl = t.get('pnl', 0); c = book.counters; c['n'] += 1
+            if pnl > 0: c['wins'] += 1; c['gross_win'] += pnl
+            elif pnl < 0: c['losses'] += 1; c['gross_loss'] += -pnl
+            else: c['flat'] += 1
     book._trade_log = data.get('trade_log', [])
     book.positions = {}
     for d in data.get('positions', []):
@@ -904,6 +912,10 @@ def _get_voter_weights() -> dict:
 # 5 assets versus buy-and-hold (see the block in _autotrader_loop for numbers).
 # V3 now abstains. Flip to True to restore the old behavior.
 DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS = False
+
+# Mark-to-market drawdown breaker (V3). See the block in _autotrader_loop.
+MTM_DD_LIMIT_PCT = 8.0     # flatten if equity incl. open positions drops this far below peak
+MTM_PAUSE_HOURS = 12.0     # then stand aside this long
 
 BREAKEVEN_TRIGGER_PCT = 0.3
 
@@ -1797,7 +1809,61 @@ async def _autotrader_loop():
 
         cycle_summary = []
 
-        for asset_name in _autotrader['assets']:
+        # ── MARK-TO-MARKET DRAWDOWN BREAKER (V3) ────────────────────────────
+        # The daily breaker above only sees REALIZED P&L. A strategy that
+        # banks small wins and holds losers open can show a near-100% win rate
+        # while the account is deep underwater -- the exit lab measured exactly
+        # that: a no-stop scalp showed 97.7% win rate on BTC with a 59% drop in
+        # mark-to-market equity. This breaker watches equity INCLUDING open
+        # positions at current prices. If it falls more than MTM_DD_LIMIT_PCT
+        # below its peak, it flattens everything and stands aside for
+        # MTM_PAUSE_HOURS. In the same lab this cut BTC's loss from -392% to
+        # -64% and NVDA's from -32% to -14%. V2 is untouched.
+        _mtm_paused = False
+        if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
+            try:
+                _now = int(time.time())
+                if _now < _autotrader.get('_mtm_pause_until', 0):
+                    _mtm_paused = True
+                    _left_h = (_autotrader['_mtm_pause_until'] - _now) / 3600
+                    cycle_summary.append(f"MTM BREAKER: standing aside {_left_h:.1f}h more")
+                else:
+                    _unreal = 0.0
+                    for _p in [p for p in engine.positions.values() if p.status == 'open']:
+                        _pr = (await fetch_current_price(_p.asset)).get('price', 0)
+                        if _pr:
+                            _unreal += ((_pr - _p.entry_price) / _p.entry_price
+                                        * (1 if _p.direction == 'BUY' else -1) * _p.size)
+                    _mtm = engine._equity + _unreal
+                    _peak = max(_autotrader.get('_mtm_peak', 0) or 0, _mtm)
+                    _autotrader['_mtm_peak'] = _peak
+                    _mdd = (_peak - _mtm) / _peak * 100 if _peak > 0 else 0
+                    if _mdd >= MTM_DD_LIMIT_PCT:
+                        _closed_n, _closed_pnl = 0, 0.0
+                        for _p in [p for p in engine.positions.values() if p.status == 'open']:
+                            _pr = (await fetch_current_price(_p.asset)).get('price', 0) or _p.entry_price
+                            _r = await engine.close_position(_p.id, _pr, 'mtm_breaker')
+                            _closed_n += 1; _closed_pnl += _r.get('pnl', 0)
+                            forensic_log.log_trade_close(_p.asset, _p.direction, _p.entry_price, _pr,
+                                _r.get('pnl', 0), 'mtm_breaker',
+                                hold_seconds=_now - _p.entry_time, was_correct=_r.get('pnl', 0) > 0)
+                        _autotrader['_mtm_pause_until'] = _now + int(MTM_PAUSE_HOURS * 3600)
+                        # reset the peak to post-flatten equity so the next run
+                        # is measured from where we actually stand
+                        _autotrader['_mtm_peak'] = engine._equity
+                        _mtm_paused = True
+                        _msg = (f"MTM DRAWDOWN BREAKER: equity incl. open positions fell {_mdd:.1f}% "
+                                f"from peak ${_peak:,.0f} (limit {MTM_DD_LIMIT_PCT}%). Flattened "
+                                f"{_closed_n} positions (${_closed_pnl:+,.2f}); standing aside "
+                                f"{MTM_PAUSE_HOURS}h.")
+                        print(f"🛑 {_msg}")
+                        forensic_log.log_event_simple('mtm_breaker', '*', _msg)
+                        cycle_summary.append(_msg)
+                        asyncio.create_task(send_message(f"🛑 {_msg}"))
+            except Exception as _be:
+                forensic_log.log_error('*', 'mtm_breaker', str(_be)[:150])
+
+        for asset_name in (_autotrader['assets'] if not _mtm_paused else []):
             try:
                 if my_gen != _autotrader['_run_generation']:
                     break  # superseded by a newer START -- abandon this cycle
@@ -2405,6 +2471,21 @@ async def _autotrader_loop():
         })
         _autotrader['cycle_log'] = _autotrader['cycle_log'][-50:]
 
+        # Per-cycle dashboard snapshot: the exact numbers /autotrader/status would
+        # show right now, saved as a forensic event, so the export can be checked
+        # against a screenshot number-for-number by timestamp.
+        try:
+            _st = await autotrader_status()
+            forensic_log.log_event_simple('dashboard_snapshot', '*',
+                f"cycle {cycle} snapshot", snapshot={
+                    'cycle': cycle, 'equity': _st.get('heartbeat', {}).get('equity'),
+                    'mtm_equity': _st.get('mtm_equity'), 'unrealized': _st.get('unrealized_pnl'),
+                    'win_rate_last20': _st.get('win_rate'), 'true_win_rate_last20': _st.get('true_win_rate'),
+                    'all_time': _st.get('all_time'), 'open_positions': len(_st.get('open_positions', [])),
+                    'positions': [{k: h.get(k) for k in ('asset','direction','entry_price','current_price','unrealized_pnl_pct','unrealized_pnl_usd','age_minutes')}
+                                  for h in _st.get('position_health', [])]})
+        except Exception as _e:
+            forensic_log.log_error('*', 'dashboard_snapshot', str(_e)[:150])
         forensic_log.log_cycle_end(
             cycle, engine._equity, cycle_summary,
             _autotrader['trades_opened'], _autotrader['trades_closed'],
@@ -4675,6 +4756,8 @@ async def autotrader_start(req: AutotraderStartRequest):
     # a full RESET ALL).
     engine.daily_pnl = 0.0
     engine.daily_trades = 0
+    _autotrader['_mtm_peak'] = engine._equity
+    _autotrader['_mtm_pause_until'] = 0
     # Orphan cleanup: close any carried-over positions for assets no longer selected
     for _p in list(engine.positions.values()):
         if _p.status == 'open' and _p.asset not in valid_assets:
@@ -4844,7 +4927,7 @@ async def autotrader_status_shadow():
                 pnl_pct = (pos_data['entry_price'] - price) / pos_data['entry_price'] * 100
             pnl_usd = pnl_pct / 100 * pos_data.get('size', 0)
             unrealized_total += pnl_usd
-            if pnl_pct >= 0:
+            if pnl_pct > 0:
                 open_winners += 1
             else:
                 open_losers += 1
@@ -4855,7 +4938,7 @@ async def autotrader_status_shadow():
                 'if_closed_now': round(pnl_usd, 2),
                 'age_minutes': round((now - pos_data.get('entry_time', now)) / 60),
                 'sl_distance_pct': 0, 'tp_distance_pct': 0, 'entry_confidence': 0,
-                'status': 'winning' if pnl_pct >= 0 else 'losing',
+                'status': 'winning' if pnl_pct > 0 else ('flat' if pnl_pct == 0 else 'losing'),
             })
     all_recent = trade_log + [{'pnl': h['unrealized_pnl_usd']} for h in position_health]
     true_wins = sum(1 for t in all_recent if t.get('pnl', 0) > 0)
@@ -4873,6 +4956,7 @@ async def autotrader_status_shadow():
         "open_positions": open_positions, "recent_trades": trade_log,
         "win_rate": round((wins / total * 100) if total > 0 else 0, 1),
         "true_win_rate": round((true_wins / true_total * 100) if true_total > 0 else 0, 1),
+        "all_time": sh.all_time_stats([h['unrealized_pnl_usd'] for h in position_health]),
         "mtm_equity": round(sh._equity + unrealized_total, 2),
         "unrealized_pnl": round(unrealized_total, 2),
         "cashout_impact": round(unrealized_total, 2),
@@ -5037,7 +5121,7 @@ async def autotrader_v2_status():
                        else (pos_data['entry_price'] - price) / pos_data['entry_price'] * 100)
             pnl_usd = pnl_pct / 100 * pos_data.get('size', 0)
             unrealized_total += pnl_usd
-            if pnl_pct >= 0:
+            if pnl_pct > 0:
                 open_winners += 1
             else:
                 open_losers += 1
@@ -5051,7 +5135,7 @@ async def autotrader_v2_status():
                 'age_minutes': round((now - pos_data.get('entry_time', now)) / 60),
                 'sl_distance_pct': round(sl_dist, 2), 'tp_distance_pct': round(tp_dist, 2),
                 'entry_confidence': 0,
-                'status': 'winning' if pnl_pct >= 0 else 'losing',
+                'status': 'winning' if pnl_pct > 0 else ('flat' if pnl_pct == 0 else 'losing'),
             })
     mtm_equity = round(v2e._equity + unrealized_total, 2)
     all_recent = trade_log + [{'pnl': h['unrealized_pnl_usd']} for h in position_health]
@@ -5068,6 +5152,7 @@ async def autotrader_v2_status():
         "heartbeat": hb, "open_positions": open_positions,
         "recent_trades": trade_log, "win_rate": round((wins / total * 100) if total > 0 else 0, 1),
         "true_win_rate": round((true_wins / true_total * 100) if true_total > 0 else 0, 1),
+        "all_time": v2e.all_time_stats([h['unrealized_pnl_usd'] for h in position_health]),
         "mtm_equity": mtm_equity, "unrealized_pnl": round(unrealized_total, 2),
         "cashout_impact": round(unrealized_total, 2),
         "open_winners": open_winners, "open_losers": open_losers,
@@ -5075,6 +5160,29 @@ async def autotrader_v2_status():
         "cycle_log": _autotrader_v2['cycle_log'][-20:],
         "lessons": {}, "all_positions": v2e.get_positions(),
     }
+
+
+@app.get("/edge/report")
+async def edge_report_endpoint():
+    """Is each book's win rate real edge or a lucky sample? Uses the bot's own
+    trades: closed P&L plus open positions marked to market, with confidence
+    intervals. Verdict is EDGE only when the pessimistic end of expectancy is > 0."""
+    from edge_report import report
+    out = {}
+    for name, eng in (('main', get_trading_engine()), ('shadow', get_shadow_engine()),
+                      ('v2_dashboard', get_v2_engine())):
+        open_p = []
+        for p in [p for p in eng.positions.values() if p.status == 'open']:
+            try:
+                pr = (await fetch_current_price(p.asset)).get('price', 0)
+            except Exception:
+                pr = 0
+            if pr:
+                open_p.append((pr - p.entry_price) / p.entry_price
+                              * (1 if p.direction == 'BUY' else -1) * p.size)
+        out[name] = report([t.get('pnl', 0) for t in eng._trade_log], open_p)
+    out['_main_brain'] = f"V{_autotrader.get('pipeline_version', 3)}"
+    return out
 
 
 @app.get("/autotrader/status")
@@ -5113,7 +5221,7 @@ async def autotrader_status():
                 pnl_pct = (pos_data['entry_price'] - price) / pos_data['entry_price'] * 100
             pnl_usd = pnl_pct / 100 * pos_data.get('size', 0)
             unrealized_total += pnl_usd
-            if pnl_pct >= 0:
+            if pnl_pct > 0:
                 open_winners += 1
             else:
                 open_losers += 1
@@ -5132,7 +5240,7 @@ async def autotrader_status():
                 'sl_distance_pct': round(sl_dist, 2),
                 'tp_distance_pct': round(tp_dist, 2),
                 'entry_confidence': pos_data.get('entry_confidence', 0),
-                'status': 'winning' if pnl_pct >= 0 else 'losing',
+                'status': 'winning' if pnl_pct > 0 else ('flat' if pnl_pct == 0 else 'losing'),
             })
 
     mtm_equity = round(engine._equity + unrealized_total, 2)
@@ -5153,6 +5261,7 @@ async def autotrader_status():
         "heartbeat": hb, "open_positions": open_positions,
         "recent_trades": trade_log, "win_rate": round(win_rate, 1),
         "true_win_rate": true_win_rate,
+        "all_time": engine.all_time_stats([h['unrealized_pnl_usd'] for h in position_health]),
         "mtm_equity": mtm_equity,
         "unrealized_pnl": round(unrealized_total, 2),
         "cashout_impact": cashout_impact,

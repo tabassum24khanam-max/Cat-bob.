@@ -60,6 +60,12 @@ class TradingEngine:
         self.daily_pnl = 0.0
         self.daily_trades = 0
         self.lifetime_pnl = 0.0
+        # All-time closed-trade counters. ONE definition everywhere:
+        # win = pnl > 0, loss = pnl < 0, flat = pnl == 0. The dashboard's
+        # headline tile only saw the last 20 closed trades and the W/L tile
+        # counted >= 0 as a win, so two tiles disagreed about the same run.
+        self.counters = {'n': 0, 'wins': 0, 'losses': 0, 'flat': 0,
+                         'gross_win': 0.0, 'gross_loss': 0.0}
         self._day_stamp = time.strftime('%Y-%m-%d', time.gmtime())
         self.last_heartbeat = 0
         self._equity = 10000.0  # paper trading starting equity
@@ -90,6 +96,33 @@ class TradingEngine:
             'lifetime_pnl': round(self.lifetime_pnl, 2),
             'paper_mode': self.paper_mode,
             'equity': round(self._equity, 2),
+        }
+
+    def all_time_stats(self, open_pnls: list = None) -> dict:
+        """Closed-trade stats over the WHOLE run, plus 'real' stats that also
+        count open positions at their current mark-to-market P&L.
+        win_rate_closed   = what the headline tile shows (open losers hidden)
+        win_rate_real     = closed + open marked to market (the honest one)
+        profit_factor / expectancy stop a high win rate from hiding a loser."""
+        c = self.counters
+        open_pnls = open_pnls or []
+        ow = sum(1 for x in open_pnls if x > 0)
+        ol = sum(1 for x in open_pnls if x < 0)
+        n_real = c['n'] + len(open_pnls)
+        wins_real = c['wins'] + ow
+        gw = c['gross_win'] + sum(x for x in open_pnls if x > 0)
+        gl = c['gross_loss'] + sum(-x for x in open_pnls if x < 0)
+        decided = c['wins'] + c['losses']
+        return {
+            'closed_trades': c['n'], 'wins': c['wins'], 'losses': c['losses'], 'flat': c['flat'],
+            'open_winners': ow, 'open_losers': ol,
+            'win_rate_closed': round(c['wins'] / decided * 100, 1) if decided else None,
+            'win_rate_real': round(wins_real / n_real * 100, 1) if n_real else None,
+            'profit_factor': round(gw / gl, 2) if gl > 0 else None,
+            'expectancy_usd': round((gw - gl) / n_real, 2) if n_real else None,
+            'avg_win_usd': round(c['gross_win'] / c['wins'], 2) if c['wins'] else None,
+            'avg_loss_usd': round(c['gross_loss'] / c['losses'], 2) if c['losses'] else None,
+            'unrealized_usd': round(sum(open_pnls), 2),
         }
 
     # D8: Kelly Criterion
@@ -252,6 +285,14 @@ class TradingEngine:
         pos.pnl = round(pnl, 2)
         self.daily_pnl += pnl
         self.lifetime_pnl += pnl
+        c = self.counters
+        c['n'] += 1
+        if pos.pnl > 0:
+            c['wins'] += 1; c['gross_win'] += pos.pnl
+        elif pos.pnl < 0:
+            c['losses'] += 1; c['gross_loss'] += -pos.pnl
+        else:
+            c['flat'] += 1
         self._equity += pnl
 
         self._trade_log.append({
