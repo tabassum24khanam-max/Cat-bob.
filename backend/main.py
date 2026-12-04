@@ -603,19 +603,19 @@ def save_bot_state():
                                if k not in ('_loop_running',)},
             'engine': {
                 'equity': engine._equity, 'daily_pnl': engine.daily_pnl,
-                'lifetime_pnl': engine.lifetime_pnl, 'day_stamp': engine._day_stamp,
+                'lifetime_pnl': engine.lifetime_pnl, 'day_stamp': engine._day_stamp, 'counters': engine.counters,
                 'positions': [_pos_asdict(p) for p in engine.positions.values()],
                 'trade_log': engine._trade_log[-500:],
             },
             'shadow': {
                 'equity': sh._equity, 'daily_pnl': sh.daily_pnl,
-                'lifetime_pnl': sh.lifetime_pnl, 'day_stamp': sh._day_stamp,
+                'lifetime_pnl': sh.lifetime_pnl, 'day_stamp': sh._day_stamp, 'counters': sh.counters,
                 'positions': [_pos_asdict(p) for p in sh.positions.values()],
                 'trade_log': sh._trade_log[-500:],
             },
             'v2_engine': {
                 'equity': v2e._equity, 'daily_pnl': v2e.daily_pnl,
-                'lifetime_pnl': v2e.lifetime_pnl, 'day_stamp': v2e._day_stamp,
+                'lifetime_pnl': v2e.lifetime_pnl, 'day_stamp': v2e._day_stamp, 'counters': v2e.counters,
                 'positions': [_pos_asdict(p) for p in v2e.positions.values()],
                 'trade_log': v2e._trade_log[-500:],
             },
@@ -639,6 +639,14 @@ def _restore_book(book: TradingEngine, data: dict):
     book.daily_pnl = data.get('daily_pnl', 0.0)
     book.lifetime_pnl = data.get('lifetime_pnl', book.daily_pnl)
     book._day_stamp = data.get('day_stamp', book._day_stamp)
+    if data.get('counters'):
+        book.counters.update(data['counters'])
+    else:  # older save: rebuild from whatever trade log survived
+        for t in data.get('trade_log', []):
+            pnl = t.get('pnl', 0); c = book.counters; c['n'] += 1
+            if pnl > 0: c['wins'] += 1; c['gross_win'] += pnl
+            elif pnl < 0: c['losses'] += 1; c['gross_loss'] += -pnl
+            else: c['flat'] += 1
     book._trade_log = data.get('trade_log', [])
     book.positions = {}
     for d in data.get('positions', []):
@@ -2405,6 +2413,21 @@ async def _autotrader_loop():
         })
         _autotrader['cycle_log'] = _autotrader['cycle_log'][-50:]
 
+        # Per-cycle dashboard snapshot: the exact numbers /autotrader/status would
+        # show right now, saved as a forensic event, so the export can be checked
+        # against a screenshot number-for-number by timestamp.
+        try:
+            _st = await autotrader_status()
+            forensic_log.log_event_simple('dashboard_snapshot', '*',
+                f"cycle {cycle} snapshot", snapshot={
+                    'cycle': cycle, 'equity': _st.get('heartbeat', {}).get('equity'),
+                    'mtm_equity': _st.get('mtm_equity'), 'unrealized': _st.get('unrealized_pnl'),
+                    'win_rate_last20': _st.get('win_rate'), 'true_win_rate_last20': _st.get('true_win_rate'),
+                    'all_time': _st.get('all_time'), 'open_positions': len(_st.get('open_positions', [])),
+                    'positions': [{k: h.get(k) for k in ('asset','direction','entry_price','current_price','unrealized_pnl_pct','unrealized_pnl_usd','age_minutes')}
+                                  for h in _st.get('position_health', [])]})
+        except Exception as _e:
+            forensic_log.log_error('*', 'dashboard_snapshot', str(_e)[:150])
         forensic_log.log_cycle_end(
             cycle, engine._equity, cycle_summary,
             _autotrader['trades_opened'], _autotrader['trades_closed'],
@@ -4844,7 +4867,7 @@ async def autotrader_status_shadow():
                 pnl_pct = (pos_data['entry_price'] - price) / pos_data['entry_price'] * 100
             pnl_usd = pnl_pct / 100 * pos_data.get('size', 0)
             unrealized_total += pnl_usd
-            if pnl_pct >= 0:
+            if pnl_pct > 0:
                 open_winners += 1
             else:
                 open_losers += 1
@@ -4855,7 +4878,7 @@ async def autotrader_status_shadow():
                 'if_closed_now': round(pnl_usd, 2),
                 'age_minutes': round((now - pos_data.get('entry_time', now)) / 60),
                 'sl_distance_pct': 0, 'tp_distance_pct': 0, 'entry_confidence': 0,
-                'status': 'winning' if pnl_pct >= 0 else 'losing',
+                'status': 'winning' if pnl_pct > 0 else ('flat' if pnl_pct == 0 else 'losing'),
             })
     all_recent = trade_log + [{'pnl': h['unrealized_pnl_usd']} for h in position_health]
     true_wins = sum(1 for t in all_recent if t.get('pnl', 0) > 0)
@@ -4873,6 +4896,7 @@ async def autotrader_status_shadow():
         "open_positions": open_positions, "recent_trades": trade_log,
         "win_rate": round((wins / total * 100) if total > 0 else 0, 1),
         "true_win_rate": round((true_wins / true_total * 100) if true_total > 0 else 0, 1),
+        "all_time": sh.all_time_stats([h['unrealized_pnl_usd'] for h in position_health]),
         "mtm_equity": round(sh._equity + unrealized_total, 2),
         "unrealized_pnl": round(unrealized_total, 2),
         "cashout_impact": round(unrealized_total, 2),
@@ -5037,7 +5061,7 @@ async def autotrader_v2_status():
                        else (pos_data['entry_price'] - price) / pos_data['entry_price'] * 100)
             pnl_usd = pnl_pct / 100 * pos_data.get('size', 0)
             unrealized_total += pnl_usd
-            if pnl_pct >= 0:
+            if pnl_pct > 0:
                 open_winners += 1
             else:
                 open_losers += 1
@@ -5051,7 +5075,7 @@ async def autotrader_v2_status():
                 'age_minutes': round((now - pos_data.get('entry_time', now)) / 60),
                 'sl_distance_pct': round(sl_dist, 2), 'tp_distance_pct': round(tp_dist, 2),
                 'entry_confidence': 0,
-                'status': 'winning' if pnl_pct >= 0 else 'losing',
+                'status': 'winning' if pnl_pct > 0 else ('flat' if pnl_pct == 0 else 'losing'),
             })
     mtm_equity = round(v2e._equity + unrealized_total, 2)
     all_recent = trade_log + [{'pnl': h['unrealized_pnl_usd']} for h in position_health]
@@ -5068,6 +5092,7 @@ async def autotrader_v2_status():
         "heartbeat": hb, "open_positions": open_positions,
         "recent_trades": trade_log, "win_rate": round((wins / total * 100) if total > 0 else 0, 1),
         "true_win_rate": round((true_wins / true_total * 100) if true_total > 0 else 0, 1),
+        "all_time": v2e.all_time_stats([h['unrealized_pnl_usd'] for h in position_health]),
         "mtm_equity": mtm_equity, "unrealized_pnl": round(unrealized_total, 2),
         "cashout_impact": round(unrealized_total, 2),
         "open_winners": open_winners, "open_losers": open_losers,
@@ -5113,7 +5138,7 @@ async def autotrader_status():
                 pnl_pct = (pos_data['entry_price'] - price) / pos_data['entry_price'] * 100
             pnl_usd = pnl_pct / 100 * pos_data.get('size', 0)
             unrealized_total += pnl_usd
-            if pnl_pct >= 0:
+            if pnl_pct > 0:
                 open_winners += 1
             else:
                 open_losers += 1
@@ -5132,7 +5157,7 @@ async def autotrader_status():
                 'sl_distance_pct': round(sl_dist, 2),
                 'tp_distance_pct': round(tp_dist, 2),
                 'entry_confidence': pos_data.get('entry_confidence', 0),
-                'status': 'winning' if pnl_pct >= 0 else 'losing',
+                'status': 'winning' if pnl_pct > 0 else ('flat' if pnl_pct == 0 else 'losing'),
             })
 
     mtm_equity = round(engine._equity + unrealized_total, 2)
@@ -5153,6 +5178,7 @@ async def autotrader_status():
         "heartbeat": hb, "open_positions": open_positions,
         "recent_trades": trade_log, "win_rate": round(win_rate, 1),
         "true_win_rate": true_win_rate,
+        "all_time": engine.all_time_stats([h['unrealized_pnl_usd'] for h in position_health]),
         "mtm_equity": mtm_equity,
         "unrealized_pnl": round(unrealized_total, 2),
         "cashout_impact": cashout_impact,

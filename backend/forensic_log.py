@@ -38,6 +38,38 @@ def _now() -> int:
     return int(time.time() * 1000)
 
 
+import os, json as _json
+_JSONL = os.path.join('/data' if os.path.isdir('/data') else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data'), 'forensic_events.jsonl')
+_JSONL_MAX = 80 * 1024 * 1024  # rotate at 80MB so the disk can't fill
+
+
+def _persist(event):
+    """Append-only on-disk copy. The in-memory ring buffer caps at 10k events
+    and past that the OLDEST silently fall off, so a multi-day export was
+    missing its beginning -- that's why exports disagreed with screenshots."""
+    try:
+        if os.path.exists(_JSONL) and os.path.getsize(_JSONL) > _JSONL_MAX:
+            os.replace(_JSONL, _JSONL + '.old')
+        with open(_JSONL, 'a') as fh:
+            fh.write(_json.dumps(event, default=str) + '\n')
+    except Exception:
+        pass
+
+
+def read_all_events() -> list:
+    """Every event ever logged (current + rotated file), oldest first."""
+    out = []
+    for path in (_JSONL + '.old', _JSONL):
+        try:
+            with open(path) as fh:
+                for line in fh:
+                    try: out.append(_json.loads(line))
+                    except Exception: pass
+        except Exception:
+            pass
+    return out or list(_events)
+
+
 def log(event_type: str, asset: str, data: Dict[str, Any], parent_id: Optional[str] = None) -> str:
     """Record a forensic event. Returns event_id for chaining child events."""
     event_id = f"{event_type}_{_now()}_{asset}"
@@ -51,6 +83,7 @@ def log(event_type: str, asset: str, data: Dict[str, Any], parent_id: Optional[s
         "data": data,
     }
     _events.append(event)
+    _persist(event)
     return event_id
 
 
@@ -190,7 +223,7 @@ def get_events(limit: int = 1000, asset_filter: Optional[str] = None,
 
 def export_text(asset_filter: Optional[str] = None, since_ts: Optional[int] = None) -> str:
     """Render the entire forensic log as a big readable Markdown file."""
-    events = list(_events)
+    events = read_all_events()
     if asset_filter:
         events = [e for e in events if e["asset"] == asset_filter or e["asset"] == "*"]
     if since_ts:
@@ -427,7 +460,7 @@ def _render_event(ev: Dict) -> List[str]:
 
 
 def export_json(asset_filter: Optional[str] = None) -> str:
-    events = list(_events)
+    events = read_all_events()
     if asset_filter:
         events = [e for e in events if e["asset"] == asset_filter or e["asset"] == "*"]
     return json.dumps(events, indent=2, default=str)

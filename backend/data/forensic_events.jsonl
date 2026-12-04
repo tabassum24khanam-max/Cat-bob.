@@ -1,0 +1,2 @@
+{"id": "memory_restored_1796354310110_*", "ts": 1796354310110, "ts_iso": "2026-12-04 03:18:30", "type": "memory_restored", "asset": "*", "parent_id": null, "data": {"message": "Bot memory restored after restart (0 min gap); auto-resume=no (bot was stopped)"}}
+{"id": "t_1796354310110_*", "ts": 1796354310110, "ts_iso": "2026-12-04 03:18:30", "type": "t", "asset": "*", "parent_id": null, "data": {"message": "x"}}
