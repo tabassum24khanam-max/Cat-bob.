@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, List, Any
 import feedparser
 
-from config import DEEPSEEK_MODEL_FAST
+from config import DEEPSEEK_MODEL_FAST, DEEPSEEK_CHAT_URL
 
 
 FEEDS = {
@@ -239,7 +239,7 @@ Headlines:
         if ds_key:
             async with httpx.AsyncClient(timeout=15) as client:
                 resp = await client.post(
-                    "https://api.deepseek.com/v1/chat/completions",
+                    DEEPSEEK_CHAT_URL,
                     headers={"Authorization": f"Bearer {ds_key}", "Content-Type": "application/json"},
                     json={
                         "model": DEEPSEEK_MODEL_FAST,
@@ -372,7 +372,7 @@ Respond ONLY with this JSON:
         if ds_key:
             async with httpx.AsyncClient(timeout=30) as client:
                 resp = await client.post(
-                    "https://api.deepseek.com/v1/chat/completions",
+                    DEEPSEEK_CHAT_URL,
                     headers={"Authorization": f"Bearer {ds_key}", "Content-Type": "application/json"},
                     json={
                         "model": DEEPSEEK_MODEL_FAST,

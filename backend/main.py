@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from config import BINANCE_SYMBOLS, ASSET_NAMES, WORKER_URL, ALL_ASSETS, get_asset_type, set_setting, is_configured
+from config import BINANCE_SYMBOLS, ASSET_NAMES, WORKER_URL, ALL_ASSETS, get_asset_type, set_setting, is_configured, DEEPSEEK_CHAT_URL
 from database import (init_db, get_predictions, save_prediction, update_prediction_outcome,
                       similarity_search, get_news_history, get_macro_history, DB_PATH,
                       get_accuracy_stats, update_accuracy_stats, get_upcoming_events)
@@ -4718,7 +4718,7 @@ async def keys_health():
             return {'configured': True, 'ok': False, 'detail': str(e)[:140]}
 
     ds, oa = await asyncio.gather(
-        probe("https://api.deepseek.com/v1/chat/completions", DEEPSEEK_API_KEY or '', DEEPSEEK_MODEL_FAST),
+        probe(DEEPSEEK_CHAT_URL, DEEPSEEK_API_KEY or '', DEEPSEEK_MODEL_FAST),
         probe("https://api.openai.com/v1/chat/completions", OPENAI_API_KEY or '', "gpt-4o-mini"),
     )
     return {'deepseek': ds, 'openai': oa, 'any_ok': bool(ds['ok'] or oa['ok'])}
