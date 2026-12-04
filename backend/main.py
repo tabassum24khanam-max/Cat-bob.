@@ -3098,8 +3098,51 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         else:
             decision = max(ensemble_results, key=lambda r: r.get('confidence', 0))
             decision['_ensemble'] = "split vote (bull/bear/neutral disagree) — highest confidence wins"
-        avg_conf = sum(r.get('confidence', 50) for r in ensemble_results) / 3
-        decision['confidence'] = int(round(avg_conf))
+        # ── CONFIDENCE FROM AGREEMENT, not from averaging ──────────────
+        # The old line averaged confidence across all three framings. That
+        # threw away the one thing adversarial framing exists to measure.
+        # Worked example of the bug:
+        #   unanimous  BUY 72 / BUY 70 / BUY 68          -> avg 70
+        #   total split BUY 92 / SELL 40 / BUY 78        -> avg 70
+        # Identical output, opposite meaning. And a WEAK unanimous read
+        # (55/52/54 -> 54) scored BELOW a total disagreement. The number the
+        # rest of the system gates on was uncorrelated with whether the
+        # machine actually agreed with itself.
+        #
+        # Correct construction: take the mean confidence of the votes that
+        # AGREED with the winning direction, then scale by how much of the
+        # bench agreed. Unanimity keeps its full conviction; a split is
+        # explicitly penalised, because a split IS low conviction.
+        # Construction: SIGNED MEAN across the three framings. A framing that
+        # agrees with the ruling contributes +its confidence; a framing that
+        # opposes contributes -its confidence. Dissent therefore genuinely
+        # subtracts instead of being averaged away.
+        #
+        # A flat "multiply by 0.85 if only 2 of 3 agreed" does NOT work here.
+        # Worked example: split BUY 92 / SELL 40 / BUY 78 has agreeing votes
+        # averaging 85, and 85 * 0.85 = 72.2 -- HIGHER than a genuinely
+        # unanimous 72/70/68 (= 70). Of course the bull-framed run said 92:
+        # it was instructed to steelman the bull case. A bear framing strong
+        # enough to flip all the way to SELL is maximum disagreement, not
+        # conviction, and a multiplier cannot express that.
+        #
+        # Signed mean gives, for the same inputs:
+        #   unanimous 72/70/68      -> 70.0
+        #   split     92/-40/78     -> 43.3
+        #   2 of 3    70/-55/66     -> 27.0
+        #   unanimous 90/88/92      -> 90.0
+        # which is the ordering the adversarial-framing design intends:
+        # unanimity across framings is the rare real conviction signal.
+        _win_dir = decision.get('decision')
+        _signed = [
+            (r.get('confidence', 50) if r.get('decision') == _win_dir
+             else -r.get('confidence', 50))
+            for r in ensemble_results
+        ]
+        _n_agree = sum(1 for r in ensemble_results if r.get('decision') == _win_dir)
+        decision['confidence'] = int(round(max(0, min(100, sum(_signed) / 3))))
+        decision['_judge_agreement'] = f"{_n_agree}/3"
+        decision['_judge_signed_votes'] = _signed
         decision['_genuine_unanimity'] = genuine_unanimity
         # Full per-framing votes -- WHY the judge ruled the way it did, not just
         # the summary count. Each framing steelmanned a different case; this is
@@ -3499,16 +3542,69 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         if decision.get('decision') in ('BUY', 'SELL'):
             judge_conf = float(decision.get('confidence', 55) or 55)
             d3 = decision['decision']
-            # V6: Per-voter auto-weighting — learned blend ratios
             vw = _get_voter_weights()
-            parts = [(judge_conf, 0.50)]
-            if ml_conf is not None:
-                parts.append((ml_conf if d3 == 'BUY' else 100 - ml_conf, 0.25 * (vw.get('ml', 0.34) / 0.34)))
-            if cluster_conf is not None:
-                parts.append((cluster_conf if d3 == 'BUY' else 100 - cluster_conf, 0.15))
-            parts.append((bayes_conf, 0.10))
-            total_w = sum(w for _, w in parts)
-            final_conf = sum(v * w for v, w in parts) / total_w if total_w else judge_conf
+
+            # ── EVIDENCE ADJUSTMENT, not averaging ─────────────────────────
+            # The old code averaged the judge's CONFIDENCE against the ML
+            # score, cluster win-rate and Bayesian confidence, weighted
+            # 50/25/15/10. That is a category error with a hard ceiling.
+            #
+            # ml_conf and cluster_conf are DIRECTIONAL PROBABILITIES: 52 means
+            # "52% chance up", i.e. almost no information. Averaging a
+            # near-50 probability into a conviction estimate cannot raise it
+            # and always drags it toward 50. Measured with realistic voter
+            # values (ML 52, cluster 50, Bayes 52):
+            #     judge  60% -> final 56%
+            #     judge  80% -> final 66%
+            #     judge 100% -> final 76%   <- hard ceiling
+            # Non-judge voters controlled 50% of the output while carrying
+            # ~no directional information, so the system could not express
+            # conviction above ~65% no matter what it actually believed.
+            # That is the "capping out at 65%" symptom, and it also silently
+            # disabled every downstream rule tuned to a 60 threshold (the
+            # Force-Trade conviction gate, the thesis-flip exit).
+            #
+            # Correct construction: the judge's confidence is the estimate.
+            # The numeric voters are EVIDENCE that nudges it up or down based
+            # on whether they AGREE with the chosen direction and how far
+            # from 50 (= how much information they carry). A voter sitting at
+            # exactly 50 now contributes exactly nothing, which is right.
+            def _lean(score):
+                """(+1 bullish .. -1 bearish) signed agreement with d3, scaled
+                by distance from 50. 50 -> 0.0 contribution."""
+                if score is None:
+                    return None
+                strength = max(-1.0, min(1.0, (float(score) - 50.0) / 50.0))
+                return strength if d3 == 'BUY' else -strength
+
+            _adj = 0.0
+            _adj_notes = []
+            # Caps are deliberately modest: these are supporting witnesses,
+            # not the ruling. Max total swing is +/-15 points.
+            for _name, _score, _cap in (
+                ('ml', ml_conf, 8.0 * (vw.get('ml', 0.34) / 0.34)),
+                ('cluster', cluster_conf, 4.0),
+            ):
+                _l = _lean(_score)
+                if _l is None:
+                    continue
+                _contrib = _l * _cap
+                _adj += _contrib
+                if abs(_contrib) >= 0.5:
+                    _adj_notes.append(f"{_name} {'+' if _contrib > 0 else ''}{_contrib:.1f}")
+            # Bayesian confidence is direction-agnostic (it calibrates "how
+            # often is this asset/horizon right", not which way), so it acts
+            # as a mild reliability nudge around the neutral 50 line.
+            if bayes_conf is not None:
+                _b = (float(bayes_conf) - 50.0) / 50.0 * 3.0
+                _adj += _b
+                if abs(_b) >= 0.5:
+                    _adj_notes.append(f"bayes {'+' if _b > 0 else ''}{_b:.1f}")
+
+            _adj = max(-15.0, min(15.0, _adj))
+            final_conf = judge_conf + _adj
+            decision['_evidence_adj'] = round(_adj, 1)
+            decision['_evidence_notes'] = _adj_notes
             # QUORUM HAIRCUT: quant_dead means the judge ruled on only 2 of 3
             # voices (news + ML), yet was fed the dead quant agent's fallback
             # reading (NO_TRADE at 40%) as if it were a real read. The
@@ -3521,7 +3617,8 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
             decision['_judge_confidence'] = round(judge_conf)
             decision['confidence'] = int(round(max(40, min(95, final_conf))))
             decision['_voter_weights'] = vw
-            slog(f"✓ V3 final: judge {judge_conf:.0f}% (50%) + numbers (50%, voter weights: {vw}) → {decision['confidence']}%")
+            slog(f"✓ V3 final: judge {judge_conf:.0f}% ({decision.get('_judge_agreement','?')} agree) "
+                 f"{_adj:+.1f} evidence [{', '.join(_adj_notes) or 'voters neutral'}] → {decision['confidence']}%")
 
     # Save predicted price BEFORE nulling target for NO_TRADE
     # Use ML-informed direction for target instead of bland MC median
