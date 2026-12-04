@@ -29,6 +29,11 @@ TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 # centralised AND env-overridable so the next provider rename is a Railway
 # Variable change, not a code deploy — the outage that motivated this cost a
 # live run.
+# The "DeepSeek slot" can point at ANY OpenAI-compatible provider (Groq, OpenRouter, Gemini's
+# OpenAI endpoint, a local Ollama...) for cheap/free testing: set DEEPSEEK_CHAT_URL to the
+# provider's full chat/completions URL, DEEPSEEK_API_KEY to its key, and the two MODEL vars to
+# its model names. Unset = DeepSeek exactly as before.
+DEEPSEEK_CHAT_URL = os.getenv("DEEPSEEK_CHAT_URL", "https://api.deepseek.com/v1/chat/completions")
 DEEPSEEK_MODEL_FAST = os.getenv("DEEPSEEK_MODEL_FAST", "deepseek-v4-flash")
 DEEPSEEK_MODEL_REASONER = os.getenv("DEEPSEEK_MODEL_REASONER", "deepseek-v4-pro")
 

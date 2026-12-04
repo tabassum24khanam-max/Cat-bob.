@@ -9,7 +9,7 @@ import re
 import traceback
 from typing import Dict, Any, Optional
 
-from config import DEEPSEEK_MODEL_FAST, DEEPSEEK_MODEL_REASONER
+from config import DEEPSEEK_MODEL_FAST, DEEPSEEK_MODEL_REASONER, DEEPSEEK_CHAT_URL
 
 # Track R1 failures for logging
 _last_r1_error = None
@@ -254,7 +254,7 @@ Respond with ONLY this JSON:
                     connect=30.0, read=600.0, write=30.0, pool=30.0
                 )) as client:
                     resp = await client.post(
-                        "https://api.deepseek.com/v1/chat/completions",
+                        DEEPSEEK_CHAT_URL,
                         headers={"Authorization": f"Bearer {ds_key}", "Content-Type": "application/json"},
                         json={
                             "model": DEEPSEEK_MODEL_REASONER,
@@ -330,7 +330,7 @@ Respond with ONLY this JSON:
             print(f"Using DeepSeek V4 (fast) for {asset}...")
             async with httpx.AsyncClient(timeout=httpx.Timeout(connect=15.0, read=60.0, write=15.0, pool=15.0)) as client:
                 resp = await client.post(
-                    "https://api.deepseek.com/v1/chat/completions",
+                    DEEPSEEK_CHAT_URL,
                     headers={"Authorization": f"Bearer {ds_key}", "Content-Type": "application/json"},
                     json={
                         "model": DEEPSEEK_MODEL_FAST,
