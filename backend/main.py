@@ -90,6 +90,9 @@ _autotrader = {
     'local_model': 'qwen2.5:7b',
     'hard_stop_pct': 5.0,  # emergency close if loss exceeds this %
     'pipeline_version': 3,   # 3 = ungagged-judge pipeline, 2 = classic (pre-2026-07)
+    # Which V3 logic runs: 'v35' = current (all 2026-12 upgrades), 'original' = the
+    # V3 exactly as it ran before them (selected in the UI as "V2 ORIGINAL").
+    'brain_profile': 'v35',
     'compare_mode': False,   # run BOTH pipelines each cycle; trade active one, score the other as shadow
     'time_decay_hours': 7.0, # force-close losers held longer than this
     'sentry_enabled': True,  # cheap always-awake watcher can wake the bot early on a real break
@@ -913,6 +916,21 @@ def _get_voter_weights() -> dict:
 # V3 now abstains. Flip to True to restore the old behavior.
 DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS = False
 
+def _is_original_v3() -> bool:
+    """True when the user picked "V2 ORIGINAL": V3 pipeline, with the 2026-12
+    logic upgrades switched off (judge-confidence math, evidence blend, abstain
+    rule, MTM breaker, fee-aware break-even). Shared plumbing -- data feeds, the
+    funding unit fix, stats/forensics -- stays on in both."""
+    return (int(_autotrader.get('pipeline_version', 3) or 3) >= 3
+            and _autotrader.get('brain_profile', 'v35') == 'original')
+
+
+def _brain_label() -> str:
+    if int(_autotrader.get('pipeline_version', 3) or 3) < 3:
+        return 'V2.4 CLASSIC'
+    return 'V2 ORIGINAL' if _is_original_v3() else 'V3.5'
+
+
 # Mark-to-market drawdown breaker (V3). See the block in _autotrader_loop.
 MTM_DD_LIMIT_PCT = 8.0     # flatten if equity incl. open positions drops this far below peak
 MTM_PAUSE_HOURS = 12.0     # then stand aside this long
@@ -1014,6 +1032,7 @@ class PredictRequest(BaseModel):
     pipeline_version: Optional[int] = 2  # 2 = classic, 3 = ungagged-judge pipeline
     shadow: Optional[bool] = False       # compare-mode shadow run: no telegram, no session memory
     breaking_context: Optional[str] = None  # sentry's reason for an early wake — agents "listen" to it
+    legacy_v3: Optional[bool] = False  # True = original V3 logic (pre-2026-12 upgrades); only meaningful with pipeline_version>=3
 
 class OutcomeRequest(BaseModel):
     pred_id: str
@@ -1820,7 +1839,7 @@ async def _autotrader_loop():
         # MTM_PAUSE_HOURS. In the same lab this cut BTC's loss from -392% to
         # -64% and NVDA's from -32% to -14%. V2 is untouched.
         _mtm_paused = False
-        if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
+        if int(_autotrader.get('pipeline_version', 3) or 3) >= 3 and not _is_original_v3():
             try:
                 _now = int(time.time())
                 if _now < _autotrader.get('_mtm_pause_until', 0):
@@ -1919,6 +1938,7 @@ async def _autotrader_loop():
                     features=_autotrader.get('features'),
                     pipeline_version=pipe_version,
                     breaking_context=woke_reason or None,
+                    legacy_v3=_is_original_v3(),
                 )
 
                 start_time = time.time()
@@ -1931,6 +1951,7 @@ async def _autotrader_loop():
                     other_v = 2 if pipe_version >= 3 else 3
                     shadow_req = req.copy(update={
                         'pipeline_version': other_v,
+                        'legacy_v3': False,
                         'use_r1': (other_v < 3) and not _autotrader.get('use_local', False),
                         'shadow': True,
                     })
@@ -2073,7 +2094,7 @@ async def _autotrader_loop():
                             1 if ind_data.get('supertrend_bull', False) else -1,
                             1 if ind_data.get('kalman_trend', 0) > 0 else -1,
                         ])
-                        if pipe_version >= 3 and not DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS:
+                        if pipe_version >= 3 and not DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS and not _is_original_v3():
                             msg = (f"{asset_name}: ABSTAIN — judge gave no direction and the "
                                    f"indicator-consensus fallback is a measured loser "
                                    f"(-29% to -92% vs buy-and-hold on 5/5 assets). Staying flat.")
@@ -2115,7 +2136,7 @@ async def _autotrader_loop():
                     # Fee-aware for V3: "break-even" at pnl<=0 nets -fees, i.e. a booked
                     # LOSS on a trade that was green. V3 arms once the peak clears
                     # cost+trigger and exits while still net-positive. V2 unchanged.
-                    _v3_be = int(_autotrader.get('pipeline_version', 3) or 3) >= 3
+                    _v3_be = int(_autotrader.get('pipeline_version', 3) or 3) >= 3 and not _is_original_v3()
                     _be_off = breakeven_offset_pct(asset_name) if _v3_be else 0.0
                     if peak_pnl >= BREAKEVEN_TRIGGER_PCT + _be_off and pnl_pct <= _be_off:
                         print(f"  {asset_name}: BREAKEVEN STOP — was +{peak_pnl:.2f}%, now {pnl_pct:+.2f}%")
@@ -2382,7 +2403,7 @@ async def _autotrader_loop():
                     pos_id = pos_data.get('id', '')
                     if pos_id and pos_id in engine.positions:
                         engine.positions[pos_id].entry_confidence = confidence
-                        if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
+                        if int(_autotrader.get('pipeline_version', 3) or 3) >= 3 and not _is_original_v3():
                             engine.positions[pos_id].fee_aware_be = True
                     _autopsy = {
                         "judge": {
@@ -3266,7 +3287,11 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
             for r in ensemble_results
         ]
         _n_agree = sum(1 for r in ensemble_results if r.get('decision') == _win_dir)
-        decision['confidence'] = int(round(max(0, min(100, sum(_signed) / 3))))
+        if getattr(req, 'legacy_v3', False):
+            # ORIGINAL V3: plain average of the three framings' confidence
+            decision['confidence'] = int(round(sum(r.get('confidence', 50) for r in ensemble_results) / 3))
+        else:
+            decision['confidence'] = int(round(max(0, min(100, sum(_signed) / 3))))
         decision['_judge_agreement'] = f"{_n_agree}/3"
         decision['_judge_signed_votes'] = _signed
         decision['_genuine_unanimity'] = genuine_unanimity
@@ -3729,6 +3754,19 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
 
             _adj = max(-15.0, min(15.0, _adj))
             final_conf = judge_conf + _adj
+            if getattr(req, 'legacy_v3', False):
+                # ORIGINAL V3: judge 50% / ML 25% / cluster 15% / Bayes 10% weighted average
+                _parts = [(judge_conf, 0.50)]
+                if ml_conf is not None:
+                    _parts.append((ml_conf if d3 == 'BUY' else 100 - ml_conf, 0.25 * (vw.get('ml', 0.34) / 0.34)))
+                if cluster_conf is not None:
+                    _parts.append((cluster_conf if d3 == 'BUY' else 100 - cluster_conf, 0.15))
+                if bayes_conf is not None:
+                    _parts.append((bayes_conf, 0.10))
+                _tw = sum(w for _, w in _parts)
+                final_conf = sum(v * w for v, w in _parts) / _tw if _tw else judge_conf
+                _adj = final_conf - judge_conf
+                _adj_notes = ['original 50/25/15/10 blend']
             decision['_evidence_adj'] = round(_adj, 1)
             decision['_evidence_notes'] = _adj_notes
             # QUORUM HAIRCUT: quant_dead means the judge ruled on only 2 of 3
@@ -4712,6 +4750,7 @@ class AutotraderStartRequest(BaseModel):
     hard_stop_pct: float = 5.0
     features: Optional[dict] = None
     pipeline_version: int = 3    # 3 = new brain (ungagged judge), 2 = classic
+    brain_profile: str = 'v35'   # 'v35' = current V3, 'original' = V3 as it was before the 2026-12 upgrades
     compare_mode: bool = False   # run both brains, shadow-score the inactive one
     time_decay_hours: float = 7.0
 
@@ -4748,6 +4787,7 @@ async def autotrader_start(req: AutotraderStartRequest):
     _autotrader['hard_stop_pct'] = max(1.0, min(10.0, req.hard_stop_pct))
     _autotrader['features'] = req.features
     _autotrader['pipeline_version'] = 3 if req.pipeline_version >= 3 else 2
+    _autotrader['brain_profile'] = 'original' if (req.brain_profile == 'original' and req.pipeline_version >= 3) else 'v35'
     _autotrader['compare_mode'] = bool(req.compare_mode)
     _autotrader['time_decay_hours'] = max(1.0, min(24.0, req.time_decay_hours))
     # Fresh shadow book every start — same starting equity as the active book
@@ -4792,6 +4832,7 @@ async def autotrader_start(req: AutotraderStartRequest):
         "starting_equity": _autotrader['starting_equity'],
         "mode": "paper" if engine.paper_mode else "live",
         "pipeline_version": _autotrader['pipeline_version'],
+        "brain_profile": _autotrader.get('brain_profile', 'v35'),
         "compare_mode": _autotrader['compare_mode'],
         "force_trade": _autotrader['force_trade'],
     }
@@ -5188,7 +5229,7 @@ async def edge_report_endpoint():
                 open_p.append((pr - p.entry_price) / p.entry_price
                               * (1 if p.direction == 'BUY' else -1) * p.size)
         out[name] = report([t.get('pnl', 0) for t in eng._trade_log], open_p)
-    out['_main_brain'] = f"V{_autotrader.get('pipeline_version', 3)}"
+    out['_main_brain'] = _brain_label()
     return out
 
 
@@ -5276,6 +5317,7 @@ async def autotrader_status():
         "open_losers": open_losers,
         "position_health": position_health,
         "pipeline_version": _autotrader.get('pipeline_version', 3),
+        "brain_profile": _autotrader.get('brain_profile', 'v35'),
         "compare_mode": _autotrader.get('compare_mode', False),
         "version_scoreboard": {
             vkey: {
