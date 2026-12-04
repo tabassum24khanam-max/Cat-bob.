@@ -58,7 +58,7 @@ from regime_strategies import apply_regime_adjustments, regime_confidence_adjust
 from pre_event import get_pre_event_adjustments, should_skip_trade
 from disagreement_signal import compute_disagreement, apply_disagreement
 from rl_lite import get_rl_lite
-from tick_engine import get_tick_engine, start_tick_stream
+from tick_engine import get_tick_engine, start_tick_stream, get_micro_structure_async
 from execution_optimizer import get_execution_optimizer
 
 app = FastAPI(title="ULTRAMAX Backend", version="4.0")
@@ -2705,6 +2705,31 @@ def build_risk_evidence(asset: str, ind: dict, mtf_data: dict, macro_data: dict,
     return ev
 
 
+async def _gather_data_safely(*coros):
+    """asyncio.gather for the data layer, with failures contained per-feed.
+
+    The data gather had no return_exceptions, so ONE raising fetch killed the
+    whole prediction for that asset. Most of these functions catch internally
+    and return {'available': False}, but not all of them do -- a SQLite
+    "database is locked" under concurrent writes, or any schema drift, takes
+    out the entire cycle for that asset rather than just the one feed.
+
+    A failed feed becomes {'available': False, 'reason': ...} so every
+    downstream `.get('available')` check behaves exactly as it would for a
+    genuinely unavailable feed, and the failure is logged rather than silent.
+    """
+    results = await asyncio.gather(*coros, return_exceptions=True)
+    out = []
+    for i, r in enumerate(results):
+        if isinstance(r, BaseException):
+            print(f"⚠ data feed #{i} raised: {type(r).__name__}: {str(r)[:120]}")
+            forensic_log.log_error('*', f'data_feed_{i}', f"{type(r).__name__}: {str(r)[:200]}")
+            out.append({'available': False, 'reason': f'{type(r).__name__}: {str(r)[:80]}'})
+        else:
+            out.append(r)
+    return out
+
+
 async def _run_prediction(req, worker, start_time, logs, slog):
     """Internal prediction logic — separated so top-level can catch errors."""
 
@@ -2748,7 +2773,7 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     asset_type = 'crypto' if is_crypto else 'macro' if req.asset in ['GC=F','CL=F','SI=F'] else 'stock'
     (macro_data, fg_data, onchain_data, sentiment_data, macro_context, correlation_data,
      cluster_data, smc_data, orderbook_data, whale_data, options_data,
-     funding_oi_data, liquidation_data, order_flow_data) = await asyncio.gather(
+     funding_oi_data, liquidation_data, order_flow_data) = await _gather_data_safely(
         fetch_macro(), fetch_fear_greed(), fetch_onchain(req.asset),
         get_sentiment_snapshot(req.asset),
         get_macro_context(req.asset, req.horizon),
@@ -2767,7 +2792,10 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     vp_data = compute_volume_profile(candles)
     vp_signal = volume_profile_signal(vp_data, ind.get('cur', 0)) if vp_data.get('available') else {}
     # V5: Tick engine micro-structure
-    tick_data = get_tick_engine().get_micro_structure(req.asset)
+    # async variant: falls back to OKX REST taker volume when the Binance
+    # tick websocket is unreachable (451), instead of silently reporting
+    # 'insufficient tick data' forever.
+    tick_data = await get_micro_structure_async(req.asset)
 
     if funding_oi_data.get('available'):
         slog(f"✓ Funding/OI: bias={funding_oi_data.get('bias',0):+d} ({funding_oi_data.get('signal')})")
@@ -3249,9 +3277,20 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         gate_penalties.append(('entropy_noise', 5))
 
     # FUNDING RATE EXTREME (crypto only)
-    if d_dir == 'BUY' and is_crypto:
-        funding = onchain_data.get('funding_rate', 0) if onchain_data else 0
-        if funding > 0.0008:
+    # UNIT BUG (fixed): onchain_data['funding_rate'] is a PERCENT (rate*100),
+    # but this compared it against 0.0008, which is the FRACTION form of
+    # 0.08%. The gate therefore fired whenever funding exceeded 0.0008
+    # PERCENT (8e-06 as a fraction) -- i.e. on essentially every crypto BUY,
+    # since perp funding is normally slightly positive. That applied a
+    # standing -8 confidence penalty to crypto longs.
+    # Prefer the percentile when the feed supplies it: "extreme" means
+    # extreme for this asset right now, not a constant borrowed from
+    # another venue's scale.
+    if d_dir == 'BUY' and is_crypto and onchain_data:
+        f_pctl = onchain_data.get('funding_percentile')
+        f_pct = onchain_data.get('funding_rate', 0) or 0   # percent units
+        crowded = (f_pctl >= 90) if f_pctl is not None else (f_pct > 0.08)
+        if crowded:
             gate_penalties.append(('funding_extreme', 8))
 
     # AGENT CONFLICT — quant vs news disagree

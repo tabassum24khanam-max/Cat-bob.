@@ -8,3 +8,4 @@ __pycache__/
 
 # Runtime bot memory (crash-proof state) — machine-specific, never commit
 backend/data/bot_state.json
+.venv-audit/

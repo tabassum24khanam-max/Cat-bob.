@@ -225,3 +225,80 @@ async def start_tick_stream(assets: List[str]):
                             )
         except Exception:
             await asyncio.sleep(5)
+
+
+async def get_micro_structure_async(asset: str) -> dict:
+    """Micro-structure with a REST fallback.
+
+    The live tick stream is a Binance websocket (wss://stream.binance.com).
+    Binance answers HTTP 451 from this host and from Railway's, so the socket
+    never connects and `get_micro_structure` has been returning
+    {'available': False, 'reason': 'insufficient tick data'} on every cycle
+    for months -- indistinguishable from a genuinely quiet tape.
+
+    When no ticks exist we fall back to OKX aggregate taker volume. BE CLEAR
+    ABOUT WHAT THIS IS: the websocket path measures the last 60 SECONDS of
+    tape; the fallback measures 24 HOURS of aggregated taker flow. They are
+    different signals, so the fallback carries its own (much tighter)
+    thresholds and labels itself via `source` and `window`. It cannot detect
+    momentum bursts or absorption -- those need real ticks -- and reports
+    them as None rather than False so a consumer can tell "not measured"
+    from "measured, absent".
+    """
+    live = get_tick_engine().get_micro_structure(asset)
+    if live.get('available'):
+        live['source'] = 'binance_ws_ticks'
+        live['window'] = '60s'
+        return live
+
+    try:
+        import exchange_feed as ef
+        flow = await ef.get_taker_flow(asset)
+    except Exception as e:
+        return {'available': False, 'reason': f'tick stream dead; REST fallback failed: {str(e)[:60]}'}
+
+    if not flow.get('available'):
+        return {'available': False,
+                'reason': f"tick stream dead; REST fallback: {flow.get('reason', 'unavailable')}"}
+
+    cvd_pct = flow['cvd_pct']
+    buy_v, sell_v = flow['buy_vol'], flow['sell_vol']
+
+    # 24h aggregate thresholds. A sustained +/-5% imbalance over a full day is
+    # a real skew; the 20% used for 60s tick windows would essentially never
+    # trigger on daily aggregates.
+    bias = 0
+    reasons = []
+    if cvd_pct > 10:
+        bias += 2
+        reasons.append(f"Sustained buy pressure (24h CVD {cvd_pct:+.1f}%)")
+    elif cvd_pct > 5:
+        bias += 1
+        reasons.append(f"Mild buy pressure (24h CVD {cvd_pct:+.1f}%)")
+    elif cvd_pct < -10:
+        bias -= 2
+        reasons.append(f"Sustained sell pressure (24h CVD {cvd_pct:+.1f}%)")
+    elif cvd_pct < -5:
+        bias -= 1
+        reasons.append(f"Mild sell pressure (24h CVD {cvd_pct:+.1f}%)")
+
+    return {
+        'available': True,
+        'source': f"{flow.get('source')}_taker_volume_rest",
+        'window': '24h',
+        'degraded': True,   # not real tick data -- consumers should know
+        'buy_volume_usd': round(buy_v, 2),
+        'sell_volume_usd': round(sell_v, 2),
+        'cvd': round(buy_v - sell_v, 2),
+        'cvd_pct': cvd_pct,
+        'large_buys': None,       # not measurable without ticks
+        'large_sells': None,
+        'momentum_burst': None,
+        'absorption': None,
+        'trade_rate_60s': None,
+        'rate_acceleration': None,
+        'bias': max(-5, min(5, bias)),
+        'signal': 'BUY' if bias >= 2 else 'SELL' if bias <= -2 else 'NEUTRAL',
+        'reasons': reasons,
+        'n_trades_window': None,
+    }
