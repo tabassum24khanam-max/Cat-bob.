@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>/* FROZEN-BOX PATCH: this page lives at /v2o/. Keep its own settings separate from the live box's page, and never use a saved backend override. */(function(){var P='v2o_',K={um_pipeline_version:1,um_compare:1,um_history_v3:1,um_at_assets:1,um_at_equity:1,um_at_hardstop:1,um_at_size:1,um_features:1,um_force_trade:1,um_backend:1};var g=Storage.prototype.getItem,s=Storage.prototype.setItem,r=Storage.prototype.removeItem;Storage.prototype.getItem=function(k){return g.call(this,K[k]?P+k:k)};Storage.prototype.setItem=function(k,v){return s.call(this,K[k]?P+k:k,v)};Storage.prototype.removeItem=function(k){return r.call(this,K[k]?P+k:k)};})();</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>ULTRAMAX BOT — V2 Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.7/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root {
+  --bg: #04080f;
+  --surface: #080e1a;
+  --border: rgba(0,229,255,.12);
+  --cyan: #00e5ff;
+  --green: #00e676;
+  --red: #ff1744;
+  --yellow: #ffd600;
+  --muted: #2d4d6e;
+  --dim: #1a3a5c;
+  --text: #c8e0f4;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Space Mono', monospace; }
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap');
+
+.app { display: flex; flex-direction: column; height: 100vh; overflow-y: auto; }
+
+.hdr { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+.logo { font-family: 'Bebas Neue'; font-size: 18px; letter-spacing: 3px; color: var(--yellow); }
+.nav-btn { background: none; border: 1px solid var(--border); color: var(--cyan); font-family: 'Space Mono'; font-size: 7px; padding: 3px 8px; border-radius: 3px; cursor: pointer; text-decoration: none; }
+.status-badge { font-size: 9px; padding: 3px 10px; border-radius: 4px; font-weight: 700; margin-left: auto; }
+
+.stats-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--border); }
+.stat { background: var(--surface); padding: 10px; text-align: center; }
+.stat-lbl { font-size: 7px; color: var(--muted); letter-spacing: 1px; }
+.stat-val { font-size: 16px; font-weight: 700; margin-top: 2px; }
+
+.section { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.section-title { font-size: 8px; color: var(--muted); letter-spacing: 1px; margin-bottom: 8px; }
+
+.asset-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+.asset-pick { padding: 5px 10px; border: 1px solid var(--border); border-radius: 4px; background: none; color: var(--text); font-family: 'Space Mono'; font-size: 8px; cursor: pointer; }
+.asset-pick.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,.07); }
+
+.ctrl-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.int-btn { padding: 4px 10px; border: 1px solid var(--border); border-radius: 3px; background: none; color: var(--muted); font-family: 'Space Mono'; font-size: 8px; cursor: pointer; }
+.int-btn.active { border-color: var(--yellow); color: var(--yellow); }
+.big-btn { padding: 8px 24px; font-family: 'Bebas Neue'; font-size: 18px; letter-spacing: 2px; border: none; border-radius: 4px; cursor: pointer; }
+.start-btn { background: var(--cyan); color: #000; }
+.stop-btn { background: var(--red); color: #fff; }
+.cash-btn { background: none; border: 1px solid var(--yellow); color: var(--yellow); padding: 6px 16px; font-family: 'Space Mono'; font-size: 8px; border-radius: 3px; cursor: pointer; }
+
+.pos-card { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(0,229,255,.06); font-size: 9px; }
+.trade-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(0,229,255,.06); font-size: 8px; }
+
+.log-entry { font-size: 8px; padding: 3px 0; border-bottom: 1px solid rgba(0,229,255,.04); color: var(--muted); }
+.log-entry .time { color: var(--dim); }
+.log-entry .action { color: var(--cyan); }
+
+#bot-chart { width: 100%; height: 260px; }
+
+.tab-bar { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); }
+.tab-btn { flex: 1; padding: 8px; font-size: 9px; letter-spacing: 1px; border: none; background: none; color: var(--muted); cursor: pointer; text-align: center; }
+.tab-btn.active { color: var(--cyan); border-bottom: 2px solid var(--cyan); }
+
+.rec-box { padding: 10px 14px; font-size: 10px; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <div class="hdr">
+    <div class="logo">ULTRAMAX BOT — V2</div>
+    <a href="/bot" class="nav-btn">← V3.5 (LIVE EXPERIMENT)</a>
+    <a href="/v2o/bot" class="nav-btn">V2 FROZEN ↗</a>
+    <div class="status-badge" id="b-badge" style="background:var(--dim);color:var(--muted)">STOPPED</div>
+  </div>
+
+  <div style="font-size:8px;color:#ffd600;padding:6px 14px;background:#141400;border-bottom:1px solid #333">
+    This is an INDEPENDENT bot — its own paper money, its own clock, separate from the V3 dashboard and from Compare Mode. Pick an engine below.
+  </div>
+
+  <!-- Stats Row 1: Core -->
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-lbl">EQUITY</div><div class="stat-val" id="b-equity" style="color:var(--cyan)">$10,000</div></div>
+    <div class="stat"><div class="stat-lbl">DAY P&L</div><div class="stat-val" id="b-pnl">$0</div></div>
+    <div class="stat"><div class="stat-lbl">POSITIONS</div><div class="stat-val" id="b-pos">0</div></div>
+    <div class="stat"><div class="stat-lbl">WIN RATE</div><div class="stat-val" id="b-wr">—</div></div>
+    <div class="stat"><div class="stat-lbl">CYCLES</div><div class="stat-val" id="b-cycles" style="color:var(--text)">0</div></div>
+  </div>
+  <!-- Stats Row 2: Mark-to-Market -->
+  <div class="stats-bar" style="border-top:1px solid rgba(255,214,0,.15)">
+    <div class="stat"><div class="stat-lbl" style="color:#ffd600">REAL EQUITY</div><div class="stat-val" id="b-mtm-equity" style="color:#ffd600">—</div></div>
+    <div class="stat"><div class="stat-lbl" style="color:#ffd600">UNREALIZED</div><div class="stat-val" id="b-unrealized">—</div></div>
+    <div class="stat"><div class="stat-lbl" style="color:#ffd600">IF CASHOUT</div><div class="stat-val" id="b-cashout-impact">—</div></div>
+    <div class="stat"><div class="stat-lbl" style="color:#ffd600">TRUE WIN%</div><div class="stat-val" id="b-true-wr">—</div></div>
+    <div class="stat"><div class="stat-lbl" style="color:#ffd600">W / L OPEN</div><div class="stat-val" id="b-wl-open" style="color:var(--text)">—</div></div>
+  </div>
+
+  <div class="rec-box" id="b-rec" style="color:var(--muted)">Select assets, pick an engine, and press START.</div>
+
+  <!-- Controls -->
+  <div class="section">
+    <div class="section-title">ASSETS TO TRADE</div>
+    <div class="asset-grid" id="b-assets"></div>
+  </div>
+
+  <div class="section">
+    <div class="ctrl-row">
+      <span style="font-size:7px;color:var(--muted)">INTERVAL:</span>
+      <button class="int-btn active" onclick="bSetInt(30,this)">30m</button>
+      <button class="int-btn" onclick="bSetInt(60,this)">1H</button>
+      <button class="int-btn" onclick="bSetInt(120,this)">2H</button>
+      <div style="flex:1"></div>
+      <button class="big-btn start-btn" id="b-toggle" onclick="bToggle()">START BOT</button>
+    </div>
+    <div class="ctrl-row" style="margin-top:6px">
+      <button class="cash-btn" onclick="bCashout()">CASHOUT ALL</button>
+      <button class="cash-btn" style="border-color:#00e676;color:#00e676;font-weight:700" onclick="bCashoutWinners()">CASHOUT WINNERS</button>
+    </div>
+    <div class="ctrl-row" style="margin-top:6px;gap:10px">
+      <span style="font-size:7px;color:var(--muted)">ENGINE:</span>
+      <button class="int-btn" id="b-bot-btn" onclick="bSetEngine('bot',this)">BOT (ML only, $0)</button>
+      <button class="int-btn" id="b-hybrid-btn" onclick="bSetEngine('hybrid',this)">HYBRID (1 AI, ~1¢)</button>
+      <button class="int-btn active" id="b-ai-btn" onclick="bSetEngine('ai',this)">AI (3 AI, ~10¢)</button>
+      <span style="font-size:6px;color:var(--muted);font-style:italic" id="b-engine-hint">(AI: real V2 LLM pipeline, same as V2 always ran)</span>
+    </div>
+    <div class="ctrl-row" style="margin-top:4px">
+      <span id="b-ai-health" style="font-size:7px;color:var(--muted)">🧠 checking AI keys…</span>
+    </div>
+    <div class="ctrl-row" style="margin-top:8px;gap:12px">
+      <label style="font-size:7px;color:var(--muted);display:flex;align-items:center;gap:4px">
+        STARTING EQUITY ($):
+        <input id="b-equity-input" type="number" min="100" step="100" value="10000"
+               style="width:90px;background:#0a0a0a;color:var(--cyan);border:1px solid #333;font-family:inherit;font-size:9px;padding:3px 6px"
+               onchange="localStorage.setItem('um_v2_equity', this.value)">
+      </label>
+      <label style="font-size:7px;color:var(--muted);display:flex;align-items:center;gap:4px">
+        TRADE SIZE ($, 0=auto):
+        <input id="b-size-input" type="number" min="0" step="10" value="0"
+               style="width:90px;background:#0a0a0a;color:var(--cyan);border:1px solid #333;font-family:inherit;font-size:9px;padding:3px 6px"
+               onchange="localStorage.setItem('um_v2_size', this.value)">
+      </label>
+      <label style="font-size:7px;color:var(--muted);display:flex;align-items:center;gap:4px">
+        HARD STOP (%):
+        <input id="b-hardstop-input" type="number" min="1" max="10" step="0.5" value="5"
+               style="width:60px;background:#0a0a0a;color:var(--red);border:1px solid #333;font-family:inherit;font-size:9px;padding:3px 6px"
+               onchange="localStorage.setItem('um_v2_hardstop', this.value)">
+      </label>
+      <span style="font-size:6px;color:var(--muted);font-style:italic">
+        Classic V2 exits: profit → close + reopen | loss → hold until recovery/hard stop
+      </span>
+    </div>
+  </div>
+
+  <!-- Chart tab for selected asset -->
+  <div class="tab-bar" id="b-chart-tabs"></div>
+  <div id="bot-chart"></div>
+
+  <!-- Tabs: Positions / Trades / System Log -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="bShowTab('positions',this)">POSITIONS</button>
+    <button class="tab-btn" onclick="bShowTab('trades',this)">TRADES</button>
+    <button class="tab-btn" onclick="bShowTab('syslog',this)">SYSTEM LOG</button>
+  </div>
+
+  <div id="bt-positions" class="section" style="min-height:120px">
+    <div id="b-positions-list" style="color:var(--muted);font-size:9px">No open positions</div>
+  </div>
+  <div id="bt-trades" class="section" style="display:none;min-height:120px">
+    <div id="b-trades-list" style="color:var(--muted);font-size:8px">No trades yet</div>
+  </div>
+  <div id="bt-syslog" class="section" style="display:none;min-height:120px;max-height:300px;overflow-y:auto">
+    <div id="b-syslog-list" style="color:var(--muted);font-size:8px">Waiting for bot to start...</div>
+  </div>
+</div>
+
+<script>
+const backendUrl = window.location.origin + '/v2o';  // FROZEN-BOX PATCH
+let bAssets = JSON.parse(localStorage.getItem('um_v2_assets') || '["BTC","ETH","SOL"]');
+let bInterval = 30;
+let bRunning = false;
+let bChartAsset = 'BTC';
+let bChartInst = null, bMainSeries = null;
+let bEngine = localStorage.getItem('um_v2_engine') || 'ai';
+
+const ALL = ['BTC','ETH','SOL','BNB','XRP','DOGE','AAPL','TSLA','NVDA','MSFT','GOOGL','SPY','GC=F','CL=F','SI=F','XOM','LMT','RTX'];
+
+function bRenderAssets() {
+  const el = document.getElementById('b-assets');
+  el.innerHTML = ALL.map(a =>
+    `<button class="asset-pick ${bAssets.includes(a)?'active':''}" onclick="bToggleAsset('${a}')">${a}</button>`
+  ).join('');
+}
+
+function bToggleAsset(a) {
+  if (bAssets.includes(a)) bAssets = bAssets.filter(x=>x!==a);
+  else bAssets.push(a);
+  localStorage.setItem('um_v2_assets', JSON.stringify(bAssets));
+  bRenderAssets();
+}
+
+function bSetInt(m, btn) {
+  bInterval = m;
+  btn.parentElement.querySelectorAll('.int-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function bSetEngine(mode, btn) {
+  bEngine = mode;
+  localStorage.setItem('um_v2_engine', mode);
+  document.getElementById('b-ai-btn').classList.toggle('active', mode === 'ai');
+  document.getElementById('b-bot-btn').classList.toggle('active', mode === 'bot');
+  document.getElementById('b-hybrid-btn').classList.toggle('active', mode === 'hybrid');
+  const hint = document.getElementById('b-engine-hint');
+  if (mode === 'bot') {
+    hint.textContent = '(BOT: zero-LLM — the trained ML ensemble decides directly, no API cost, no news awareness)';
+  } else if (mode === 'hybrid') {
+    hint.textContent = '(HYBRID: 1 real AI call — the decision agent only. Quant + news are free ML/indicator + headline-sentiment stand-ins, not LLM reads)';
+  } else {
+    hint.textContent = '(AI: real V2 LLM pipeline, same as V2 always ran — 3 AI calls: quant, news, decision)';
+  }
+}
+
+let lastAiHealth = null;
+async function checkAiHealth() {
+  const el = document.getElementById('b-ai-health');
+  try {
+    const r = await fetch(`${backendUrl}/keys/health`, {signal:AbortSignal.timeout(30000)});
+    const h = await r.json();
+    lastAiHealth = h;
+    if (!el) return h;
+    const f = (n,s) => `${n}: ${s.ok ? '✓ OK' : (s.configured ? '✗ ' + s.detail : 'not set')}`;
+    el.innerHTML = h.any_ok
+      ? `<span style="color:#00e676">🧠 AI ONLINE — ${f('DeepSeek',h.deepseek)} | ${f('OpenAI',h.openai)}</span>`
+      : `<span style="color:#ff1744;font-weight:700">🧠 AI OFFLINE — only matters in AI/HYBRID engine mode; BOT mode doesn't need this.</span>`;
+    return h;
+  } catch(e) {
+    if (el) el.textContent = '🧠 AI key check failed: ' + e.message;
+    return null;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  bSetEngine(bEngine);
+  checkAiHealth();
+});
+
+function bShowTab(tab, btn) {
+  ['positions','trades','syslog'].forEach(t => {
+    document.getElementById('bt-'+t).style.display = t===tab ? 'block' : 'none';
+  });
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function bToggle() {
+  const btn = document.getElementById('b-toggle');
+  btn.disabled = true;
+  if (bRunning) {
+    await fetch(`${backendUrl}/autotrader/v2/stop`, {method:'POST'});
+    bRunning = false;
+  } else {
+    if (!bAssets.length) { alert('Select at least 1 asset'); btn.disabled=false; return; }
+    if (bEngine === 'ai' || bEngine === 'hybrid') {
+      const health = await checkAiHealth();
+      if (health && !health.any_ok) {
+        if (!confirm('⚠ AI KEYS ARE FAILING — every LLM call is being rejected.\n\nThe bot will skip every asset (it refuses to trade blind).\nStart anyway, or switch to BOT (ML only, $0) engine instead?')) { btn.disabled=false; return; }
+      }
+    }
+    const startEq = parseFloat(document.getElementById('b-equity-input').value) || 10000;
+    const tradeSize = parseFloat(document.getElementById('b-size-input').value) || 0;
+    const hardStop = parseFloat(document.getElementById('b-hardstop-input').value) || 5.0;
+    const r = await fetch(`${backendUrl}/autotrader/v2/start`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        assets: bAssets,
+        interval_minutes: bInterval,
+        trade_size: tradeSize,
+        starting_equity: startEq,
+        hard_stop_pct: hardStop,
+        engine_mode: bEngine,
+      }),
+    });
+    const d = await r.json();
+    if (d.ok) bRunning = true;
+    else alert(d.error||'Failed');
+  }
+  btn.disabled = false;
+  bRefresh();
+}
+
+async function bCashout() {
+  if (!confirm('Close ALL positions and stop the V2 dashboard bot?')) return;
+  const r = await fetch(`${backendUrl}/autotrader/v2/cashout`, {method:'POST'});
+  const d = await r.json();
+  bRunning = false;
+  alert(`Closed ${d.closed?.length||0} positions. P&L: $${(d.total_pnl||0).toFixed(2)}`);
+  bRefresh();
+}
+
+async function bCashoutWinners() {
+  if (!confirm('Close all WINNING positions and bank the profits?\n\nLosing positions stay open so they can recover. Bot keeps running.')) return;
+  const r = await fetch(`${backendUrl}/autotrader/v2/cashout-winners`, {method:'POST'});
+  const d = await r.json();
+  alert(`Banked ${d.winners_closed||0} winners for $${(d.total_pnl||0).toFixed(2)}\n${d.losers_held||0} losers held open to recover.`);
+  bRefresh();
+}
+
+async function bRefresh() {
+  try {
+    const r = await fetch(`${backendUrl}/autotrader/v2/status`, {signal:AbortSignal.timeout(10000)});
+    if (!r.ok) return;
+    const d = await r.json();
+    bRunning = d.enabled;
+
+    const badge = document.getElementById('b-badge');
+    if (d.enabled) {
+      const secs = d.seconds_until_next || 0;
+      badge.textContent = d.status === 'running' ? 'TRADING...' : `NEXT IN ${Math.floor(secs/60)}m ${secs%60}s`;
+      badge.style.background = 'rgba(0,230,118,.15)';
+      badge.style.color = '#00e676';
+    } else {
+      badge.textContent = 'STOPPED';
+      badge.style.background = 'var(--dim)';
+      badge.style.color = 'var(--muted)';
+    }
+
+    const btn = document.getElementById('b-toggle');
+    btn.textContent = bRunning ? 'STOP BOT' : 'START BOT';
+    btn.className = bRunning ? 'big-btn stop-btn' : 'big-btn start-btn';
+
+    const hb = d.heartbeat || {};
+    document.getElementById('b-equity').textContent = '$' + (hb.equity||10000).toLocaleString('en',{maximumFractionDigits:2});
+    const pnlEl = document.getElementById('b-pnl');
+    pnlEl.textContent = '$' + (hb.daily_pnl||0).toFixed(2);
+    pnlEl.style.color = (hb.daily_pnl||0) >= 0 ? '#00e676' : '#ff1744';
+    document.getElementById('b-pos').textContent = hb.positions || 0;
+    const wrEl = document.getElementById('b-wr');
+    wrEl.textContent = d.win_rate !== undefined ? d.win_rate+'%' : '—';
+    wrEl.style.color = (d.win_rate||0) >= 50 ? '#00e676' : '#ff1744';
+    document.getElementById('b-cycles').textContent = d.total_cycles || 0;
+
+    const mtmEl = document.getElementById('b-mtm-equity');
+    if (d.mtm_equity !== undefined) {
+      mtmEl.textContent = '$' + d.mtm_equity.toLocaleString('en',{maximumFractionDigits:2});
+      mtmEl.style.color = d.mtm_equity >= (hb.equity||0) ? '#ffd600' : '#ff1744';
+    }
+    const unrEl = document.getElementById('b-unrealized');
+    if (d.unrealized_pnl !== undefined) {
+      unrEl.textContent = (d.unrealized_pnl>=0?'+':'') + '$' + d.unrealized_pnl.toFixed(2);
+      unrEl.style.color = d.unrealized_pnl >= 0 ? '#00e676' : '#ff1744';
+    }
+    const ciEl = document.getElementById('b-cashout-impact');
+    if (d.cashout_impact !== undefined) {
+      ciEl.textContent = (d.cashout_impact>=0?'+':'') + '$' + d.cashout_impact.toFixed(2);
+      ciEl.style.color = d.cashout_impact >= 0 ? '#00e676' : '#ff1744';
+    }
+    const twrEl = document.getElementById('b-true-wr');
+    if (d.true_win_rate !== undefined) {
+      twrEl.textContent = d.true_win_rate + '%';
+      twrEl.style.color = d.true_win_rate >= 50 ? '#00e676' : '#ff1744';
+    }
+    const wlEl = document.getElementById('b-wl-open');
+    if (d.open_winners !== undefined) {
+      wlEl.innerHTML = `<span style="color:#00e676">${d.open_winners}W</span> / <span style="color:#ff1744">${d.open_losers}L</span>`;
+    }
+
+    document.getElementById('b-rec').textContent = d.engine_mode ? `Engine: ${d.engine_mode.toUpperCase()}` : '';
+
+    const posEl = document.getElementById('b-positions-list');
+    const positions = d.open_positions || [];
+    const health = d.position_health || [];
+    if (!positions.length) {
+      posEl.innerHTML = '<div style="color:var(--muted)">No open positions</div>';
+    } else {
+      posEl.innerHTML = positions.map(p => {
+        const h = health.find(x => x.asset === p.asset) || {};
+        const pnl_pct = h.unrealized_pnl_pct || 0;
+        const pnl_usd = h.unrealized_pnl_usd || 0;
+        const c = pnl_pct >= 0 ? '#00e676' : '#ff1744';
+        const age = h.age_minutes || Math.round((Date.now()/1000 - p.entry_time)/60);
+        const ageStr = age >= 60 ? (age/60).toFixed(1)+'h' : age+'m';
+        const curPrice = h.current_price ? '$'+h.current_price.toLocaleString('en',{maximumFractionDigits:2}) : '—';
+        return `<div class="pos-card" style="flex-wrap:wrap;gap:4px">
+          <span><b style="color:${p.direction==='BUY'?'#00e676':'#ff1744'}">${p.direction}</b> ${p.asset} @ $${p.entry_price.toFixed(2)} ($${p.size.toFixed(0)})</span>
+          <span>Now: ${curPrice}</span>
+          <span style="color:${c};font-weight:700">${pnl_pct>=0?'+':''}${pnl_pct.toFixed(2)}% | $${pnl_usd>=0?'+':''}${pnl_usd.toFixed(2)}</span>
+          <span style="color:var(--muted)">Age: ${ageStr}</span>
+        </div>`;
+      }).join('');
+    }
+
+    const logEl = document.getElementById('b-trades-list');
+    const trades = d.recent_trades || [];
+    if (!trades.length) {
+      logEl.innerHTML = '<div style="color:var(--muted)">No trades yet</div>';
+    } else {
+      logEl.innerHTML = trades.slice().reverse().map(t => {
+        const c = t.pnl >= 0 ? '#00e676' : '#ff1744';
+        const dt = new Date(t.ts*1000);
+        return `<div class="trade-row">
+          <span>${dt.toLocaleString()}</span>
+          <span><b style="color:${t.direction==='BUY'?'#00e676':'#ff1744'}">${t.direction}</b> ${t.asset}</span>
+          <span>$${t.entry.toFixed(2)} → $${t.exit.toFixed(2)}</span>
+          <span style="color:${c}">$${t.pnl>=0?'+':''}${t.pnl.toFixed(2)}</span>
+          <span style="color:var(--muted)">${t.reason}</span>
+        </div>`;
+      }).join('');
+    }
+
+    const sysEl = document.getElementById('b-syslog-list');
+    const cycles = d.cycle_log || [];
+    if (!cycles.length) {
+      sysEl.innerHTML = '<div style="color:var(--muted)">No cycles yet — start the bot</div>';
+    } else {
+      sysEl.innerHTML = cycles.slice().reverse().map(c => {
+        const dt = new Date(c.ts*1000);
+        const items = (c.summaries||[]).join(' | ');
+        return `<div class="log-entry"><span class="time">[${dt.toLocaleTimeString()}]</span> <span class="action">CYCLE #${c.cycle}</span> — ${items}</div>`;
+      }).join('');
+    }
+
+    const chartTabs = document.getElementById('b-chart-tabs');
+    const chartAssets = d.assets?.length ? d.assets : bAssets;
+    chartTabs.innerHTML = chartAssets.map(a =>
+      `<button class="tab-btn ${a===bChartAsset?'active':''}" onclick="bLoadChart('${a}',this)">${a}</button>`
+    ).join('');
+
+    bLastPositions = d.all_positions || [];
+    bUpdateMarkers(bChartAsset);
+
+  } catch(e) {}
+}
+
+let bLastPositions = [];
+
+async function bLoadChart(asset, btn) {
+  bChartAsset = asset;
+  if (btn) {
+    btn.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const el = document.getElementById('bot-chart');
+  if (bChartInst) { try{bChartInst.remove();}catch(e){} }
+  bChartInst = null; bMainSeries = null;
+
+  try {
+    const r = await fetch(`${backendUrl}/candles?asset=${asset}&interval=1h&limit=300`);
+    const d = await r.json();
+    const candles = (d.candles||[]).filter(c=>c.open!=null).map(c=>({
+      time: Math.floor(Number(c.time)),
+      open:+c.open, high:+c.high, low:+c.low, close:+c.close
+    })).sort((a,b)=>a.time-b.time);
+    if (!candles.length) return;
+
+    const rect = el.getBoundingClientRect();
+    bChartInst = LightweightCharts.createChart(el, {
+      width: rect.width||360, height: 260,
+      layout: { background:{type:LightweightCharts.ColorType.Solid,color:'#04080f'}, textColor:'#5a7a9a' },
+      grid: { vertLines:{color:'rgba(0,229,255,.06)'}, horzLines:{color:'rgba(0,229,255,.06)'} },
+      rightPriceScale: { borderColor:'rgba(0,229,255,.2)' },
+      timeScale: { borderColor:'rgba(0,229,255,.2)', timeVisible:true },
+    });
+    bMainSeries = bChartInst.addCandlestickSeries({
+      upColor:'#00e676', downColor:'#ff1744',
+      wickUpColor:'#00e676', wickDownColor:'#ff1744',
+      borderVisible:false,
+    });
+    bMainSeries.setData(candles);
+    bUpdateMarkers(asset);
+    bChartInst.timeScale().fitContent();
+  } catch(e) {}
+}
+
+function bUpdateMarkers(asset) {
+  if (!bMainSeries || !bLastPositions.length) return;
+  const relevant = bLastPositions.filter(p => p.asset === asset);
+  if (!relevant.length) return;
+  const markers = [];
+  for (const p of relevant) {
+    const entryTime = Math.floor(p.entry_time);
+    const isBuy = p.direction === 'BUY';
+    const pnl = p.pnl || 0;
+    const pnlLabel = p.status === 'closed' ? ` $${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)}` : '';
+    markers.push({
+      time: entryTime,
+      position: isBuy ? 'belowBar' : 'aboveBar',
+      color: isBuy ? '#2196F3' : '#ff1744',
+      shape: isBuy ? 'arrowUp' : 'arrowDown',
+      text: `${p.direction}${pnlLabel}`,
+    });
+    if (p.status === 'closed' && p.exit_time) {
+      const exitTime = Math.floor(p.exit_time);
+      const won = pnl > 0;
+      markers.push({
+        time: exitTime,
+        position: isBuy ? 'aboveBar' : 'belowBar',
+        color: won ? '#00e676' : '#ff1744',
+        shape: 'circle',
+        text: `EXIT $${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)}`,
+      });
+    }
+  }
+  markers.sort((a, b) => a.time - b.time);
+  try { bMainSeries.setMarkers(markers); } catch(e) {}
+}
+
+// Init
+bRenderAssets();
+const _savedEq = localStorage.getItem('um_v2_equity');
+if (_savedEq) document.getElementById('b-equity-input').value = _savedEq;
+const _savedSize = localStorage.getItem('um_v2_size');
+if (_savedSize) document.getElementById('b-size-input').value = _savedSize;
+const _savedHardStop = localStorage.getItem('um_v2_hardstop');
+if (_savedHardStop) document.getElementById('b-hardstop-input').value = _savedHardStop;
+bRefresh();
+bLoadChart(bChartAsset);
+setInterval(bRefresh, 10000);
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>ULTRAMAX BOT — Autonomous Trading</title>
+<title>V3.5 — ULTRAMAX</title>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.7/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -93,9 +93,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 <div class="app">
   <!-- Header -->
   <div class="hdr">
-    <div class="logo">ULTRAMAX BOT</div>
+    <div class="logo">ULTRAMAX V3.5</div>
     <a href="/" class="nav-btn">PREDICT MODE</a>
-    <a href="/bot2" class="nav-btn" style="color:#ffd600;border-color:#ffd600">V2 DASHBOARD ↗</a>
+    <a href="/v2o/bot" class="nav-btn" style="color:#ffd600;border-color:#ffd600" title="The original V3 code, frozen, running separately with its own book">V2 FROZEN ORIGINAL ↗</a>
+    <a href="/bot2" class="nav-btn" style="color:#ffd600;border-color:#ffd600">BOT/HYBRID DASHBOARD ↗</a>
     <button class="nav-btn" onclick="openFeatures()" style="color:#ab47bc;border-color:#ab47bc">FEATURES</button>
     <div class="status-badge" id="b-badge" style="background:var(--dim);color:var(--muted)">STOPPED</div>
   </div>
@@ -143,9 +144,8 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
     </div>
     <div class="ctrl-row" style="margin-top:6px;gap:10px">
       <span style="font-size:7px;color:var(--muted)">BRAIN:</span>
-      <button class="int-btn" id="b-orig-btn" onclick="bSetBrain('original',this)" title="The V3 exactly as it ran before the Dec-2026 upgrades (frozen)">V2 ORIGINAL</button>
-      <button class="int-btn active" id="b-v35-btn" onclick="bSetBrain('v35',this)" title="Current brain: new confidence math, abstains instead of guessing, 8% drawdown breaker, fee-aware break-even">V3.5 CURRENT</button>
-      <button class="int-btn" id="b-classic-btn" style="opacity:.6" onclick="bSetBrain('classic',this)" title="Archived pre-V3 pipeline">V2.4 CLASSIC (archive)</button>
+      <button class="int-btn active" id="b-v3-btn" onclick="bSetVersion(3,this)">V3.5 (EXPERIMENT)</button>
+      <button class="int-btn" id="b-v2-btn" onclick="bSetVersion(2,this)">V2.4 CLASSIC</button>
       <label style="font-size:7px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-left:8px">
         <input type="checkbox" id="b-compare-chk" onchange="localStorage.setItem('um_compare', this.checked?'1':'0')">
         COMPARE MODE <span style="font-size:6px;font-style:italic">(runs both brains — 2× API cost)</span>
@@ -257,20 +257,11 @@ function bSetInt(m, btn) {
   btn.classList.add('active');
 }
 
-// Brain choice: 'original' (V3 as it was before Dec-2026 upgrades, shown as V2 ORIGINAL),
-// 'v35' (current V3), 'classic' (archived pre-V3 pipeline). Old saved value 2 -> classic.
-let bBrain = (function () {
-  try {
-    const b = localStorage.getItem('um_brain');
-    if (b === 'original' || b === 'v35' || b === 'classic') return b;
-    return localStorage.getItem('um_pipeline_version') === '2' ? 'classic' : 'v35';
-  } catch (e) { return 'v35'; }
-})();
-let bVersion = bBrain === 'classic' ? 2 : 3;   // backend pipeline_version
-function bSetBrain(b, btn) {
-  bBrain = b; bVersion = b === 'classic' ? 2 : 3;
-  try { localStorage.setItem('um_brain', b); localStorage.setItem('um_pipeline_version', String(bVersion)); } catch (e) {}
-  btn.parentElement.querySelectorAll('.int-btn').forEach(x=>x.classList.remove('active'));
+let bVersion = parseInt(localStorage.getItem('um_pipeline_version') || '3');
+function bSetVersion(v, btn) {
+  bVersion = v;
+  localStorage.setItem('um_pipeline_version', String(v));
+  btn.parentElement.querySelectorAll('.int-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
 }
 
@@ -308,9 +299,8 @@ function bUpdateForceTradeHint() {
 
 // Restore saved brain + compare choice on load; set up shadow view
 document.addEventListener('DOMContentLoaded', () => {
-  [['b-orig-btn','original'],['b-v35-btn','v35'],['b-classic-btn','classic']].forEach(([id,k]) => {
-    const el = document.getElementById(id); if (el) el.classList.toggle('active', bBrain === k);
-  });
+  const v3b = document.getElementById('b-v3-btn'), v2b = document.getElementById('b-v2-btn');
+  if (v3b && v2b) { v3b.classList.toggle('active', bVersion === 3); v2b.classList.toggle('active', bVersion !== 3); }
   const chk = document.getElementById('b-compare-chk');
   if (chk) chk.checked = localStorage.getItem('um_compare') === '1';
   const ftChk = document.getElementById('b-forcetrade-chk');
@@ -369,7 +359,6 @@ async function bToggle() {
         local_model: localStorage.getItem('um_local_model') || 'qwen2.5:7b',
         features: JSON.parse(localStorage.getItem('um_features') || '{}'),
         pipeline_version: bVersion,
-        brain_profile: bBrain === 'original' ? 'original' : 'v35',
         compare_mode: document.getElementById('b-compare-chk')?.checked || false,
         force_trade: document.getElementById('b-forcetrade-chk')?.checked !== false,
       }),
@@ -524,12 +513,11 @@ async function bRefresh() {
     // Brain version + V3-vs-V2 comparison scoreboard
     const vsEl = document.getElementById('b-vscore');
     if (vsEl && d.pipeline_version !== undefined) {
-      const bl = d.pipeline_version < 3 ? 'V2.4 CLASSIC' : (d.brain_profile === 'original' ? 'V2 ORIGINAL' : 'V3.5');
-      let txt = `ACTIVE: ${bl}`;
+      let txt = `ACTIVE: ${d.pipeline_version >= 3 ? 'V3.5' : 'V2.4 CLASSIC'}`;
       const sb = d.version_scoreboard;
       if (sb && (sb.v3.resolved > 0 || sb.v2.resolved > 0)) {
         const f = s => `${s.win_rate}% (${s.wins}W/${s.losses}L, avg ${s.avg_return_pct >= 0 ? '+' : ''}${s.avg_return_pct}%)`;
-        txt += ` | V3 line: ${sb.v3.resolved ? f(sb.v3) : '—'} vs V2.4: ${sb.v2.resolved ? f(sb.v2) : '—'}`;
+        txt += ` | V3: ${sb.v3.resolved ? f(sb.v3) : '—'} vs V2: ${sb.v2.resolved ? f(sb.v2) : '—'}`;
       }
       vsEl.textContent = txt;
     }
