@@ -1,85 +1,97 @@
 """
-Tier 1.5: Order Flow — bid-ask imbalance and trade aggression from Binance depth
-Who is buying vs selling RIGHT NOW. Not candles (summary), but live intent.
+Tier 1.5: Order Flow — depth imbalance + trade aggression (CVD).
+
+Sourced through exchange_feed (OKX primary, Coinbase fallback), NOT Binance.
+Binance answers HTTP 451 from this host and from Railway's, so BOTH halves of
+this module were dead for months. Worse, the outer function still reported
+{'available': True} while its depth and aggression sub-analyses were each
+{'available': False} -- so the dashboard showed order flow as working while
+it carried no information at all.
 """
 import asyncio
 import time
-import httpx
 from typing import Dict, List
+
+import exchange_feed as ef
 from config import BINANCE_SYMBOLS
 
-BINANCE_API = "https://api.binance.com"
 _cache: Dict[str, dict] = {}
 _cache_ttl = 30  # 30 seconds — order flow is fast-moving
 
 
 async def get_order_flow(asset: str) -> dict:
-    """Analyze order book depth imbalance + recent aggressive trades."""
-    symbol = BINANCE_SYMBOLS.get(asset)
-    if not symbol:
+    """Depth imbalance + recent aggressive trades.
+
+    Reports available=False when BOTH sub-analyses are dead, instead of the
+    old behavior of claiming success while carrying nothing.
+    """
+    if asset not in BINANCE_SYMBOLS:
         return {'available': False, 'reason': 'not crypto'}
 
-    cache_key = f"flow_{symbol}"
-    if cache_key in _cache and time.time() - _cache[cache_key]['ts'] < _cache_ttl:
-        return _cache[cache_key]['data']
+    ck = f"flow_{asset}"
+    if ck in _cache and time.time() - _cache[ck]['ts'] < _cache_ttl:
+        return _cache[ck]['data']
 
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            depth_resp, trades_resp = await asyncio.gather(
-                client.get(f"{BINANCE_API}/api/v3/depth",
-                           params={'symbol': symbol, 'limit': 100}),
-                client.get(f"{BINANCE_API}/api/v3/trades",
-                           params={'symbol': symbol, 'limit': 500}),
-            )
+    book, trades = await asyncio.gather(
+        ef.get_depth(asset, levels=100),
+        ef.get_recent_trades(asset, limit=300),
+    )
 
-            depth = _analyze_depth(depth_resp.json() if depth_resp.status_code == 200 else {})
-            aggression = _analyze_aggression(trades_resp.json() if trades_resp.status_code == 200 else [])
+    # _analyze_depth expects the Binance depth shape {bids:[[p,q]], asks:[[p,q]]},
+    # which is exactly what ef.get_depth already returns.
+    depth = _analyze_depth(
+        {'bids': book.get('bids', []), 'asks': book.get('asks', [])}
+        if book.get('available') else {}
+    )
+    aggression = _analyze_aggression(trades.get('trades', []) if trades.get('available') else [])
 
-            # Combined signal
-            bias = 0
-            reasons = []
+    if not depth.get('available') and not aggression.get('available'):
+        reason = book.get('reason') or trades.get('reason') or 'both feeds unavailable'
+        return {'available': False, 'reason': reason}
 
-            if depth['available']:
-                if depth['bid_wall']:
-                    bias += 2
-                    reasons.append(f"Bid wall at {depth['bid_wall_price']:.2f} ({depth['bid_wall_size']:.0f} units)")
-                if depth['ask_wall']:
-                    bias -= 2
-                    reasons.append(f"Ask wall at {depth['ask_wall_price']:.2f} ({depth['ask_wall_size']:.0f} units)")
-                if depth['imbalance_ratio'] > 1.5:
-                    bias += 1
-                    reasons.append(f"Bid-heavy orderbook ({depth['imbalance_ratio']:.2f}x)")
-                elif depth['imbalance_ratio'] < 0.67:
-                    bias -= 1
-                    reasons.append(f"Ask-heavy orderbook ({depth['imbalance_ratio']:.2f}x)")
+    bias = 0
+    reasons = []
 
-            if aggression['available']:
-                if aggression['buy_aggression_pct'] > 60:
-                    bias += 2
-                    reasons.append(f"Buy aggression {aggression['buy_aggression_pct']:.0f}%")
-                elif aggression['sell_aggression_pct'] > 60:
-                    bias -= 2
-                    reasons.append(f"Sell aggression {aggression['sell_aggression_pct']:.0f}%")
-                if aggression['large_buy_volume'] > aggression['large_sell_volume'] * 2:
-                    bias += 1
-                    reasons.append("Large buyers dominating")
-                elif aggression['large_sell_volume'] > aggression['large_buy_volume'] * 2:
-                    bias -= 1
-                    reasons.append("Large sellers dominating")
+    if depth['available']:
+        if depth['bid_wall']:
+            bias += 2
+            reasons.append(f"Bid wall at {depth['bid_wall_price']:.2f} ({depth['bid_wall_size']:.0f} units)")
+        if depth['ask_wall']:
+            bias -= 2
+            reasons.append(f"Ask wall at {depth['ask_wall_price']:.2f} ({depth['ask_wall_size']:.0f} units)")
+        if depth['imbalance_ratio'] > 1.5:
+            bias += 1
+            reasons.append(f"Bid-heavy orderbook ({depth['imbalance_ratio']:.2f}x)")
+        elif depth['imbalance_ratio'] < 0.67:
+            bias -= 1
+            reasons.append(f"Ask-heavy orderbook ({depth['imbalance_ratio']:.2f}x)")
 
-            result = {
-                'available': True,
-                'depth': depth,
-                'aggression': aggression,
-                'bias': max(-5, min(5, bias)),
-                'signal': 'BUY' if bias >= 2 else 'SELL' if bias <= -2 else 'NEUTRAL',
-                'reasons': reasons,
-                'ts': int(time.time()),
-            }
-            _cache[cache_key] = {'data': result, 'ts': time.time()}
-            return result
-    except Exception as e:
-        return {'available': False, 'reason': str(e)[:80]}
+    if aggression['available']:
+        if aggression['buy_aggression_pct'] > 60:
+            bias += 2
+            reasons.append(f"Buy aggression {aggression['buy_aggression_pct']:.0f}%")
+        elif aggression['sell_aggression_pct'] > 60:
+            bias -= 2
+            reasons.append(f"Sell aggression {aggression['sell_aggression_pct']:.0f}%")
+        if aggression['large_buy_volume'] > aggression['large_sell_volume'] * 2:
+            bias += 1
+            reasons.append("Large buyers dominating")
+        elif aggression['large_sell_volume'] > aggression['large_buy_volume'] * 2:
+            bias -= 1
+            reasons.append("Large sellers dominating")
+
+    result = {
+        'available': True,
+        'source': book.get('source') or trades.get('source'),
+        'depth': depth,
+        'aggression': aggression,
+        'bias': max(-5, min(5, bias)),
+        'signal': 'BUY' if bias >= 2 else 'SELL' if bias <= -2 else 'NEUTRAL',
+        'reasons': reasons,
+        'ts': int(time.time()),
+    }
+    _cache[ck] = {'data': result, 'ts': time.time()}
+    return result
 
 
 def _analyze_depth(depth_data: dict) -> dict:

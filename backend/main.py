@@ -58,7 +58,7 @@ from regime_strategies import apply_regime_adjustments, regime_confidence_adjust
 from pre_event import get_pre_event_adjustments, should_skip_trade
 from disagreement_signal import compute_disagreement, apply_disagreement
 from rl_lite import get_rl_lite
-from tick_engine import get_tick_engine, start_tick_stream
+from tick_engine import get_tick_engine, start_tick_stream, get_micro_structure_async
 from execution_optimizer import get_execution_optimizer
 
 app = FastAPI(title="ULTRAMAX Backend", version="4.0")
@@ -899,6 +899,12 @@ def _get_voter_weights() -> dict:
 
 
 # ── V6 UPGRADE: Time-Decaying Stop ──────────────────────────────────────────
+# When the judge returns no direction in bot mode, the old code derived one
+# from a 5-signal indicator vote. backtest.py measured that rule losing on 5 of
+# 5 assets versus buy-and-hold (see the block in _autotrader_loop for numbers).
+# V3 now abstains. Flip to True to restore the old behavior.
+DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS = False
+
 BREAKEVEN_TRIGGER_PCT = 0.3
 
 def _time_decay_stop(hard_stop_pct: float, age_seconds: int, max_hold_seconds: int) -> float:
@@ -1968,7 +1974,31 @@ async def _autotrader_loop():
                         confidence = max(50, min(58, result.get('quant', {}).get('confidence', 55)))
                         print(f"  {asset_name}: USING quant direction {direction}")
                     else:
-                        # Last resort: simple indicator consensus
+                        # Last resort: simple indicator consensus.
+                        #
+                        # MEASURED 2026-12-04 by backtest.py over ~2 years of
+                        # real hourly history, after costs. This exact rule,
+                        # versus simply holding:
+                        #     SPY  -28.6% vs +22.5%   Sharpe -1.01
+                        #     NVDA -30.9% vs +16.5%   Sharpe -0.13
+                        #     BTC  -88.3% vs -51.0%   Sharpe -2.20  (hit rate
+                        #                              24.5% over 1722 trades)
+                        #     ETH  -92.2% vs -59.5%   Sharpe -1.63
+                        #     SOL  -84.3% vs -68.5%   Sharpe -0.86
+                        # Losing on 5 of 5 assets across equities and crypto is
+                        # not noise. A 5-signal trend vote at 100% exposure in a
+                        # choppy market buys every bounce, sells every dip, and
+                        # pays the spread each time.
+                        #
+                        # So V3 now ABSTAINS instead of deriving a direction.
+                        # When the judge has no opinion, flat is the correct
+                        # position -- not a coin flip dressed up as a consensus.
+                        #
+                        # V2 deliberately keeps the old behavior: it is the
+                        # untouched reference baseline, and changing it would
+                        # silently redefine what every V2-vs-V3 comparison
+                        # means. Set DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS=True
+                        # to restore the old V3 behavior.
                         ind_data = result.get('ind', {})
                         score_buy = sum([
                             1 if ind_data.get('macd_hist', 0) > 0 else -1,
@@ -1977,6 +2007,14 @@ async def _autotrader_loop():
                             1 if ind_data.get('supertrend_bull', False) else -1,
                             1 if ind_data.get('kalman_trend', 0) > 0 else -1,
                         ])
+                        if pipe_version >= 3 and not DERIVE_DIRECTION_WHEN_JUDGE_ABSTAINS:
+                            msg = (f"{asset_name}: ABSTAIN — judge gave no direction and the "
+                                   f"indicator-consensus fallback is a measured loser "
+                                   f"(-29% to -92% vs buy-and-hold on 5/5 assets). Staying flat.")
+                            print(f"  {msg}")
+                            cycle_summary.append(f"{asset_name}: abstain (no judge direction)")
+                            forensic_log.log_event_simple('abstain_no_direction', asset_name, msg)
+                            continue
                         direction = 'BUY' if score_buy > 0 else 'SELL'
                         confidence = 52
                         print(f"  {asset_name}: DERIVED {direction} (indicator score={score_buy}/5)")
@@ -2705,6 +2743,31 @@ def build_risk_evidence(asset: str, ind: dict, mtf_data: dict, macro_data: dict,
     return ev
 
 
+async def _gather_data_safely(*coros):
+    """asyncio.gather for the data layer, with failures contained per-feed.
+
+    The data gather had no return_exceptions, so ONE raising fetch killed the
+    whole prediction for that asset. Most of these functions catch internally
+    and return {'available': False}, but not all of them do -- a SQLite
+    "database is locked" under concurrent writes, or any schema drift, takes
+    out the entire cycle for that asset rather than just the one feed.
+
+    A failed feed becomes {'available': False, 'reason': ...} so every
+    downstream `.get('available')` check behaves exactly as it would for a
+    genuinely unavailable feed, and the failure is logged rather than silent.
+    """
+    results = await asyncio.gather(*coros, return_exceptions=True)
+    out = []
+    for i, r in enumerate(results):
+        if isinstance(r, BaseException):
+            print(f"⚠ data feed #{i} raised: {type(r).__name__}: {str(r)[:120]}")
+            forensic_log.log_error('*', f'data_feed_{i}', f"{type(r).__name__}: {str(r)[:200]}")
+            out.append({'available': False, 'reason': f'{type(r).__name__}: {str(r)[:80]}'})
+        else:
+            out.append(r)
+    return out
+
+
 async def _run_prediction(req, worker, start_time, logs, slog):
     """Internal prediction logic — separated so top-level can catch errors."""
 
@@ -2748,7 +2811,7 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     asset_type = 'crypto' if is_crypto else 'macro' if req.asset in ['GC=F','CL=F','SI=F'] else 'stock'
     (macro_data, fg_data, onchain_data, sentiment_data, macro_context, correlation_data,
      cluster_data, smc_data, orderbook_data, whale_data, options_data,
-     funding_oi_data, liquidation_data, order_flow_data) = await asyncio.gather(
+     funding_oi_data, liquidation_data, order_flow_data) = await _gather_data_safely(
         fetch_macro(), fetch_fear_greed(), fetch_onchain(req.asset),
         get_sentiment_snapshot(req.asset),
         get_macro_context(req.asset, req.horizon),
@@ -2767,7 +2830,10 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     vp_data = compute_volume_profile(candles)
     vp_signal = volume_profile_signal(vp_data, ind.get('cur', 0)) if vp_data.get('available') else {}
     # V5: Tick engine micro-structure
-    tick_data = get_tick_engine().get_micro_structure(req.asset)
+    # async variant: falls back to OKX REST taker volume when the Binance
+    # tick websocket is unreachable (451), instead of silently reporting
+    # 'insufficient tick data' forever.
+    tick_data = await get_micro_structure_async(req.asset)
 
     if funding_oi_data.get('available'):
         slog(f"✓ Funding/OI: bias={funding_oi_data.get('bias',0):+d} ({funding_oi_data.get('signal')})")
@@ -3070,8 +3136,51 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         else:
             decision = max(ensemble_results, key=lambda r: r.get('confidence', 0))
             decision['_ensemble'] = "split vote (bull/bear/neutral disagree) — highest confidence wins"
-        avg_conf = sum(r.get('confidence', 50) for r in ensemble_results) / 3
-        decision['confidence'] = int(round(avg_conf))
+        # ── CONFIDENCE FROM AGREEMENT, not from averaging ──────────────
+        # The old line averaged confidence across all three framings. That
+        # threw away the one thing adversarial framing exists to measure.
+        # Worked example of the bug:
+        #   unanimous  BUY 72 / BUY 70 / BUY 68          -> avg 70
+        #   total split BUY 92 / SELL 40 / BUY 78        -> avg 70
+        # Identical output, opposite meaning. And a WEAK unanimous read
+        # (55/52/54 -> 54) scored BELOW a total disagreement. The number the
+        # rest of the system gates on was uncorrelated with whether the
+        # machine actually agreed with itself.
+        #
+        # Correct construction: take the mean confidence of the votes that
+        # AGREED with the winning direction, then scale by how much of the
+        # bench agreed. Unanimity keeps its full conviction; a split is
+        # explicitly penalised, because a split IS low conviction.
+        # Construction: SIGNED MEAN across the three framings. A framing that
+        # agrees with the ruling contributes +its confidence; a framing that
+        # opposes contributes -its confidence. Dissent therefore genuinely
+        # subtracts instead of being averaged away.
+        #
+        # A flat "multiply by 0.85 if only 2 of 3 agreed" does NOT work here.
+        # Worked example: split BUY 92 / SELL 40 / BUY 78 has agreeing votes
+        # averaging 85, and 85 * 0.85 = 72.2 -- HIGHER than a genuinely
+        # unanimous 72/70/68 (= 70). Of course the bull-framed run said 92:
+        # it was instructed to steelman the bull case. A bear framing strong
+        # enough to flip all the way to SELL is maximum disagreement, not
+        # conviction, and a multiplier cannot express that.
+        #
+        # Signed mean gives, for the same inputs:
+        #   unanimous 72/70/68      -> 70.0
+        #   split     92/-40/78     -> 43.3
+        #   2 of 3    70/-55/66     -> 27.0
+        #   unanimous 90/88/92      -> 90.0
+        # which is the ordering the adversarial-framing design intends:
+        # unanimity across framings is the rare real conviction signal.
+        _win_dir = decision.get('decision')
+        _signed = [
+            (r.get('confidence', 50) if r.get('decision') == _win_dir
+             else -r.get('confidence', 50))
+            for r in ensemble_results
+        ]
+        _n_agree = sum(1 for r in ensemble_results if r.get('decision') == _win_dir)
+        decision['confidence'] = int(round(max(0, min(100, sum(_signed) / 3))))
+        decision['_judge_agreement'] = f"{_n_agree}/3"
+        decision['_judge_signed_votes'] = _signed
         decision['_genuine_unanimity'] = genuine_unanimity
         # Full per-framing votes -- WHY the judge ruled the way it did, not just
         # the summary count. Each framing steelmanned a different case; this is
@@ -3249,9 +3358,20 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         gate_penalties.append(('entropy_noise', 5))
 
     # FUNDING RATE EXTREME (crypto only)
-    if d_dir == 'BUY' and is_crypto:
-        funding = onchain_data.get('funding_rate', 0) if onchain_data else 0
-        if funding > 0.0008:
+    # UNIT BUG (fixed): onchain_data['funding_rate'] is a PERCENT (rate*100),
+    # but this compared it against 0.0008, which is the FRACTION form of
+    # 0.08%. The gate therefore fired whenever funding exceeded 0.0008
+    # PERCENT (8e-06 as a fraction) -- i.e. on essentially every crypto BUY,
+    # since perp funding is normally slightly positive. That applied a
+    # standing -8 confidence penalty to crypto longs.
+    # Prefer the percentile when the feed supplies it: "extreme" means
+    # extreme for this asset right now, not a constant borrowed from
+    # another venue's scale.
+    if d_dir == 'BUY' and is_crypto and onchain_data:
+        f_pctl = onchain_data.get('funding_percentile')
+        f_pct = onchain_data.get('funding_rate', 0) or 0   # percent units
+        crowded = (f_pctl >= 90) if f_pctl is not None else (f_pct > 0.08)
+        if crowded:
             gate_penalties.append(('funding_extreme', 8))
 
     # AGENT CONFLICT — quant vs news disagree
@@ -3460,16 +3580,69 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         if decision.get('decision') in ('BUY', 'SELL'):
             judge_conf = float(decision.get('confidence', 55) or 55)
             d3 = decision['decision']
-            # V6: Per-voter auto-weighting — learned blend ratios
             vw = _get_voter_weights()
-            parts = [(judge_conf, 0.50)]
-            if ml_conf is not None:
-                parts.append((ml_conf if d3 == 'BUY' else 100 - ml_conf, 0.25 * (vw.get('ml', 0.34) / 0.34)))
-            if cluster_conf is not None:
-                parts.append((cluster_conf if d3 == 'BUY' else 100 - cluster_conf, 0.15))
-            parts.append((bayes_conf, 0.10))
-            total_w = sum(w for _, w in parts)
-            final_conf = sum(v * w for v, w in parts) / total_w if total_w else judge_conf
+
+            # ── EVIDENCE ADJUSTMENT, not averaging ─────────────────────────
+            # The old code averaged the judge's CONFIDENCE against the ML
+            # score, cluster win-rate and Bayesian confidence, weighted
+            # 50/25/15/10. That is a category error with a hard ceiling.
+            #
+            # ml_conf and cluster_conf are DIRECTIONAL PROBABILITIES: 52 means
+            # "52% chance up", i.e. almost no information. Averaging a
+            # near-50 probability into a conviction estimate cannot raise it
+            # and always drags it toward 50. Measured with realistic voter
+            # values (ML 52, cluster 50, Bayes 52):
+            #     judge  60% -> final 56%
+            #     judge  80% -> final 66%
+            #     judge 100% -> final 76%   <- hard ceiling
+            # Non-judge voters controlled 50% of the output while carrying
+            # ~no directional information, so the system could not express
+            # conviction above ~65% no matter what it actually believed.
+            # That is the "capping out at 65%" symptom, and it also silently
+            # disabled every downstream rule tuned to a 60 threshold (the
+            # Force-Trade conviction gate, the thesis-flip exit).
+            #
+            # Correct construction: the judge's confidence is the estimate.
+            # The numeric voters are EVIDENCE that nudges it up or down based
+            # on whether they AGREE with the chosen direction and how far
+            # from 50 (= how much information they carry). A voter sitting at
+            # exactly 50 now contributes exactly nothing, which is right.
+            def _lean(score):
+                """(+1 bullish .. -1 bearish) signed agreement with d3, scaled
+                by distance from 50. 50 -> 0.0 contribution."""
+                if score is None:
+                    return None
+                strength = max(-1.0, min(1.0, (float(score) - 50.0) / 50.0))
+                return strength if d3 == 'BUY' else -strength
+
+            _adj = 0.0
+            _adj_notes = []
+            # Caps are deliberately modest: these are supporting witnesses,
+            # not the ruling. Max total swing is +/-15 points.
+            for _name, _score, _cap in (
+                ('ml', ml_conf, 8.0 * (vw.get('ml', 0.34) / 0.34)),
+                ('cluster', cluster_conf, 4.0),
+            ):
+                _l = _lean(_score)
+                if _l is None:
+                    continue
+                _contrib = _l * _cap
+                _adj += _contrib
+                if abs(_contrib) >= 0.5:
+                    _adj_notes.append(f"{_name} {'+' if _contrib > 0 else ''}{_contrib:.1f}")
+            # Bayesian confidence is direction-agnostic (it calibrates "how
+            # often is this asset/horizon right", not which way), so it acts
+            # as a mild reliability nudge around the neutral 50 line.
+            if bayes_conf is not None:
+                _b = (float(bayes_conf) - 50.0) / 50.0 * 3.0
+                _adj += _b
+                if abs(_b) >= 0.5:
+                    _adj_notes.append(f"bayes {'+' if _b > 0 else ''}{_b:.1f}")
+
+            _adj = max(-15.0, min(15.0, _adj))
+            final_conf = judge_conf + _adj
+            decision['_evidence_adj'] = round(_adj, 1)
+            decision['_evidence_notes'] = _adj_notes
             # QUORUM HAIRCUT: quant_dead means the judge ruled on only 2 of 3
             # voices (news + ML), yet was fed the dead quant agent's fallback
             # reading (NO_TRADE at 40%) as if it were a real read. The
@@ -3482,7 +3655,8 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
             decision['_judge_confidence'] = round(judge_conf)
             decision['confidence'] = int(round(max(40, min(95, final_conf))))
             decision['_voter_weights'] = vw
-            slog(f"✓ V3 final: judge {judge_conf:.0f}% (50%) + numbers (50%, voter weights: {vw}) → {decision['confidence']}%")
+            slog(f"✓ V3 final: judge {judge_conf:.0f}% ({decision.get('_judge_agreement','?')} agree) "
+                 f"{_adj:+.1f} evidence [{', '.join(_adj_notes) or 'voters neutral'}] → {decision['confidence']}%")
 
     # Save predicted price BEFORE nulling target for NO_TRADE
     # Use ML-informed direction for target instead of bland MC median

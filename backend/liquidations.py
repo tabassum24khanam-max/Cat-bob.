@@ -1,60 +1,44 @@
 """
-Tier 1.2: Liquidation Heatmap — where leveraged traders will get stopped out
-Price gravitates toward liquidity clusters. These are free edge.
+Tier 1.2: Liquidation Heatmap — where leveraged traders get stopped out.
+
+Sourced through exchange_feed (OKX), NOT Binance. Binance's futures API
+answers HTTP 451 from this host and from Railway's, and its forceOrders
+endpoint needs auth regardless, so this module reported
+{'available': False} on every cycle for months.
 """
 import asyncio
 import time
-import httpx
 from typing import Dict, List
+
+import exchange_feed as ef
 from config import BINANCE_SYMBOLS
 
-BINANCE_FAPI = "https://fapi.binance.com"
 _cache: Dict[str, dict] = {}
 _cache_ttl = 120  # 2 minutes
 
 
 async def get_recent_liquidations(asset: str, limit: int = 50) -> dict:
-    """Get recent forced liquidations from Binance futures."""
-    symbol = BINANCE_SYMBOLS.get(asset)
-    if not symbol:
+    """Recent forced liquidations. Contract unchanged for downstream callers."""
+    if asset not in BINANCE_SYMBOLS:
         return {'available': False, 'reason': 'not crypto'}
 
-    cache_key = f"liq_{symbol}"
-    if cache_key in _cache and time.time() - _cache[cache_key]['ts'] < _cache_ttl:
-        return _cache[cache_key]['data']
+    ck = f"liq_{asset}"
+    if ck in _cache and time.time() - _cache[ck]['ts'] < _cache_ttl:
+        return _cache[ck]['data']
 
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.get(f"{BINANCE_FAPI}/fapi/v1/allForceOrders",
-                                    params={'symbol': symbol, 'limit': limit})
-            if resp.status_code != 200:
-                return {'available': False, 'reason': f'HTTP {resp.status_code}'}
+    liq = await ef.get_liquidations(asset)
+    if not liq.get('available'):
+        return {'available': False, 'reason': liq.get('reason', 'feed unavailable')}
 
-            orders = resp.json()
-            if not orders:
-                return {'available': True, 'liquidations': [], 'summary': _empty_summary()}
-
-            parsed = []
-            for o in orders:
-                parsed.append({
-                    'price': float(o.get('price', 0)),
-                    'qty': float(o.get('origQty', 0)),
-                    'side': o.get('side', ''),  # BUY = short liquidated, SELL = long liquidated
-                    'time': o.get('time', 0),
-                    'usd': float(o.get('price', 0)) * float(o.get('origQty', 0)),
-                })
-
-            summary = _build_summary(parsed)
-            result = {
-                'available': True,
-                'liquidations': parsed[-20:],
-                'summary': summary,
-                'ts': int(time.time()),
-            }
-            _cache[cache_key] = {'data': result, 'ts': time.time()}
-            return result
-    except Exception as e:
-        return {'available': False, 'reason': str(e)[:80]}
+    events = (liq.get('events') or [])[:limit]
+    result = {
+        'available': True,
+        'source': liq.get('source'),
+        'liquidations': events,
+        'summary': _build_summary(events) if events else _empty_summary(),
+    }
+    _cache[ck] = {'data': result, 'ts': time.time()}
+    return result
 
 
 async def get_liquidation_levels(asset: str, current_price: float) -> dict:

@@ -212,30 +212,44 @@ async def fetch_fear_greed() -> dict:
 
 
 async def fetch_onchain(asset: str) -> dict:
-    """Fetch on-chain data (funding rate, OI, long/short) from Binance Futures."""
+    """Perp positioning: funding rate, open interest, long/short ratio.
+
+    Sourced via exchange_feed (OKX), NOT Binance -- Binance answers HTTP 451
+    from this host and from Railway's.
+
+    The old Binance version called .json() WITHOUT checking status_code, so a
+    451 error body parsed fine and `lastFundingRate` came back missing ->
+    float(0) -> funding_rate silently became 0.0. A geo-block therefore
+    rendered as "funding is exactly neutral", which is a plausible-looking
+    number rather than an obvious failure.
+
+    UNITS: `funding_rate` is a PERCENT (0.01 == 0.01%), matching what the
+    news-agent prompt prints. `funding_rate_frac` is the raw fraction.
+    Thresholding must use one or the other deliberately -- mixing them is
+    what made the FUNDING RATE EXTREME gate fire on any positive funding.
+    """
     if asset not in BINANCE_SYMBOLS:
         return {}
     try:
-        sym = BINANCE_SYMBOLS[asset]
-        async with httpx.AsyncClient(timeout=10) as client:
-            tasks = [
-                client.get(f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={sym}"),
-                client.get(f"https://fapi.binance.com/fapi/v1/openInterest?symbol={sym}"),
-                client.get(f"https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={sym}&period=1h&limit=1"),
-            ]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
-
+        import exchange_feed as ef
+        funding, oi, lsr = await asyncio.gather(
+            ef.get_funding(asset),
+            ef.get_open_interest(asset),
+            ef.get_long_short_ratio(asset),
+            return_exceptions=True,
+        )
         data = {}
-        if not isinstance(results[0], Exception):
-            fr_data = results[0].json()
-            data['funding_rate'] = float(fr_data.get('lastFundingRate', 0)) * 100
-        if not isinstance(results[1], Exception):
-            oi_data = results[1].json()
-            data['open_interest'] = float(oi_data.get('openInterest', 0))
-        if not isinstance(results[2], Exception):
-            ls_data = results[2].json()
-            if ls_data:
-                data['long_short_ratio'] = float(ls_data[0].get('longShortRatio', 1))
+        if isinstance(funding, dict) and funding.get('available'):
+            data['funding_rate'] = round(funding['funding_rate'] * 100, 6)  # percent
+            data['funding_rate_frac'] = funding['funding_rate']
+            data['funding_percentile'] = funding.get('percentile')
+            data['funding_source'] = funding.get('source')
+        if isinstance(oi, dict) and oi.get('available'):
+            data['open_interest'] = oi.get('oi', 0)
+            data['oi_change_24h_pct'] = oi.get('oi_change_pct_24h')
+        if isinstance(lsr, dict) and lsr.get('available'):
+            data['long_short_ratio'] = lsr['ratio']
+            data['long_short_percentile'] = lsr.get('percentile')
         return data
     except Exception:
         return {}
