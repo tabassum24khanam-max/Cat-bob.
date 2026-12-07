@@ -148,7 +148,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <button class="int-btn" id="b-v2-btn" onclick="bSetVersion(2,this)">V2.4 CLASSIC</button>
       <label style="font-size:7px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-left:8px">
         <input type="checkbox" id="b-compare-chk" onchange="localStorage.setItem('um_compare', this.checked?'1':'0')">
-        COMPARE MODE <span style="font-size:6px;font-style:italic">(runs both brains — 2× API cost)</span>
+        COMPARE MODE <span style="font-size:6px;font-style:italic">(V3.5 vs old V2.4 classic, 2× API cost. For V2 FROZEN vs V3.5: leave this OFF and press START on both dashboards)</span>
       </label>
       <label style="font-size:7px;color:var(--yellow);display:flex;align-items:center;gap:4px;margin-left:8px">
         <input type="checkbox" id="b-forcetrade-chk" checked onchange="localStorage.setItem('um_force_trade', this.checked?'1':'0'); bUpdateForceTradeHint()">

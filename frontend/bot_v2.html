@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>ULTRAMAX BOT — V2 Dashboard</title>
+<title>BOT / HYBRID — ULTRAMAX</title>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.7/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -69,9 +69,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 <div class="app">
   <!-- Header -->
   <div class="hdr">
-    <div class="logo">ULTRAMAX BOT — V2</div>
+    <div class="logo">ULTRAMAX BOT / HYBRID</div>
     <a href="/" class="nav-btn">PREDICT MODE</a>
-    <a href="/bot" class="nav-btn">V3 DASHBOARD ↗</a>
+    <a href="/bot" class="nav-btn">V3.5 DASHBOARD ↗</a>
+    <a href="/v2o/bot" class="nav-btn">V2 FROZEN ↗</a>
     <div class="status-badge" id="b-badge" style="background:var(--dim);color:var(--muted)">STOPPED</div>
   </div>
 
@@ -122,7 +123,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <button class="int-btn" id="b-bot-btn" onclick="bSetEngine('bot',this)">BOT (ML only, $0)</button>
       <button class="int-btn" id="b-hybrid-btn" onclick="bSetEngine('hybrid',this)">HYBRID (1 AI, ~1¢)</button>
       <button class="int-btn active" id="b-ai-btn" onclick="bSetEngine('ai',this)">AI (3 AI, ~10¢)</button>
-      <span style="font-size:6px;color:var(--muted);font-style:italic" id="b-engine-hint">(AI: real V2 LLM pipeline, same as V2 always ran)</span>
+      <span style="font-size:6px;color:var(--muted);font-style:italic" id="b-engine-hint">(AI: old V2.4 classic pipeline)</span>
     </div>
     <div class="ctrl-row" style="margin-top:4px">
       <span id="b-ai-health" style="font-size:7px;color:var(--muted)">🧠 checking AI keys…</span>
@@ -217,7 +218,7 @@ function bSetEngine(mode, btn) {
   } else if (mode === 'hybrid') {
     hint.textContent = '(HYBRID: 1 real AI call — the decision agent only. Quant + news are free ML/indicator + headline-sentiment stand-ins, not LLM reads)';
   } else {
-    hint.textContent = '(AI: real V2 LLM pipeline, same as V2 always ran — 3 AI calls: quant, news, decision)';
+    hint.textContent = '(AI: old V2.4 classic pipeline — 3 AI calls: quant, news, decision)';
   }
 }
 
