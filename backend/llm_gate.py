@@ -24,8 +24,11 @@ from datetime import datetime, timezone
 
 import httpx
 
+import trade_ledger
+
 MODE = contextvars.ContextVar("llm_mode", default="full")
 BOOK = contextvars.ContextVar("llm_book", default="main")
+ASSET = contextvars.ContextVar("llm_asset", default="")
 
 EFFICIENT_TEMPERATURE = 0.2
 
@@ -101,11 +104,24 @@ def _save(force=False):
         pass
 
 
-def record(book, mode, label, model, usage, finish, ok, deepseek):
+def _log_call(book, mode, label, model, usage, finish, ok, deepseek, status, hit=0, miss=0, out=0, reasoning=0, usd=0.0):
+    """One line per LLM call on the volume: /data/ai_usage/YYYY-MM-DD.jsonl"""
+    now = time.time()
+    trade_ledger.log_ai_call({
+        "ts": int(now), "book": book, "mode": mode, "agent": label, "asset": ASSET.get(), "model": model,
+        "prompt_tokens": int((usage or {}).get("prompt_tokens") or (hit + miss)),
+        "input_cached": hit, "input_uncached": miss, "output_tokens": out, "reasoning_tokens": reasoning,
+        "finish_reason": finish, "usd": round(usd, 6), "priced": bool(deepseek), "peak_hours": _is_peak(now),
+        "ok": ok, "http_status": status,
+    })
+
+
+def record(book, mode, label, model, usage, finish, ok, deepseek, status=None):
     b = _bucket(book, mode, label)
     b["calls"] += 1
     if not ok:
         b["failed"] += 1
+        _log_call(book, mode, label, model, usage, finish, False, deepseek, status)
         return
     if finish == "length":
         b["cut_off"] += 1
@@ -120,8 +136,10 @@ def record(book, mode, label, model, usage, finish, ok, deepseek):
     b["in_miss"] += int(miss)
     b["out"] += out
     b["reasoning"] += reasoning
+    usd = price_usd(model, hit, int(miss), out) if deepseek else 0.0
     if deepseek:
-        b["usd"] += price_usd(model, hit, int(miss), out)
+        b["usd"] += usd
+    _log_call(book, mode, label, model, usage, finish, True, deepseek, 200, hit, int(miss), out, reasoning, usd)
     _save()
 
 
@@ -138,6 +156,7 @@ async def _gated_post(self, url, *args, **kwargs):
     if mode == "off" and label != "key_check":
         # Hard backstop: AI OFF means no request leaves this server.
         _bucket(book, mode, label)["failed"] += 1
+        _log_call(book, mode, label, payload.get("model"), None, "blocked_off", False, deepseek, 503)
         return httpx.Response(503, json={"error": "AI is OFF (llm_gate)"},
                               request=httpx.Request("POST", str(url)))
 
@@ -150,14 +169,14 @@ async def _gated_post(self, url, *args, **kwargs):
     try:
         resp = await _orig_post(self, url, *args, **kwargs)
     except Exception:
-        record(book, mode, label, payload.get("model"), None, None, False, deepseek)
+        record(book, mode, label, payload.get("model"), None, None, False, deepseek, status="exception")
         raise
 
     try:
         ok = resp.status_code == 200
         data = resp.json() if ok else {}
         finish = ((data.get("choices") or [{}])[0]).get("finish_reason")
-        record(book, mode, label, payload.get("model"), data.get("usage"), finish, ok, deepseek)
+        record(book, mode, label, payload.get("model"), data.get("usage"), finish, ok, deepseek, status=resp.status_code)
     except Exception:
         pass
     return resp

@@ -25,6 +25,10 @@ from pathlib import Path
 import httpx
 from fastapi import Request, Response
 
+import trade_ledger
+
+FROZEN_COMMIT = "622fdd2"   # the code frozen_v2/ was copied from
+
 ROOT = Path(__file__).resolve().parent.parent
 FROZEN_BACKEND = ROOT / "frozen_v2" / "backend"
 PORT = int(os.environ.get("FROZEN_PORT", "8101"))
@@ -78,6 +82,64 @@ async def _watchdog():
             _spawn()
 
 
+async def _ledger_poller():
+    """frozen_v2/ cannot be edited, so it cannot write the durable trade ledger itself.
+    Every minute, read its closed trades from its own /trade/log endpoint and save any new
+    ones to the ledger (box 'v2_frozen'). Entry time / confidence / regime are filled in from
+    its forensic open-events when they can be matched; otherwise they stay empty."""
+    from trading_engine import ROUND_TRIP_COST_BPS
+    from config import get_asset_type
+    await asyncio.sleep(75)
+    while True:
+        try:
+            if _client is not None:
+                r = await _client.get("/trade/log", params={"limit": 500}, timeout=20)
+                trades = r.json().get("trades", []) if r.status_code == 200 else []
+                new = [t for t in trades if t.get("id") and not trade_ledger.seen("v2_frozen", t["id"])]
+                opens = []
+                if new:
+                    try:
+                        e = await _client.get("/forensic/log", params={"limit": 5000, "type": "trade_open"}, timeout=20)
+                        opens = e.json().get("events", []) if e.status_code == 200 else []
+                    except Exception:
+                        opens = []
+                for t in new:
+                    direction = t.get("direction")
+                    d = 1 if direction == "BUY" else -1
+                    entry, exit_ = t.get("entry"), t.get("exit")
+                    if not entry or not exit_:
+                        continue
+                    ret = (exit_ - entry) / entry * d
+                    pct = ret * 100 - ROUND_TRIP_COST_BPS.get(get_asset_type(t.get("asset", "")), 6) / 100.0
+                    size = None
+                    if abs(ret) > 1e-9:
+                        size = round((t.get("pnl", 0) + t.get("fee", 0)) / ret, 2)
+                    match = None
+                    for ev in reversed(opens):
+                        dd = ev.get("data", {})
+                        if (ev.get("asset") == t.get("asset") and dd.get("direction") == direction
+                                and abs((dd.get("entry_price") or 0) - entry) < 1e-9):
+                            match = ev
+                            break
+                    conf = regime = entry_time = None
+                    if match:
+                        dd = match["data"]
+                        conf = dd.get("confidence")
+                        entry_time = int(match.get("ts", 0) / 1000) or None
+                        regime = (((dd.get("autopsy") or {}).get("quant") or {}).get("inputs_snapshot") or {}).get("regime")
+                    trade_ledger.record({
+                        "id": t["id"], "box": "v2_frozen", "asset": t.get("asset"), "side": direction,
+                        "entry_time": entry_time, "exit_time": t.get("ts"),
+                        "entry_price": entry, "exit_price": exit_, "size_usd": size,
+                        "pnl_usd": t.get("pnl"), "pnl_pct_net": round(pct, 4), "exit_reason": t.get("reason"),
+                        "confidence": conf, "regime": regime, "ai_mode": None,
+                        "commit": FROZEN_COMMIT, "source": "poller",
+                    })
+        except Exception as ex:
+            print(f"⚠ frozen ledger poller: {type(ex).__name__}: {str(ex)[:100]}")
+        await asyncio.sleep(60)
+
+
 async def start():
     global _client
     if not ENABLED:
@@ -86,6 +148,7 @@ async def start():
     _client = httpx.AsyncClient(base_url=f"http://127.0.0.1:{PORT}", timeout=300.0)
     _spawn()
     asyncio.create_task(_watchdog())
+    asyncio.create_task(_ledger_poller())
 
 
 async def stop():

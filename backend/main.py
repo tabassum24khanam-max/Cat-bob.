@@ -35,6 +35,7 @@ from alert_engine import scan_for_alerts, get_latest_alerts
 from telegram_bot import send_prediction, send_scanner_summary
 import frozen_box
 import llm_gate
+import trade_ledger
 from trading_engine import get_engine as get_trading_engine, TradingEngine, Position, breakeven_offset_pct
 from dataclasses import asdict as _pos_asdict
 from portfolio import scan_portfolio
@@ -109,7 +110,7 @@ _shadow_engine_inst: Optional[TradingEngine] = None
 def get_shadow_engine() -> TradingEngine:
     global _shadow_engine_inst
     if _shadow_engine_inst is None:
-        _shadow_engine_inst = TradingEngine()
+        _shadow_engine_inst = TradingEngine('v35_shadow')
     return _shadow_engine_inst
 
 
@@ -146,7 +147,7 @@ _v2_engine_inst: Optional[TradingEngine] = None
 def get_v2_engine() -> TradingEngine:
     global _v2_engine_inst
     if _v2_engine_inst is None:
-        _v2_engine_inst = TradingEngine()
+        _v2_engine_inst = TradingEngine('botv2')
     return _v2_engine_inst
 
 
@@ -417,6 +418,7 @@ async def _autotrader_v2_loop():
         engine_mode = _autotrader_v2.get('engine_mode', 'ai')
 
         for asset_name in _autotrader_v2['assets']:
+            _a_start = time.time()
             try:
                 if my_gen != _autotrader_v2['_run_generation']:
                     break
@@ -428,6 +430,8 @@ async def _autotrader_v2_loop():
                 direction = None
                 confidence = 0
                 price = 0
+                ind = None
+                result = None
 
                 if engine_mode == 'bot':
                     # Zero-LLM path: indicators only, no agents, $0 cost.
@@ -561,11 +565,27 @@ async def _autotrader_v2_loop():
                 custom_size = _autotrader_v2.get('trade_size', 0)
                 size = round(min(custom_size, v2engine._equity * 0.25), 2) if custom_size > 0 \
                     else round(max(min(v2engine._equity * 0.02, 50000), 500), 2)
+                _fill_check2 = 0.0
+                try:
+                    _fill_check2 = (await fetch_current_price(asset_name)).get('price', 0) or 0.0
+                except Exception:
+                    pass
                 trade_result = await v2engine.open_position(
                     asset_name, direction, price, size,
                     stop_loss_pct=2.0, take_profit_pct=6.0, trailing=0.8,
                 )
                 if trade_result.get('ok'):
+                    try:
+                        _pid2 = (trade_result.get('position') or {}).get('id')
+                        if _pid2 and _pid2 in v2engine.positions:
+                            _p2 = v2engine.positions[_pid2]
+                            _p2.entry_confidence = int(confidence or 0)
+                            _p2.analysis_price = float(price or 0)
+                            _p2.check_price = float(_fill_check2 or 0)
+                            _p2.open_delay_s = round(time.time() - _a_start, 1)
+                            _p2.regime = str((result or {}).get('regime') or (ind or {}).get('regime') or '')
+                    except Exception:
+                        pass
                     _autotrader_v2['trades_opened'] += 1
                     cycle_summary.append(f"{asset_name}: OPEN {direction} {confidence}% (${size:.0f})")
                     forensic_log.log_trade_open(
@@ -741,9 +761,9 @@ def load_bot_state() -> tuple:
         with open(_STATE_FILE) as f:
             state = json.load(f)
         _restore_book(get_trading_engine(), state.get('engine', {}))
-        _shadow_engine_inst = TradingEngine()
+        _shadow_engine_inst = TradingEngine('v35_shadow')
         _restore_book(_shadow_engine_inst, state.get('shadow', {}))
-        _v2_engine_inst = TradingEngine()
+        _v2_engine_inst = TradingEngine('botv2')
         _restore_book(_v2_engine_inst, state.get('v2_engine', {}))
         sb = state.get('scoreboard') or {}
         for k in ('v3', 'v2'):
@@ -1044,6 +1064,13 @@ if os.path.exists(frontend_path):
 async def startup():
     await init_db()
     # Frozen V2 box (original V3 code, own process + own book). Never let it block the live app.
+    try:
+        _b = trade_ledger.boot()
+        print(f"💾 storage: volume={'YES' if trade_ledger.VOLUME else 'NO (data is wiped on every deploy!)'} dir={trade_ledger.STORAGE_DIR} boots={_b.get('boots')}")
+        from telegram_bot import send_document as _sd, send_message as _sm
+        asyncio.create_task(trade_ledger.daily_backup_loop(_sd, _sm, _backup_spend_text))
+    except Exception as _se:
+        print(f"⚠ trade ledger startup: {_se}")
     try:
         llm_gate.install(_STATE_DIR)
     except Exception as _ge:
@@ -1505,6 +1532,7 @@ def _sentry_fire(now: int, asset: str, reason: str, kind: str):
     _autotrader['_wake_signal'] = True
     _autotrader['_wake_count'] = _autotrader.get('_wake_count', 0) + 1
     _autotrader['_wake_reason'] = reason
+    _autotrader['_wake_asset'] = asset     # which coin tripped it: only that one gets re-analysed
     forensic_log.log_event_simple(kind, asset, reason)
 
 
@@ -1817,6 +1845,7 @@ async def _autotrader_loop():
 
     await asyncio.sleep(10)
     engine = get_trading_engine()
+    _partial = None   # set when a sentry wake interrupts a sleep: {'assets': {coin}, 'deadline': ts}
 
     while True:
         if my_gen != _autotrader['_run_generation']:
@@ -1827,6 +1856,13 @@ async def _autotrader_loop():
             return
 
         interval = max(10, _autotrader['interval_minutes']) * 60
+        # A sentry wake now re-analyses ONLY the coin that tripped it, and the regular
+        # schedule is NOT restarted (before: every coin was re-run and the clock reset,
+        # so the next regular scan drifted by up to a full interval).
+        only_assets = _partial['assets'] if _partial else None
+        _deadline_override = _partial['deadline'] if _partial else None
+        is_partial = _partial is not None
+        _partial = None
         # CYCLE-RATE ALARM: independent of the sentry's own budget (which has
         # already been the source of one real runaway bug this session) --
         # this catches ANY future path that makes cycles fire too fast,
@@ -1840,11 +1876,14 @@ async def _autotrader_loop():
                 f"Investigate: this pattern preceded a real runaway bug before.")
             print(f"⚠⚠ CYCLE-RATE ALARM: only {_gap_s}s since last cycle (interval={interval}s)")
         _autotrader['status'] = 'running'
-        _autotrader['last_cycle'] = int(time.time())
+        if not is_partial:
+            _autotrader['last_cycle'] = int(time.time())   # a partial (single-coin) check does not move the regular schedule
         _autotrader['total_cycles'] += 1
         cycle = _autotrader['total_cycles']
         # New interval → the sentry gets a fresh budget of 2 early wakes
         woke_reason = _autotrader.get('_wake_reason', '')
+        woke_asset = _autotrader.get('_wake_asset', '')
+        _autotrader['_wake_asset'] = ''
         _autotrader['_wake_signal'] = False
         _autotrader['_wake_count'] = 0
         _autotrader['_interval_start'] = int(time.time())
@@ -1945,6 +1984,8 @@ async def _autotrader_loop():
                 forensic_log.log_error('*', 'mtm_breaker', str(_be)[:150])
 
         for asset_name in (_autotrader['assets'] if not _mtm_paused else []):
+            if only_assets is not None and asset_name not in only_assets:
+                continue   # partial cycle: only the woken coin
             try:
                 if my_gen != _autotrader['_run_generation']:
                     break  # superseded by a newer START -- abandon this cycle
@@ -1972,12 +2013,13 @@ async def _autotrader_loop():
                     cycle_summary.append(f"{asset_name}: AI OFF — no analysis (open positions stay protected by their stops)")
                     llm_gate._bucket('main', 'off', 'skipped')['calls'] += 1
                     continue
-                if ai_mode == 'efficient' and not _autotrader.get('compare_mode'):
+                if ai_mode in ('full', 'efficient') and not _autotrader.get('compare_mode'):
+                    # decision-neutral: the answer could not change anything this cycle (all modes)
                     _skip_why = await _efficient_skip_reason(asset_name, engine, pipe_version)
                     if _skip_why:
                         cycle_summary.append(f"{asset_name}: AI skipped — {_skip_why}")
                         print(f"  {asset_name}: EFFICIENT skip — {_skip_why}")
-                        llm_gate._bucket('main', 'efficient', 'skipped')['calls'] += 1
+                        llm_gate._bucket('main', ai_mode, 'skipped')['calls'] += 1
                         continue
 
                 # ── Conviction mode (force_trade=False): cheap pre-check, ZERO LLM
@@ -2013,7 +2055,7 @@ async def _autotrader_loop():
                     local_model=_autotrader.get('local_model', 'qwen2.5:7b'),
                     features=_autotrader.get('features'),
                     pipeline_version=pipe_version,
-                    breaking_context=woke_reason or None,
+                    breaking_context=((woke_reason or None) if (not woke_asset or asset_name == woke_asset) else None),
                 )
 
                 start_time = time.time()
@@ -2482,7 +2524,16 @@ async def _autotrader_loop():
 
                 print(f"  {asset_name}: size=${size:.0f} PQS={pqs_score} ADX={adx:.0f} SL={sl_pct:.1f}% TP={tp_pct:.1f}% mode={market_mode}")
 
-                # Open the trade
+                # Open the trade. PAPER-FILL AUDIT (log only, fills unchanged): the trade
+                # still fills at `price` (the candle price from the start of the analysis);
+                # we also re-read the live price right now, after the AI finished, so the
+                # gap between the two is on record.
+                _fill_check = 0.0
+                try:
+                    _fill_check = (await fetch_current_price(asset_name)).get('price', 0) or 0.0
+                except Exception:
+                    pass
+                _open_delay = time.time() - start_time
                 trade_result = await engine.open_position(
                     asset_name, direction, price, size,
                     stop_loss_pct=sl_pct,
@@ -2498,6 +2549,10 @@ async def _autotrader_loop():
                     if pos_id and pos_id in engine.positions:
                         engine.positions[pos_id].entry_confidence = confidence
                         engine.positions[pos_id].ai_mode = ai_mode
+                        engine.positions[pos_id].regime = str(result.get('regime') or '')
+                        engine.positions[pos_id].analysis_price = float(price or 0)
+                        engine.positions[pos_id].check_price = float(_fill_check or 0)
+                        engine.positions[pos_id].open_delay_s = round(_open_delay, 1)
                         if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
                             engine.positions[pos_id].fee_aware_be = True
                     _autopsy = {
@@ -2543,6 +2598,12 @@ async def _autotrader_loop():
                         "risk_notes": result.get('risk_evidence'),
                         "pipeline_version": result.get('pipeline_version'),
                         "quant_dead": result.get('quant_dead', False),
+                        "fill_audit": {
+                            "analysis_price": price, "price_at_open": _fill_check or None,
+                            "gap_pct": round((_fill_check - price) / price * 100, 4) if (_fill_check and price) else None,
+                            "seconds_from_analysis_start": round(_open_delay, 1),
+                            "filled_at": price,
+                        },
                         "market_mode": market_mode,
                         "chop_severity": chop_severity if is_chop else 0,
                         "voter_weights": result.get('voter_weights'),
@@ -2646,14 +2707,30 @@ async def _autotrader_loop():
         # cycle start — a hard floor on cadence so nothing (bug or storm) can make
         # V3 spin faster than this. Interval itself is the normal cadence.
         MIN_EARLY_GAP = min(interval, 600)  # >=10 min between cycles even on a wake
+        sleep_budget = interval
+        if is_partial and _deadline_override:
+            sleep_budget = max(0, int(_deadline_override - time.time()))   # back to the regular schedule
+        _sleep_deadline = time.time() + sleep_budget
         slept = 0
-        while slept < interval:
+        while slept < sleep_budget:
             await asyncio.sleep(5)
             slept += 5
             if my_gen != _autotrader['_run_generation'] or not _autotrader['enabled']:
                 break
             if _autotrader.get('_wake_signal') and slept >= MIN_EARLY_GAP:
-                # Genuine break AND enough time since last cycle — run fresh now
+                # Genuine break AND enough time since last cycle.
+                _wa = _autotrader.get('_wake_asset', '')
+                if _wa and _wa in _autotrader['assets'] and (sleep_budget - slept) > 300:
+                    # re-check just that coin now; the regular scan stays on its own schedule
+                    _partial = {'assets': {_wa}, 'deadline': _sleep_deadline}
+                    break
+                if not _wa:
+                    break          # unknown trigger: old behaviour (full cycle now)
+                # woken coin unknown/not selected, or the regular scan is <5 min away anyway:
+                # let the regular scan handle it (it still carries the wake reason for that coin)
+                if (sleep_budget - slept) <= 300:
+                    _autotrader['_wake_signal'] = False
+                    continue
                 break
 
 
@@ -2999,6 +3076,7 @@ async def _gather_data_safely(*coros):
 
 async def _run_prediction(req, worker, start_time, logs, slog):
     """Internal prediction logic — separated so top-level can catch errors."""
+    llm_gate.ASSET.set(getattr(req, 'asset', '') or '')   # so each AI call is logged against its coin
 
     version = int(getattr(req, 'pipeline_version', 2) or 2)
     slog(f"🚀 PREDICT {req.asset} {req.horizon}H [pipeline V{version}]")
@@ -3102,15 +3180,16 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     # cycle's (same headlines, order ignored) and no breaking-news wake is in
     # play, reuse the previous filter + news reading instead of paying for the
     # same analysis twice. Reuse expires after 100 minutes.
-    _reuse_on = (llm_gate.MODE.get() == 'efficient' and version >= 3
+    _reuse_on = (llm_gate.MODE.get() in ('full', 'efficient') and version >= 3
                  and not getattr(req, 'breaking_context', None))
+    _reuse_key = (req.asset, llm_gate.MODE.get())   # FULL and EFFICIENT never share a cached reading
     _news_sig = hash(tuple(sorted(str(a.get('headline', '')) for a in articles)))
-    _reuse = _news_reuse.get(req.asset) if _reuse_on else None
+    _reuse = _news_reuse.get(_reuse_key) if _reuse_on else None
     if _reuse and _reuse['sig'] == _news_sig and time.time() - _reuse['ts'] < 6000:
         articles = _reuse['articles']
         _reused_news = dict(_reuse['result'])
         slog("♻ headlines unchanged since last cycle — reusing the news analysis (0 tokens)")
-        llm_gate._bucket(llm_gate.BOOK.get(), 'efficient', 'news_reused')['calls'] += 1
+        llm_gate._bucket(llm_gate.BOOK.get(), llm_gate.MODE.get(), 'news_reused')['calls'] += 1
     else:
         _reused_news = None
         headline_keep = 20 if version >= 3 else 8
@@ -3288,7 +3367,7 @@ async def _run_prediction(req, worker, start_time, logs, slog):
         )
         if (_reuse_on and news_result.get('sentiment') in ('bullish', 'bearish', 'neutral')
                 and news_result.get('reasoning') and 'error' not in str(news_result.get('reasoning', '')).lower()[:40]):
-            _news_reuse[req.asset] = {'sig': _news_sig, 'ts': time.time(),
+            _news_reuse[_reuse_key] = {'sig': _news_sig, 'ts': time.time(),
                                       'articles': articles, 'result': dict(news_result)}
     slog(f"✓ News: {news_result.get('sentiment')} ({news_result.get('sentiment_score',0):+d}) — {news_result.get('reasoning','')[:60]}")
 
@@ -4917,7 +4996,7 @@ async def autotrader_start(req: AutotraderStartRequest):
     _autotrader['time_decay_hours'] = max(1.0, min(24.0, req.time_decay_hours))
     # Fresh shadow book every start — same starting equity as the active book
     global _shadow_engine_inst
-    _shadow_engine_inst = TradingEngine()
+    _shadow_engine_inst = TradingEngine('v35_shadow')
     _shadow_engine_inst._equity = max(100, req.starting_equity)
     _autotrader['status'] = 'starting'
     engine = get_trading_engine()
@@ -5180,7 +5259,7 @@ async def autotrader_v2_start(req: AutotraderV2StartRequest):
     _autotrader_v2['engine_mode'] = req.engine_mode if req.engine_mode in ('bot', 'hybrid') else 'ai'
     _autotrader_v2['status'] = 'starting'
     # Fresh book every start, same as the main bot does on its own start.
-    _v2_engine_inst = TradingEngine()
+    _v2_engine_inst = TradingEngine('botv2')
     _v2_engine_inst._equity = _autotrader_v2['starting_equity']
     save_bot_state()
     asyncio.create_task(_autotrader_v2_loop())
@@ -5411,6 +5490,49 @@ async def ai_compare():
             "ai_mode": _autotrader.get('ai_mode', 'full'), "compare_mode": bool(_autotrader.get('compare_mode'))}
 
 
+def _backup_spend_text(day: str) -> str:
+    """One line for the daily Telegram backup: that day's AI spend."""
+    try:
+        s = llm_gate.summary(day)
+        tot = sum(b.get('usd', 0) for b in s['by_book'].values())
+        return f"AI spend {day}: ${tot:.3f}"
+    except Exception:
+        return ''
+
+
+@app.get("/storage/status")
+async def storage_status():
+    """Is data actually surviving? Volume mounted, files written, backup configured."""
+    return trade_ledger.storage_status({
+        'db_path': str(DB_PATH), 'db_bytes': os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0,
+        'bot_state_file': _STATE_FILE, 'forensic_jsonl': forensic_log._JSONL,
+        'ledger_rows_all_boxes': sum(b['n'] for b in trade_ledger.stats().values()),
+    })
+
+
+@app.get("/ledger/stats")
+async def ledger_stats():
+    """All-time closed-trade stats per box from the durable ledger (since it started)."""
+    return {"boxes": trade_ledger.stats(), "storage_dir": trade_ledger.STORAGE_DIR,
+            "volume_mounted": bool(trade_ledger.VOLUME)}
+
+
+@app.get("/ledger/day/{day}")
+async def ledger_day(day: str):
+    return {"day": day, "trades": trade_ledger.read_day(day)}
+
+
+@app.post("/storage/backup-now")
+async def storage_backup_now():
+    """Send the most recent day that has trades (or today) to Telegram, to prove the backup path works."""
+    from telegram_bot import send_document, send_message
+    days = sorted(f[:-6] for f in os.listdir(trade_ledger.LEDGER_DIR) if f.endswith('.jsonl')) \
+        if os.path.isdir(trade_ledger.LEDGER_DIR) else []
+    day = days[-1] if days else trade_ledger._utc_day()
+    res = await trade_ledger.send_day(day, send_document, send_message, _backup_spend_text(day))
+    return {"day": day, **res}
+
+
 @app.get("/home")
 @app.get("/home.html")
 async def serve_home():
@@ -5629,7 +5751,7 @@ async def autotrader_reset():
 
     # Wipe the crash-proof memory and the shadow book too
     global _shadow_engine_inst
-    _shadow_engine_inst = TradingEngine()
+    _shadow_engine_inst = TradingEngine('v35_shadow')
     _shadow_engine_inst._equity = _autotrader.get('starting_equity', 10000)
     for sb in _version_scoreboard.values():
         sb.update({'decisions': 0, 'resolved': 0, 'wins': 0, 'losses': 0, 'sum_ret': 0.0, 'open': {}})

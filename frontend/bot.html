@@ -123,7 +123,8 @@ function umToggleTheme(){try{var s=document.getElementById('theme-light');var da
     <div class="stat"><div class="stat-lbl">EQUITY</div><div class="stat-val" id="b-equity" style="color:var(--cyan)">$10,000</div></div>
     <div class="stat"><div class="stat-lbl">DAY P&L</div><div class="stat-val" id="b-pnl">$0</div></div>
     <div class="stat"><div class="stat-lbl">POSITIONS</div><div class="stat-val" id="b-pos">0</div></div>
-    <div class="stat"><div class="stat-lbl">WIN RATE</div><div class="stat-val" id="b-wr">—</div></div>
+    <div class="stat"><div class="stat-lbl">WIN RATE · LAST 20</div><div class="stat-val" id="b-wr">—</div></div>
+    <div class="stat"><div class="stat-lbl">WIN RATE · ALL-TIME</div><div class="stat-val" id="b-wr-all">—</div></div>
     <div class="stat"><div class="stat-lbl">CYCLES</div><div class="stat-val" id="b-cycles" style="color:var(--text)">0</div></div>
   </div>
   <!-- Stats Row 2: Mark-to-Market (the REAL numbers) -->
@@ -182,6 +183,7 @@ function umToggleTheme(){try{var s=document.getElementById('theme-light');var da
       <span style="font-size:9px;color:var(--muted)" id="b-ai-hint"></span>
     </div>
     <div style="font-size:9px;color:var(--cyan);padding:3px 14px" id="b-aicost">AI COST TODAY: —</div>
+    <div style="font-size:9px;color:var(--cyan);padding:3px 14px" id="b-aiagent">AI COST BY AGENT TODAY: —</div>
     <div style="font-size:9px;color:var(--muted);padding:3px 14px" id="b-aicmp"></div>
     <div style="font-size:9px;color:var(--yellow);padding:3px 14px" id="b-alltime">ALL-TIME: —</div>
     <div style="font-size:9px;padding:3px 14px;color:var(--muted)" id="b-edge">EDGE CHECK: loading…</div>
@@ -521,6 +523,13 @@ async function bRefresh() {
     const wrEl = document.getElementById('b-wr');
     wrEl.textContent = d.win_rate !== undefined ? d.win_rate+'%' : '—';
     wrEl.style.color = (d.win_rate||0) >= 50 ? '#00e676' : '#ff1744';
+    const wrAll = document.getElementById('b-wr-all');
+    if (wrAll) {
+      const a = d.all_time || {};
+      wrAll.textContent = a.win_rate_real != null ? a.win_rate_real + '%' : '—';
+      wrAll.title = `all-time: ${a.closed_trades || 0} closed trades, closed-only win rate ${a.win_rate_closed ?? '—'}%, real (open trades at current price) ${a.win_rate_real ?? '—'}%`;
+      wrAll.style.color = (a.win_rate_real || 0) >= 50 ? '#00e676' : '#ff1744';
+    }
     document.getElementById('b-cycles').textContent = d.total_cycles || 0;
 
     // Stats — Row 2 (mark-to-market / the REAL numbers)
@@ -875,6 +884,10 @@ async function bAiCost() {
     const sk = (c.by_label || {}).skipped, nr = (c.by_label || {}).news_reused;
     document.getElementById('b-aicost').textContent = 'AI COST TODAY: ' + (parts.join(' | ') || '$0.000') +
       (sk ? ` | skipped ${sk.calls} useless cycles` : '') + (nr ? ` | news reused ${nr.calls}x` : '');
+    const AG = {quant:'quant', news:'news', news_filter:'headline filter', judge:'judge', judge_classic:'classic judge', key_check:'key check', other:'other'};
+    const ag = Object.entries(c.by_label || {}).filter(([k]) => AG[k]).map(([k, v]) =>
+      `${AG[k]} ${u(v.usd)} (${v.calls}×, ${Math.round((v.in_hit + v.in_miss) / Math.max(1, v.calls))} in-tok${v.in_hit ? ', ' + Math.round(v.in_hit / Math.max(1, v.in_hit + v.in_miss) * 100) + '% cached' : ''}, ${Math.round(v.out / Math.max(1, v.calls))} out)`);
+    document.getElementById('b-aiagent').textContent = 'AI COST BY AGENT TODAY: ' + (ag.join(' | ') || '$0.000');
     const bm = m.by_mode || {}; const f = k => { const r = bm[k]; if (!r) return null; const n = r.closed_trades + r.open_trades;
       return `${k.toUpperCase()}: ${n} trades, real win ${r.real_win_rate ?? '—'}%, avg ${r.avg_return_pct ?? '—'}%/trade`; };
     document.getElementById('b-aicmp').textContent = ['full','efficient'].map(f).filter(Boolean).join('  vs  ');

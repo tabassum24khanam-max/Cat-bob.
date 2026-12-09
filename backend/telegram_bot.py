@@ -32,6 +32,24 @@ async def send_message(text: str, parse_mode: str = "HTML") -> bool:
         return False
 
 
+async def send_document(path: str, caption: str = "") -> bool:
+    """Send a file (the daily trade backup) to the Telegram chat."""
+    if not _configured():
+        return False
+    try:
+        with open(path, 'rb') as fh:
+            data = fh.read()
+        async with httpx.AsyncClient(timeout=60) as client:
+            resp = await client.post(
+                f"{_BASE}{TELEGRAM_BOT_TOKEN}/sendDocument",
+                data={"chat_id": TELEGRAM_CHAT_ID, "caption": caption[:1000]},
+                files={"document": (path.replace('\\', '/').split('/')[-1], data, "application/json")},
+            )
+            return resp.status_code == 200
+    except Exception:
+        return False
+
+
 async def send_prediction(result: dict, asset: str, horizon: int):
     dec = result.get('decision', 'NO_TRADE')
     conf = result.get('confidence', 0)
