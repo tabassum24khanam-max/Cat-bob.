@@ -203,8 +203,9 @@ def storage_status(extra=None) -> dict:
                         "Railway -> your service -> Volumes -> add a volume, mount path /data.")
     if mount and mount != '/data':
         problems.append(f"A volume is mounted at {mount}, but ULTRAMAX only looks in /data. Change the mount path to /data.")
+    notes = []
     if not (os.environ.get('TELEGRAM_BOT_TOKEN') and os.environ.get('TELEGRAM_CHAT_ID')):
-        problems.append("Telegram variables missing (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID): the daily backup cannot be sent.")
+        notes.append("Telegram is not set up, so no daily Telegram backup is sent (optional; the trade files are still saved on the volume).")
     out = {
         'volume_mounted': bool(VOLUME), 'storage_dir': STORAGE_DIR,
         'railway_volume_mount_path': mount,
@@ -213,7 +214,7 @@ def storage_status(extra=None) -> dict:
         'commit': commit(), 'files': files,
         'telegram_configured': bool(os.environ.get('TELEGRAM_BOT_TOKEN') and os.environ.get('TELEGRAM_CHAT_ID')),
         'last_backup_day': (_read_backup_state().get('last_sent_day')),
-        'problems': problems,
+        'problems': problems, 'notes': notes,
     }
     if extra:
         out.update(extra)
