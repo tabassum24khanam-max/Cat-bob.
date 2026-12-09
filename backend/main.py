@@ -34,6 +34,7 @@ from cluster_engine import assign_cluster
 from alert_engine import scan_for_alerts, get_latest_alerts
 from telegram_bot import send_prediction, send_scanner_summary
 import frozen_box
+import llm_gate
 from trading_engine import get_engine as get_trading_engine, TradingEngine, Position, breakeven_offset_pct
 from dataclasses import asdict as _pos_asdict
 from portfolio import scan_portfolio
@@ -91,6 +92,7 @@ _autotrader = {
     'local_model': 'qwen2.5:7b',
     'hard_stop_pct': 5.0,  # emergency close if loss exceeds this %
     'pipeline_version': 3,   # 3 = ungagged-judge pipeline, 2 = classic (pre-2026-07)
+    'ai_mode': 'full',       # 'full' (thinking on, as before) | 'efficient' (thinking off + skips) | 'off' (no AI calls)
     'compare_mode': False,   # run BOTH pipelines each cycle; trade active one, score the other as shadow
     'time_decay_hours': 7.0, # force-close losers held longer than this
     'sentry_enabled': True,  # cheap always-awake watcher can wake the bot early on a real break
@@ -165,13 +167,69 @@ def _asset_tradeable_now(asset: str) -> tuple:
     if asset.endswith('=F'):
         if now_et.weekday() >= 5:
             return False, 'futures weekend'
+        if now_et.strftime('%Y-%m-%d') in _US_MARKET_HOLIDAYS:
+            return False, 'US market holiday'
         return True, ''
     if now_et.weekday() >= 5:
         return False, 'weekend'
+    if now_et.strftime('%Y-%m-%d') in _US_MARKET_HOLIDAYS:
+        return False, 'US market holiday'
     minutes = now_et.hour * 60 + now_et.minute
     if not (9 * 60 + 30 <= minutes < 16 * 60):
         return False, 'market closed'
     return True, ''
+
+
+async def _predict_as(mode: str, book: str, req, worker, start_time, logs, slog):
+    """Run one prediction with the given AI mode. Each call sets its own mode
+    in its own async context, so a FULL and an EFFICIENT run can go side by side."""
+    llm_gate.MODE.set(mode)
+    llm_gate.BOOK.set(book)
+    return await _run_prediction(req, worker, start_time, logs, slog)
+
+
+_news_reuse = {}   # asset -> {sig, ts, articles, result}  (EFFICIENT mode only)
+
+_US_MARKET_HOLIDAYS = {
+    # NYSE full-day closures (observed dates)
+    '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19',
+    '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+    '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18',
+    '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+}
+
+
+async def _efficient_skip_reason(asset: str, engine, pipe_version: int):
+    """EFFICIENT mode only: a reason the AI call cannot change anything this
+    cycle, or None. Each rule mirrors what the loop would do anyway:
+      - holding a winner (V3): the loop just prints HOLD WINNER and moves on
+        (the trailing stop manages the exit);
+      - no position yet and the daily loss limit is hit / all slots are full:
+        the loop would refuse to open anything."""
+    import trading_engine as _te
+    open_all = [p for p in engine.positions.values() if p.status == 'open']
+    mine = [p for p in open_all if p.asset == asset]
+    if mine:
+        if pipe_version < 3:
+            return None
+        pos = mine[0]
+        try:
+            price = (await fetch_current_price(asset)).get('price', 0)
+        except Exception:
+            return None
+        if not price:
+            return None
+        pnl_pct = (price - pos.entry_price) / pos.entry_price * 100
+        if pos.direction == 'SELL':
+            pnl_pct = -pnl_pct
+        if pnl_pct > breakeven_offset_pct(asset):
+            return f"holding a winner ({pnl_pct:+.2f}%), trailing stop manages the exit"
+        return None
+    if engine.daily_pnl <= -(engine._equity * 0.05):
+        return "daily loss limit hit, no new trades"
+    if len(open_all) >= _te.MAX_POSITIONS:
+        return "all position slots full"
+    return None
 
 
 def _is_ai_dead(result: dict) -> bool:
@@ -183,7 +241,8 @@ def _is_ai_dead(result: dict) -> bool:
 
 
 async def _manage_shadow_book(asset: str, direction: str, price: float,
-                               shadow_version: int = 2, shadow_confidence: int = 0):
+                               shadow_version: int = 2, shadow_confidence: int = 0,
+                               ai_mode: str = ''):
     """Cash-out cycle rules applied to the shadow brain's own paper ledger.
     The rules the shadow book follows must match the RULES of the shadow brain
     itself -- otherwise the comparison is silently invalid. Before this fix,
@@ -241,8 +300,16 @@ async def _manage_shadow_book(asset: str, direction: str, price: float,
                 await sh.close_position(pos.id, price, 'shadow_time_decay')
             else:
                 return
-    await sh.open_position(asset, direction, price, size,
-                           stop_loss_pct=2.0, take_profit_pct=6.0, trailing=0.8)
+    _r = await sh.open_position(asset, direction, price, size,
+                                stop_loss_pct=2.0, take_profit_pct=6.0, trailing=0.8)
+    try:
+        _pid = (_r.get('position') or {}).get('id')
+        if _pid and _pid in sh.positions:
+            sh.positions[_pid].ai_mode = ai_mode
+            if ai_mode:
+                sh.positions[_pid].fee_aware_be = True   # same break-even rule as the main V3.5 book
+    except Exception:
+        pass
 
 
 def _v2_bot_decision(ind: dict, asset: str) -> tuple:
@@ -328,6 +395,7 @@ async def _autotrader_v2_loop():
     my_gen = _autotrader_v2['_run_generation']
     _autotrader_v2['_loop_running'] = True
     from config import OPENAI_API_KEY, DEEPSEEK_API_KEY
+    llm_gate.BOOK.set('v2dash')   # this book's AI spend is metered separately from V3.5's
 
     await asyncio.sleep(10)
     v2engine = get_v2_engine()
@@ -526,6 +594,8 @@ async def _autotrader_v2_loop():
 _version_scoreboard = {
     'v3': {'decisions': 0, 'resolved': 0, 'wins': 0, 'losses': 0, 'sum_ret': 0.0, 'open': {}},
     'v2': {'decisions': 0, 'resolved': 0, 'wins': 0, 'losses': 0, 'sum_ret': 0.0, 'open': {}},
+    'mode_full': {'decisions': 0, 'resolved': 0, 'wins': 0, 'losses': 0, 'sum_ret': 0.0, 'open': {}},
+    'mode_efficient': {'decisions': 0, 'resolved': 0, 'wins': 0, 'losses': 0, 'sum_ret': 0.0, 'open': {}},
 }
 
 
@@ -975,6 +1045,10 @@ async def startup():
     await init_db()
     # Frozen V2 box (original V3 code, own process + own book). Never let it block the live app.
     try:
+        llm_gate.install(_STATE_DIR)
+    except Exception as _ge:
+        print(f"⚠ llm_gate failed to install: {_ge}")
+    try:
         await frozen_box.start()
     except Exception as _fe:
         print(f"⚠ frozen V2 box failed to start: {_fe}")
@@ -1020,6 +1094,7 @@ class PredictRequest(BaseModel):
     pipeline_version: Optional[int] = 2  # 2 = classic, 3 = ungagged-judge pipeline
     shadow: Optional[bool] = False       # compare-mode shadow run: no telegram, no session memory
     breaking_context: Optional[str] = None  # sentry's reason for an early wake — agents "listen" to it
+    ensemble_shadow: Optional[bool] = False  # shadow run that still does the full 3-framing judge (FULL-vs-EFFICIENT compare)
 
 class OutcomeRequest(BaseModel):
     pred_id: str
@@ -1891,6 +1966,20 @@ async def _autotrader_loop():
                 bot_horizon = max(1, round(interval_min * 1.5 / 60))
                 pipe_version = int(_autotrader.get('pipeline_version', 3) or 3)
 
+                # ── AI MODE: full (thinking on, as always) | efficient | off ──
+                ai_mode = _autotrader.get('ai_mode', 'full')
+                if ai_mode == 'off':
+                    cycle_summary.append(f"{asset_name}: AI OFF — no analysis (open positions stay protected by their stops)")
+                    llm_gate._bucket('main', 'off', 'skipped')['calls'] += 1
+                    continue
+                if ai_mode == 'efficient' and not _autotrader.get('compare_mode'):
+                    _skip_why = await _efficient_skip_reason(asset_name, engine, pipe_version)
+                    if _skip_why:
+                        cycle_summary.append(f"{asset_name}: AI skipped — {_skip_why}")
+                        print(f"  {asset_name}: EFFICIENT skip — {_skip_why}")
+                        llm_gate._bucket('main', 'efficient', 'skipped')['calls'] += 1
+                        continue
+
                 # ── Conviction mode (force_trade=False): cheap pre-check, ZERO LLM
                 # tokens. If we're flat (no open position) and the market is pure
                 # chop by indicators alone (free, no API cost), skip the expensive
@@ -1934,18 +2023,26 @@ async def _autotrader_loop():
 
                 if _autotrader.get('compare_mode'):
                     # COMPARE MODE: run both brains — trade the active one, shadow-score the other
-                    other_v = 2 if pipe_version >= 3 else 3
+                    # V3.5: compare = same brain, FULL vs EFFICIENT AI settings, same
+                    # coin, same moment. (Classic V2.4 active: old brain-vs-brain compare.)
+                    if pipe_version >= 3:
+                        other_v = pipe_version
+                        shadow_mode = 'efficient' if ai_mode != 'efficient' else 'full'
+                    else:
+                        other_v = 3
+                        shadow_mode = 'full'
                     shadow_req = req.copy(update={
                         'pipeline_version': other_v,
                         'use_r1': (other_v < 3) and not _autotrader.get('use_local', False),
                         'shadow': True,
+                        'ensemble_shadow': pipe_version >= 3,
                     })
                     shadow_logs = []
                     def shadow_slog(msg):
                         shadow_logs.append({"ts": int((time.time() - start_time) * 1000), "msg": msg})
                     result, shadow_result = await asyncio.gather(
-                        _run_prediction(req, WORKER_URL, start_time, logs, slog),
-                        _run_prediction(shadow_req, WORKER_URL, start_time, shadow_logs, shadow_slog),
+                        _predict_as(ai_mode, 'main', req, WORKER_URL, start_time, logs, slog),
+                        _predict_as(shadow_mode, 'shadow', shadow_req, WORKER_URL, start_time, shadow_logs, shadow_slog),
                         return_exceptions=True,
                     )
                     if isinstance(result, Exception):
@@ -1957,20 +2054,32 @@ async def _autotrader_loop():
                         else:
                             s_dir, s_conf = _bot_direction_from_result(shadow_result)
                             s_price = shadow_result.get('ind', {}).get('cur', 0)
-                            _scoreboard_record(f'v{other_v}', asset_name, s_dir, s_conf, s_price)
+                            if pipe_version >= 3:
+                                _scoreboard_record(f'mode_{shadow_mode}', asset_name, s_dir, s_conf, s_price)
+                            else:
+                                _scoreboard_record(f'v{other_v}', asset_name, s_dir, s_conf, s_price)
                             forensic_log.log_event_simple(
                                 'shadow_decision', asset_name,
-                                f"V{other_v} (shadow) says {s_dir} {s_conf}% — trading its own shadow book",
+                                f"{('AI-' + shadow_mode.upper()) if pipe_version >= 3 else 'V' + str(other_v)} (shadow) says {s_dir} {s_conf}% — trading its own shadow book",
                                 direction=s_dir, confidence=s_conf, version=other_v, price=s_price,
                             )
                             if s_price and s_dir in ('BUY', 'SELL'):
                                 try:
                                     await _manage_shadow_book(asset_name, s_dir, s_price,
-                                                              shadow_version=other_v, shadow_confidence=s_conf)
+                                                              shadow_version=other_v, shadow_confidence=s_conf,
+                                                              ai_mode=shadow_mode if pipe_version >= 3 else '')
                                 except Exception as she:
                                     forensic_log.log_error(asset_name, 'shadow_book', str(she)[:150])
                 else:
-                    result = await _run_prediction(req, WORKER_URL, start_time, logs, slog)
+                    result = await _predict_as(ai_mode, 'main', req, WORKER_URL, start_time, logs, slog)
+                if pipe_version >= 3 and _autotrader.get('compare_mode'):
+                    # main-side decision also feeds the per-mode scoreboard
+                    try:
+                        _m_dir, _m_conf = _bot_direction_from_result(result)
+                        _scoreboard_record(f'mode_{ai_mode}', asset_name, _m_dir, _m_conf,
+                                           result.get('ind', {}).get('cur', 0))
+                    except Exception:
+                        pass
 
                 # ── AI-DEAD GUARD: if every LLM call failed (bad keys / no credit),
                 # refuse to trade a blind coin flip. SL/TP still protect open positions.
@@ -2388,6 +2497,7 @@ async def _autotrader_loop():
                     pos_id = pos_data.get('id', '')
                     if pos_id and pos_id in engine.positions:
                         engine.positions[pos_id].entry_confidence = confidence
+                        engine.positions[pos_id].ai_mode = ai_mode
                         if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
                             engine.positions[pos_id].fee_aware_be = True
                     _autopsy = {
@@ -2553,6 +2663,13 @@ async def _trading_position_monitor():
     engine = get_trading_engine()
     while True:
         try:
+            if _autotrader.get('compare_mode') and int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
+                try:
+                    _sh = get_shadow_engine()
+                    if any(p.status == 'open' for p in _sh.positions.values()):
+                        await _sh.check_all_positions(fetch_current_price)
+                except Exception as _she:
+                    print(f"shadow monitor: {_she}")
             open_positions = [p for p in engine.positions.values() if p.status == 'open']
             if open_positions:
                 actions = await engine.check_all_positions(fetch_current_price)
@@ -2981,11 +3098,26 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     articles = await fetch_asset_news(req.asset, ASSET_NAMES.get(req.asset, req.asset), asset_type)
     slog(f"✓ {len(articles)} headlines collected")
 
-    headline_keep = 20 if version >= 3 else 8
-    if len(articles) > headline_keep:
-        slog("🤖 AI filtering headlines...")
-        articles = await filter_headlines_ai(articles, req.asset, ASSET_NAMES.get(req.asset, req.asset),
-                                              req.api_key, req.ds_key, keep=headline_keep)
+    # EFFICIENT mode: if this asset's headline set is identical to the last
+    # cycle's (same headlines, order ignored) and no breaking-news wake is in
+    # play, reuse the previous filter + news reading instead of paying for the
+    # same analysis twice. Reuse expires after 100 minutes.
+    _reuse_on = (llm_gate.MODE.get() == 'efficient' and version >= 3
+                 and not getattr(req, 'breaking_context', None))
+    _news_sig = hash(tuple(sorted(str(a.get('headline', '')) for a in articles)))
+    _reuse = _news_reuse.get(req.asset) if _reuse_on else None
+    if _reuse and _reuse['sig'] == _news_sig and time.time() - _reuse['ts'] < 6000:
+        articles = _reuse['articles']
+        _reused_news = dict(_reuse['result'])
+        slog("♻ headlines unchanged since last cycle — reusing the news analysis (0 tokens)")
+        llm_gate._bucket(llm_gate.BOOK.get(), 'efficient', 'news_reused')['calls'] += 1
+    else:
+        _reused_news = None
+        headline_keep = 20 if version >= 3 else 8
+        if len(articles) > headline_keep:
+            slog("🤖 AI filtering headlines...")
+            articles = await filter_headlines_ai(articles, req.asset, ASSET_NAMES.get(req.asset, req.asset),
+                                                  req.api_key, req.ds_key, keep=headline_keep)
     slog(f"✓ {len(articles)} headlines after AI filter")
 
     # BLINDED (was: raw news brief fed to quant pre-analysis). An agent that
@@ -3143,14 +3275,21 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     # same anchoring problem in the other direction. News now forms its read
     # from headlines alone.
     quant_brief = ""
-    news_result = await run_news_agent(
-        req.asset, ASSET_NAMES.get(req.asset, req.asset), asset_type,
-        articles, macro_data, onchain_data, fg_data, {},
-        req.horizon, req.api_key, req.ds_key, db_sentiment,
-        quant_brief=quant_brief, version=version,
-        smart_money_ctx=smi_ctx,
-        breaking_context=getattr(req, 'breaking_context', None) or '',
-    )
+    if _reused_news is not None:
+        news_result = _reused_news
+    else:
+        news_result = await run_news_agent(
+            req.asset, ASSET_NAMES.get(req.asset, req.asset), asset_type,
+            articles, macro_data, onchain_data, fg_data, {},
+            req.horizon, req.api_key, req.ds_key, db_sentiment,
+            quant_brief=quant_brief, version=version,
+            smart_money_ctx=smi_ctx,
+            breaking_context=getattr(req, 'breaking_context', None) or '',
+        )
+        if (_reuse_on and news_result.get('sentiment') in ('bullish', 'bearish', 'neutral')
+                and news_result.get('reasoning') and 'error' not in str(news_result.get('reasoning', '')).lower()[:40]):
+            _news_reuse[req.asset] = {'sig': _news_sig, 'ts': time.time(),
+                                      'articles': articles, 'result': dict(news_result)}
     slog(f"✓ News: {news_result.get('sentiment')} ({news_result.get('sentiment_score',0):+d}) — {news_result.get('reasoning','')[:60]}")
 
     # ── Agent 3: Decision (R1 / V4 / LOCAL) ────────────────────────────
@@ -3217,7 +3356,7 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
     # another to steelman the bear case means unanimity across them is a real,
     # rare event: the machine tried hard to argue against itself and failed.
     # THAT'S the high-confidence trigger -- not a bigger number, a rarer one.
-    if version >= 3 and not getattr(req, 'shadow', False):
+    if version >= 3 and (not getattr(req, 'shadow', False) or getattr(req, 'ensemble_shadow', False)):
         ensemble_results = []
         for _framing in ('bull', 'bear', 'neutral'):
             _vote = await run_decision_agent(
@@ -4738,6 +4877,7 @@ class AutotraderStartRequest(BaseModel):
     pipeline_version: int = 3    # 3 = new brain (ungagged judge), 2 = classic
     compare_mode: bool = False   # run both brains, shadow-score the inactive one
     time_decay_hours: float = 7.0
+    ai_mode: str = 'full'        # full | efficient | off
 
 
 @app.post("/autotrader/start")
@@ -4772,6 +4912,7 @@ async def autotrader_start(req: AutotraderStartRequest):
     _autotrader['hard_stop_pct'] = max(1.0, min(10.0, req.hard_stop_pct))
     _autotrader['features'] = req.features
     _autotrader['pipeline_version'] = 3 if req.pipeline_version >= 3 else 2
+    _autotrader['ai_mode'] = req.ai_mode if req.ai_mode in ('full', 'efficient', 'off') else 'full'
     _autotrader['compare_mode'] = bool(req.compare_mode)
     _autotrader['time_decay_hours'] = max(1.0, min(24.0, req.time_decay_hours))
     # Fresh shadow book every start — same starting equity as the active book
@@ -4816,6 +4957,7 @@ async def autotrader_start(req: AutotraderStartRequest):
         "starting_equity": _autotrader['starting_equity'],
         "mode": "paper" if engine.paper_mode else "live",
         "pipeline_version": _autotrader['pipeline_version'],
+        "ai_mode": _autotrader['ai_mode'],
         "compare_mode": _autotrader['compare_mode'],
         "force_trade": _autotrader['force_trade'],
     }
@@ -5193,6 +5335,91 @@ async def autotrader_v2_status():
     }
 
 
+# ─── AI mode, cost meter, FULL-vs-EFFICIENT comparison ──────────────────────
+
+class AiModeRequest(BaseModel):
+    mode: str
+
+
+@app.post("/ai/mode")
+async def set_ai_mode(req: AiModeRequest):
+    """Switch V3.5's AI setting live: full | efficient | off. Takes effect on the next cycle."""
+    if req.mode not in ('full', 'efficient', 'off'):
+        raise HTTPException(400, "mode must be full, efficient or off")
+    _autotrader['ai_mode'] = req.mode
+    save_bot_state()
+    return {"ok": True, "ai_mode": req.mode}
+
+
+@app.get("/ai/cost")
+async def ai_cost(day: str = None):
+    """Real DeepSeek usage and dollars (read from each reply), by mode / agent / book."""
+    out = llm_gate.summary(day)
+    out["ai_mode"] = _autotrader.get('ai_mode', 'full')
+    out["daily_totals"] = llm_gate.totals_all_days()
+    return out
+
+
+@app.get("/ai/compare")
+async def ai_compare():
+    """FULL vs EFFICIENT, from the trades each setting actually made. Returns are
+    in % per trade after costs, so differently-sized books compare fairly."""
+    from edge_report import report
+    from config import get_asset_type as _gat
+    from trading_engine import ROUND_TRIP_COST_BPS as _COST
+    rows = {}
+    prices = {}
+
+    async def px(asset):
+        if asset not in prices:
+            try:
+                prices[asset] = (await fetch_current_price(asset)).get('price', 0)
+            except Exception:
+                prices[asset] = 0
+        return prices[asset]
+
+    for book_name, eng in (('main', get_trading_engine()), ('shadow', get_shadow_engine())):
+        for t in eng._trade_log:
+            mode = t.get('ai_mode') or 'untagged'
+            e, x = t.get('entry'), t.get('exit')
+            if not e or not x:
+                continue
+            r = (x - e) / e * 100 * (1 if t.get('direction') == 'BUY' else -1)
+            r -= _COST.get(_gat(t.get('asset', '')), 6) / 100.0
+            rows.setdefault(mode, {'closed': [], 'open': []})['closed'].append(r)
+        for p in [p for p in eng.positions.values() if p.status == 'open']:
+            pr = await px(p.asset)
+            if pr and p.ai_mode:
+                r = (pr - p.entry_price) / p.entry_price * 100 * (1 if p.direction == 'BUY' else -1)
+                rows.setdefault(p.ai_mode, {'closed': [], 'open': []})['open'].append(r)
+    out = {}
+    for mode, d in rows.items():
+        c, o = d['closed'], d['open']
+        wins = [x for x in c if x > 0]
+        losses = [x for x in c if x < 0]
+        gw, gl = sum(wins), -sum(losses)
+        out[mode] = {
+            'closed_trades': len(c), 'open_trades': len(o),
+            'closed_win_rate': round(len(wins) / len(c) * 100, 1) if c else None,
+            'real_win_rate': round((len(wins) + sum(1 for x in o if x > 0)) / (len(c) + len(o)) * 100, 1) if (c or o) else None,
+            'avg_return_pct': round(sum(c) / len(c), 3) if c else None,
+            'profit_factor': round(gw / gl, 2) if gl > 0 else None,
+            'edge': report(c, o) if c else None,
+        }
+    return {"by_mode": out, "decision_scoreboard": {k: {kk: vv for kk, vv in v.items() if kk != 'open'}
+            for k, v in _version_scoreboard.items() if k.startswith('mode_')},
+            "ai_mode": _autotrader.get('ai_mode', 'full'), "compare_mode": bool(_autotrader.get('compare_mode'))}
+
+
+@app.get("/home")
+@app.get("/home.html")
+async def serve_home():
+    fp = os.path.join(frontend_path, 'home.html')
+    if os.path.exists(fp):
+        return FileResponse(fp)
+    raise HTTPException(404, "home.html not found")
+
+
 @app.get("/edge/report")
 async def edge_report_endpoint():
     """Is each book's win rate real edge or a lucky sample? Uses the bot's own
@@ -5300,6 +5527,7 @@ async def autotrader_status():
         "open_losers": open_losers,
         "position_health": position_health,
         "pipeline_version": _autotrader.get('pipeline_version', 3),
+        "ai_mode": _autotrader.get('ai_mode', 'full'),
         "compare_mode": _autotrader.get('compare_mode', False),
         "version_scoreboard": {
             vkey: {

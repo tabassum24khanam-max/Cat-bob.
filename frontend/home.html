@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ULTRAMAX — Home</title>
+<style>
+  :root {
+    --bg:#f5f6f8; --card:#ffffff; --line:#e3e6eb; --text:#1b2330; --muted:#6b7686;
+    --green:#12804a; --red:#c9302c; --amber:#a86a00; --blue:#1559c1; --pill:#eef1f5;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:16px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  h1 { font-size:20px; letter-spacing:.5px; }
+  h1 small { font-weight:400; color:var(--muted); font-size:13px; margin-left:8px; }
+  .paper { font-size:12px; color:var(--green); background:#e6f4ec; padding:3px 9px; border-radius:99px; }
+  .bar { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  .bar .cost { margin-right:auto; }
+  .big { font-size:26px; font-weight:700; }
+  .lbl { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  button { font:inherit; cursor:pointer; border-radius:9px; border:1px solid var(--line); background:#fff; padding:8px 14px; color:var(--text); }
+  button:hover { background:#f0f3f8; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600; }
+  button.primary:hover { background:#124aa3; }
+  button.danger { background:var(--red); border-color:var(--red); color:#fff; font-weight:600; }
+  button.danger:hover { background:#a82622; }
+  button:disabled { opacity:.5; cursor:default; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-bottom:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .card h2 { font-size:16px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .card h2 span.sub { font-weight:400; color:var(--muted); font-size:12px; }
+  .pill { font-size:11px; font-weight:700; padding:3px 9px; border-radius:99px; background:var(--pill); color:var(--muted); }
+  .pill.on { background:#e6f4ec; color:var(--green); }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  .stats div b { display:block; font-size:19px; }
+  .pos { color:var(--green); } .neg { color:var(--red); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; padding:6px 11px; font-size:13px; background:#fff; }
+  .seg button.sel { background:var(--text); color:#fff; }
+  .note { font-size:12px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; font-weight:600; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { padding:5px 11px; border-radius:99px; border:1px solid var(--line); background:#fff; cursor:pointer; font-size:13px; }
+  .chip.sel { background:var(--blue); color:#fff; border-color:var(--blue); }
+  input[type=number] { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; width:110px; }
+  #msg { min-height:20px; font-size:13px; color:var(--amber); margin:6px 0 0; }
+  a.link { color:var(--blue); text-decoration:none; font-size:14px; }
+  @media (max-width:520px){ .big{font-size:22px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ULTRAMAX<small>Home</small></h1>
+    <span class="paper">PAPER MONEY ONLY</span>
+  </header>
+
+  <div class="bar">
+    <div class="cost">
+      <div class="lbl">AI spend today (V3.5 + BOT/HYBRID)</div>
+      <div class="big" id="costToday">—</div>
+      <div class="note" id="costNote"></div>
+    </div>
+    <button class="danger" id="allOff">ALL AI OFF</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>Compare V2 FROZEN vs V3.5 <span class="sub">starts both together, same coins, same money</span></h2>
+    <div class="row"><span class="lbl" style="width:70px">Coins</span>
+      <div class="chips" id="chips"></div></div>
+    <div class="row"><span class="lbl" style="width:70px">Interval</span>
+      <div class="seg" id="ivSeg"></div>
+      <span class="lbl" style="margin-left:10px">Money $</span><input type="number" id="eq" value="10000" min="100" step="1000">
+      <span class="lbl" style="margin-left:10px">V3.5 AI</span>
+      <div class="seg" id="modeSeg"></div></div>
+    <div class="row"><button class="primary" id="startCmp">START COMPARISON</button>
+      <span class="note">Uses AI credit on both boxes. Press once; use STOP on each card to end.</span></div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="cardV35"></div>
+    <div class="card" id="cardV2"></div>
+    <div class="card" id="cardBot"></div>
+  </div>
+
+  <div class="card">
+    <h2>V3.5 — FULL vs EFFICIENT AI <span class="sub">from the trades each setting actually made</span></h2>
+    <div id="cmp" class="note">loading…</div>
+  </div>
+  <p class="note" style="margin-top:12px">Detail pages: <a class="link" href="/bot">V3.5</a> · <a class="link" href="/v2o/bot">V2 FROZEN</a> · <a class="link" href="/bot2">BOT / HYBRID</a></p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const COINS = ['BTC','ETH','SOL','BNB','XRP','DOGE','AAPL','TSLA','NVDA','MSFT','GOOGL','SPY'];
+let sel = new Set(['BTC']), interval = 30, mode = 'full';
+try { const s = JSON.parse(localStorage.getItem('um_home') || '{}'); if (s.sel) sel = new Set(s.sel); if (s.iv) interval = s.iv; if (s.mode) mode = s.mode; if (s.eq) $('eq').value = s.eq; } catch(e) {}
+const save = () => { try { localStorage.setItem('um_home', JSON.stringify({sel:[...sel], iv:interval, mode, eq:$('eq').value})); } catch(e) {} };
+
+function seg(el, opts, cur, onPick) {
+  el.innerHTML = '';
+  opts.forEach(([v, t]) => { const b = document.createElement('button'); b.textContent = t; if (v === cur) b.className = 'sel';
+    b.onclick = () => { onPick(v); }; el.appendChild(b); });
+}
+function drawControls() {
+  $('chips').innerHTML = '';
+  COINS.forEach(c => { const d = document.createElement('span'); d.className = 'chip' + (sel.has(c) ? ' sel' : ''); d.textContent = c;
+    d.onclick = () => { sel.has(c) ? sel.delete(c) : sel.add(c); if (!sel.size) sel.add(c); save(); drawControls(); }; $('chips').appendChild(d); });
+  seg($('ivSeg'), [[30,'30 min'],[60,'1 hour'],[120,'2 hours']], interval, v => { interval = v; save(); drawControls(); });
+  seg($('modeSeg'), [['full','FULL'],['efficient','EFFICIENT']], mode, v => { mode = v; save(); drawControls(); });
+}
+$('eq').onchange = save;
+
+const money = v => (v == null ? '—' : '$' + Number(v).toLocaleString(undefined, {maximumFractionDigits: 0}));
+const usd = v => (v == null ? '—' : '$' + (v < 1 ? Number(v).toFixed(3) : Number(v).toFixed(2)));
+const pct = v => (v == null ? '—' : Number(v).toFixed(1) + '%');
+const signed = v => (v == null ? '—' : (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(2));
+const get = async u => { const r = await fetch(u, {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
+const post = async (u, b) => { const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b || {})}); return r.ok; };
+
+function statBlock(s) {
+  return `<div class="stats">${s.map(([l, v, c]) => `<div><span class="lbl">${l}</span><b class="${c || ''}">${v}</b></div>`).join('')}</div>`;
+}
+function pill(on) { return `<span class="pill ${on ? 'on' : ''}">${on ? 'RUNNING' : 'STOPPED'}</span>`; }
+
+let cost = null, lastEdge = null;
+const bookCost = k => ((cost && cost.by_book || {})[k] || {}).usd;
+const safe = async (fn) => { try { await fn(); } catch (e) { /* each card reports its own failure */ } };
+
+async function loadCost() {
+  cost = await get('/ai/cost');
+  const total = Object.values(cost.by_book || {}).reduce((a, x) => a + (x.usd || 0), 0);
+  $('costToday').textContent = usd(total);
+  $('costNote').textContent = "billed per call from DeepSeek's own reply" + (cost.peak_now ? ' · peak-price hours now' : ' · off-peak price now');
+  document.querySelectorAll('[data-cost]').forEach(e => { e.textContent = usd(bookCost(e.dataset.cost)); });
+}
+async function loadEdge() {
+  const e = await get('/edge/report'); lastEdge = (e.main || {}).verdict || null;
+  const el = $('edgeV'); if (el) el.textContent = lastEdge ? lastEdge.split(' — ')[0] : '—';
+}
+async function loadV35() {
+  let d;
+  try { d = await get('/autotrader/status'); } catch (e) { $('cardV35').innerHTML = '<h2>V3.5</h2><div class="note">cannot reach the server</div>'; return; }
+  const a = d.all_time || {}, run = d.enabled || d.status === 'sleeping' || d.status === 'running';
+  const n = (a.closed_trades || 0) + (d.open_positions ? d.open_positions.length : 0);
+  $('cardV35').innerHTML = `<h2>V3.5 <span class="sub">live experiments</span>${pill(run)}</h2>
+    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Real win rate', pct(a.win_rate_real)],
+      ['Trades', n], ['Profit / trade', signed(a.expectancy_usd), (a.expectancy_usd || 0) >= 0 ? 'pos' : 'neg'],
+      ['AI spend today', '<span data-cost="main">' + usd(bookCost('main')) + '</span>'],
+      ['Edge check', '<span id="edgeV" style="font-size:12px;font-weight:600">' + (lastEdge ? lastEdge.split(' — ')[0] : '…') + '</span>']])}
+    <div class="row"><span class="lbl">AI</span><div class="seg" id="aiSeg"></div></div>
+    <div class="row"><a class="link" href="/bot">Open dashboard →</a><span style="flex:1"></span><button id="stop35">STOP</button></div>`;
+  seg($('aiSeg'), [['full','FULL'],['efficient','EFFICIENT'],['off','OFF']], d.ai_mode || 'full', async v => { await post('/ai/mode', {mode: v}); loadV35(); });
+  $('stop35').onclick = async () => { await post('/autotrader/stop'); loadV35(); };
+}
+async function loadV2() {
+  let d;
+  try { d = await get('/v2o/autotrader/status'); } catch (e) { $('cardV2').innerHTML = '<h2>V2 FROZEN</h2><div class="note">not reachable (it may still be starting)</div>'; return; }
+  const run = d.enabled || d.status === 'sleeping' || d.status === 'running';
+  $('cardV2').innerHTML = `<h2>V2 FROZEN <span class="sub">original, untouched</span>${pill(run)}</h2>
+    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Win rate (last 20 closed)', pct(d.win_rate)],
+      ['Trades opened', d.trades_opened ?? '—'], ['Win rate incl. open', pct(d.true_win_rate)],
+      ['AI spend today', '<span style="font-size:13px;font-weight:600;color:#6b7686">not metered</span>'], ['Open now', (d.open_positions || []).length]])}
+    <div class="row"><a class="link" href="/v2o/bot">Open dashboard →</a><span style="flex:1"></span><button id="stop2">STOP</button></div>`;
+  $('stop2').onclick = async () => { await post('/v2o/autotrader/stop'); loadV2(); };
+}
+async function loadBot() {
+  let d;
+  try { d = await get('/autotrader/v2/status'); } catch (e) { $('cardBot').innerHTML = '<h2>BOT / HYBRID</h2><div class="note">cannot reach the server</div>'; return; }
+  const a = d.all_time || {}, run = d.enabled || d.status === 'sleeping' || d.status === 'running';
+  const eng = ({bot:'BOT · no AI', hybrid:'HYBRID · 1 AI call', ai:'AI · 3 AI calls'})[d.engine_mode] || d.engine_mode;
+  $('cardBot').innerHTML = `<h2>BOT / HYBRID <span class="sub">${eng}</span>${pill(run)}</h2>
+    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Real win rate', pct(a.win_rate_real)],
+      ['Trades', (a.closed_trades || 0) + (d.open_positions || []).length], ['Profit / trade', signed(a.expectancy_usd), (a.expectancy_usd || 0) >= 0 ? 'pos' : 'neg'],
+      ['AI spend today', '<span data-cost="v2dash">' + usd(bookCost('v2dash')) + '</span>'], ['Open now', (d.open_positions || []).length]])}
+    <div class="row"><a class="link" href="/bot2">Open dashboard →</a><span style="flex:1"></span><button id="stopB">STOP</button></div>`;
+  $('stopB').onclick = async () => { await post('/autotrader/v2/stop'); loadBot(); };
+}
+async function loadCmp() {
+  const cmp = await get('/ai/compare');
+  const m = cmp.by_mode || {}, bm = cost ? cost.by_mode : {};
+  const names = ['full', 'efficient'].filter(k => m[k] || bm[k]);
+  if (!names.length) { $('cmp').textContent = 'No trades yet. Turn on COMPARE MODE on the V3.5 dashboard (it then runs FULL and EFFICIENT on the same coin at the same moment), or run one setting for a while and switch.'; return; }
+  $('cmp').innerHTML = `<table><tr><th>Setting</th><th>Trades</th><th>Real win rate</th><th>Avg return / trade</th><th>Profit factor</th><th>AI spend today</th><th>Cut-off answers</th></tr>` +
+    names.map(k => { const r = m[k] || {}, b = bm[k] || {}; const n = (r.closed_trades || 0) + (r.open_trades || 0);
+      return `<tr><td><b>${k.toUpperCase()}</b></td><td>${n}</td><td>${pct(r.real_win_rate)}</td><td>${r.avg_return_pct == null ? '—' : r.avg_return_pct.toFixed(2) + '%'}</td><td>${r.profit_factor ?? '—'}</td><td>${usd(b.usd)}</td><td>${b.cut_off ?? 0}</td></tr>`; }).join('') +
+    `</table><p class="note" style="margin-top:8px">Needs about 30 trades per setting before the difference means anything. Returns are after costs, in % so the two books compare fairly.</p>`;
+}
+async function refresh() {
+  await safe(loadCost);                       // fast; the cards use its numbers
+  safe(loadV35); safe(loadV2); safe(loadBot); // each card fills in as soon as its own data arrives
+  safe(loadCmp); safe(loadEdge);
+}
+$('cardV35').innerHTML = $('cardV2').innerHTML = $('cardBot').innerHTML = '<div class="note">loading…</div>';
+
+$('startCmp').onclick = async () => {
+  const assets = [...sel], eq = parseFloat($('eq').value) || 10000;
+  if (!confirm(`Start V3.5 (${mode.toUpperCase()}) and V2 FROZEN together?\nCoins: ${assets.join(', ')}\nEvery ${interval} min, $${eq} each.\nThis spends DeepSeek credit on both.`)) return;
+  $('startCmp').disabled = true; $('msg').textContent = 'starting…';
+  const body = {assets, interval_minutes: interval, starting_equity: eq, hard_stop_pct: 5.0, pipeline_version: 3, compare_mode: false, force_trade: true, trade_size: 0};
+  const [a, b] = await Promise.all([post('/autotrader/start', {...body, ai_mode: mode}), post('/v2o/autotrader/start', body)]);
+  $('msg').textContent = (a ? 'V3.5 started. ' : 'V3.5 FAILED to start. ') + (b ? 'V2 FROZEN started.' : 'V2 FROZEN FAILED to start (is it up?).');
+  $('startCmp').disabled = false; refresh();
+};
+$('allOff').onclick = async () => {
+  if (!confirm('Stop every bot and block all AI calls?\nOpen paper positions stay protected by their stops.')) return;
+  await Promise.all([post('/ai/mode', {mode:'off'}), post('/autotrader/stop'), post('/autotrader/v2/stop'),
+                     post('/v2o/autotrader/stop'), post('/v2o/autotrader/v2/stop')]);
+  $('msg').textContent = 'All bots stopped. V3.5 AI is OFF.'; refresh();
+};
+drawControls(); refresh(); setInterval(refresh, 10000);
+</script>
+</body>
+</html>

@@ -62,6 +62,7 @@ class Position:
     # them was booked as a LOSS. With this on, the break-even stop sits at
     # entry + cost + 0.05% so it locks a small NET win instead.
     fee_aware_be: bool = False
+    ai_mode: str = ''   # 'full' | 'efficient' | '' -- which AI setting made this trade (V3.5 comparison)
 
 class TradingEngine:
     def __init__(self):
@@ -311,6 +312,7 @@ class TradingEngine:
             'id': pos_id, 'asset': pos.asset, 'direction': pos.direction,
             'entry': pos.entry_price, 'exit': current_price,
             'pnl': pos.pnl, 'fee': round(fee, 2), 'reason': reason, 'ts': pos.exit_time,
+            'ai_mode': pos.ai_mode,
         })
 
         return {'ok': True, 'pnl': pos.pnl, 'reason': reason}
