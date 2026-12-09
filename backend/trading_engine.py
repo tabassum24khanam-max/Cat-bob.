@@ -63,9 +63,16 @@ class Position:
     # entry + cost + 0.05% so it locks a small NET win instead.
     fee_aware_be: bool = False
     ai_mode: str = ''   # 'full' | 'efficient' | '' -- which AI setting made this trade (V3.5 comparison)
+    regime: str = ''    # market regime at entry (for the durable trade ledger)
+    # Paper-fill audit (logged only; fills are unchanged): the price the analysis saw, the price
+    # re-read right when the trade opened (after the AI finished), and how long that took.
+    analysis_price: float = 0.0
+    check_price: float = 0.0
+    open_delay_s: float = 0.0
 
 class TradingEngine:
-    def __init__(self):
+    def __init__(self, box: str = ''):
+        self.box = box   # which dashboard box this book belongs to (trade ledger label)
         self.positions: Dict[str, Position] = {}
         self.paper_mode = True
         self.daily_pnl = 0.0
@@ -314,6 +321,24 @@ class TradingEngine:
             'pnl': pos.pnl, 'fee': round(fee, 2), 'reason': reason, 'ts': pos.exit_time,
             'ai_mode': pos.ai_mode,
         })
+        try:
+            import trade_ledger
+            _d = 1 if pos.direction == 'BUY' else -1
+            _pct = (current_price - pos.entry_price) / pos.entry_price * 100 * _d \
+                   - ROUND_TRIP_COST_BPS.get(get_asset_type(pos.asset), 6) / 100.0
+            _gap = ((pos.check_price - pos.analysis_price) / pos.analysis_price * 100) if (pos.check_price and pos.analysis_price) else None
+            trade_ledger.record({
+                'id': pos_id, 'box': self.box or 'unknown', 'asset': pos.asset, 'side': pos.direction,
+                'entry_time': pos.entry_time, 'exit_time': pos.exit_time,
+                'entry_price': pos.entry_price, 'exit_price': current_price, 'size_usd': pos.size,
+                'pnl_usd': pos.pnl, 'pnl_pct_net': round(_pct, 4), 'exit_reason': reason,
+                'confidence': pos.entry_confidence, 'regime': pos.regime, 'ai_mode': pos.ai_mode,
+                'analysis_price': pos.analysis_price or None, 'check_price': pos.check_price or None,
+                'check_gap_pct': round(_gap, 4) if _gap is not None else None,
+                'open_delay_s': pos.open_delay_s or None,
+            })
+        except Exception as _le:
+            print(f"ledger: {_le}")
 
         return {'ok': True, 'pnl': pos.pnl, 'reason': reason}
 
@@ -411,7 +436,7 @@ class TradingEngine:
 
 
 # Singleton
-_engine = TradingEngine()
+_engine = TradingEngine('v35')
 
 def get_engine() -> TradingEngine:
     return _engine

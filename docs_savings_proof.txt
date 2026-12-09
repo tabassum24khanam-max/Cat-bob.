@@ -1,0 +1,42 @@
+STEP 3 PROOF -- "decisions unchanged" (run 2026-12-09, offline, no AI calls, nothing sent anywhere)
+===========================================================================================
+
+WHAT THIS PROVES AND WHAT IT CANNOT
+  Proven: (1) the skip rules leave the paper book identical; (2) the model is told the same facts;
+          (3) the sentry change only moves WHEN coins are re-checked.
+  NOT provable offline: that the model answers the same when the same facts are in a different ORDER.
+  Language models are order-sensitive and sampling is random, so only live results can show that.
+  Switch back instantly with env PROMPT_LAYOUT=classic (Railway Variables).
+
+A. SKIP RULES -- real loop, same recorded prediction, pinned prices; OLD = deployed commit cfb7519
+  situation                                                          books identical   AI calls old -> new
+  flat, AI says BUY 63                                               YES               1 -> 1
+  flat, AI says SELL 63                                              YES               1 -> 1
+  holding WINNER (BUY, +1.0%), AI says BUY                           YES               1 -> 0
+  holding WINNER (BUY, +1.0%), AI says SELL 70                       YES               1 -> 0
+  holding WINNER (SELL, +1.0%), AI says SELL                         YES               1 -> 0
+  holding tiny winner (+0.1%, under break-even offset), AI BUY       YES               1 -> 1
+  holding LOSER (BUY, -1.5%), AI says SELL 70 (thesis flip)          YES               1 -> 1
+  holding LOSER (BUY, -1.5%), AI says BUY 63                         YES               1 -> 1
+  flat, all 10 position slots full, AI says BUY                      YES               1 -> 0
+  Same result in FULL and EFFICIENT mode. Side effect (not a trade): when the AI is skipped, that
+  cycle adds no sample to the per-voter accuracy statistics.
+
+B. PROMPTS -- same recorded inputs rendered through classic and cache-first layouts
+  Lines present in only one version are exactly the intended rewordings:
+    - the asset name moves from the opening sentence into the data block ("MARKET DATA" / "DESK DATA" / "INTELLIGENCE")
+    - judge rule 6 points to the VALID PRICE RANGE in the data instead of repeating the two numbers
+    - quant STEP 1: regime / HMM / Kalman moved to a "MARKET PICTURE" line in the data block
+    - a one-line closing instruction was added after the data
+  Data lines (lines containing a number) found verbatim in the new prompt:
+    headline filter 100/100 | quant 33/39 | news 52/61 | judge 144/162   (the rest are the reworded lines above)
+  Share of each prompt that is identical to an earlier call (billed at ~2%):
+                      across coins              the 3 judge calls share
+    quant   classic 9%   -> cache-first 66%
+    news    classic 3%   -> cache-first 51%
+    judge   classic 4%   -> cache-first 56%     classic 53% -> cache-first 92%
+
+C. SENTRY WAKE -- real loop, virtual clock, 2 coins, 30-min interval, ETH wake injected at t=700 s
+  OLD: t=10 BTC,ETH | t=700 BTC,ETH (both) | t=2500 BTC,ETH | t=4300 BTC,ETH   (schedule pushed back)
+  NEW: t=10 BTC,ETH | t=700 ETH only      | t=1810 BTC,ETH | t=3610 BTC,ETH   (schedule kept)
+  If the regular scan is <5 min away, the wake is handled by that scan (breaking-news text goes to the woken coin only).

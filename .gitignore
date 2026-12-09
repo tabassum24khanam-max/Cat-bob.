@@ -15,3 +15,10 @@ frozen_v2/backend/data/bot_state.json
 frozen_v2/backend/data/ultramax.db
 frozen_v2/backend/data/*.jsonl
 frozen_v2/**/__pycache__/
+
+# runtime data (never commit)
+backend/data/forensic_events.jsonl*
+backend/data/trades/
+backend/data/ai_usage/
+backend/data/ai_cost.json
+backend/data/.ultramax_boot.json

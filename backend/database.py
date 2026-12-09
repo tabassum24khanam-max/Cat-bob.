@@ -4,10 +4,23 @@ ULTRAMAX Database — SQLite, 12-table schema (7 original + 5 new)
 import aiosqlite
 import json
 import time
+import os
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / "data" / "ultramax.db"
-DB_PATH.parent.mkdir(exist_ok=True)
+# The database lives on the Railway volume (/data) when one is mounted, so deploys and
+# restarts never wipe it. Without a volume it stays in the code folder (wiped each deploy).
+_OLD_DB = Path(__file__).parent / "data" / "ultramax.db"
+if os.path.isdir("/data"):
+    DB_PATH = Path("/data") / "ultramax.db"
+    if not DB_PATH.exists() and _OLD_DB.exists():
+        try:
+            import shutil as _sh
+            _sh.copy2(_OLD_DB, DB_PATH)      # one-time carry-over of whatever the old location held
+        except Exception:
+            pass
+else:
+    DB_PATH = _OLD_DB
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 CREATE_TABLES = """
 CREATE TABLE IF NOT EXISTS price_data (

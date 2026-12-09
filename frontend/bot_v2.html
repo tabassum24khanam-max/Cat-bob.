@@ -102,7 +102,8 @@ function umToggleTheme(){try{var s=document.getElementById('theme-light');var da
     <div class="stat"><div class="stat-lbl">EQUITY</div><div class="stat-val" id="b-equity" style="color:var(--cyan)">$10,000</div></div>
     <div class="stat"><div class="stat-lbl">DAY P&L</div><div class="stat-val" id="b-pnl">$0</div></div>
     <div class="stat"><div class="stat-lbl">POSITIONS</div><div class="stat-val" id="b-pos">0</div></div>
-    <div class="stat"><div class="stat-lbl">WIN RATE</div><div class="stat-val" id="b-wr">—</div></div>
+    <div class="stat"><div class="stat-lbl">WIN RATE · LAST 20</div><div class="stat-val" id="b-wr">—</div></div>
+    <div class="stat"><div class="stat-lbl">WIN RATE · ALL-TIME</div><div class="stat-val" id="b-wr-all">—</div></div>
     <div class="stat"><div class="stat-lbl">CYCLES</div><div class="stat-val" id="b-cycles" style="color:var(--text)">0</div></div>
   </div>
   <!-- Stats Row 2: Mark-to-Market -->
@@ -356,6 +357,13 @@ async function bRefresh() {
     const wrEl = document.getElementById('b-wr');
     wrEl.textContent = d.win_rate !== undefined ? d.win_rate+'%' : '—';
     wrEl.style.color = (d.win_rate||0) >= 50 ? '#00e676' : '#ff1744';
+    const wrAll = document.getElementById('b-wr-all');
+    if (wrAll) {
+      const a = d.all_time || {};
+      wrAll.textContent = a.win_rate_real != null ? a.win_rate_real + '%' : '—';
+      wrAll.title = `all-time: ${a.closed_trades || 0} closed trades, closed-only win rate ${a.win_rate_closed ?? '—'}%, real (open trades at current price) ${a.win_rate_real ?? '—'}%`;
+      wrAll.style.color = (a.win_rate_real || 0) >= 50 ? '#00e676' : '#ff1744';
+    }
     document.getElementById('b-cycles').textContent = d.total_cycles || 0;
 
     const mtmEl = document.getElementById('b-mtm-equity');

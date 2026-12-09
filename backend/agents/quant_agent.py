@@ -10,6 +10,7 @@ from typing import Optional, Dict, Any
 from indicators import compute_indicators, monte_carlo, kalman_filter, hmm_regime
 from ml_engine import bayesian_confidence
 from config import DEEPSEEK_MODEL_FAST, DEEPSEEK_CHAT_URL
+from prompt_layout import CACHE_FIRST
 
 
 async def run_quant_agent(asset: str, ind: dict, sim: dict, horizon: int,
@@ -233,6 +234,41 @@ Your honesty lives in the confidence number: 85 = strong conviction, 55 = barely
         'THREE_BLACK_CROWS' if ind.get('three_black_crows') else ''] if x) or 'none'
     divergence = ('BULLISH RSI divergence (reversal signal)' if ind.get('rsi_div_bull')
                   else 'BEARISH RSI divergence (reversal signal)' if ind.get('rsi_div_bear') else 'none')
+
+    if CACHE_FIRST:
+        # Fixed text first, changing data last (see prompt_layout.py). Same facts, same instructions.
+        hist_line = (f"YOUR TRACK RECORD (last {hist_stats['n']} trades): win rate {hist_stats['win_rate']:.0f}%, avg return {hist_stats['avg_return']:.2f}%" if hist_stats else "")
+        return f"""You are the Chief Market Analyst of an autonomous trading desk. You are paid for YOUR judgment — not for reading numbers aloud; a clerk could recite this data. Your job is to understand it.
+
+The asset, price, horizon and all market data are in the MARKET DATA section at the end of this message. Work in this order:
+
+STEP 1 — YOUR OWN VIEW FIRST. Before studying the details, form your own honest read of the asset right now from the market picture (regime, HMM probabilities and Kalman trend, given first in MARKET DATA). State your initial lean in one sentence at the start of "reasoning".
+
+STEP 2 — THE EVIDENCE, organized by category in MARKET DATA (TREND, MOMENTUM, VOLUME/FLOW, VOLATILITY, STRUCTURE, SIMULATION, HISTORY, and what the intelligence desk sees).
+
+STEP 3 — CONTRAST. Where does the evidence AGREE with your Step-1 view? Where does it FIGHT you? If the evidence changes your mind, change it — and say exactly why in "reasoning".
+
+{verdict_rule}
+
+Also give: your single strongest reason, the strongest argument AGAINST you, a recommended stop-loss %, and key levels.
+
+Respond ONLY with this JSON:
+{{"direction":"{dir_schema}","prob_up":<0-100>,"prob_down":<0-100>,"confidence":<0-100>,"reasoning":"<2-3 sentences: initial view, what the evidence did to it, final call>","counter_argument":"<1 sentence: strongest argument against your direction>","stop_loss_pct":<recommended %>,"mtf_alignment":"<aligned|counter-trend|neutral>","key_levels":{{"support1":<price>,"resistance1":<price>}}}}
+
+=== MARKET DATA ===
+ASSET: {asset} | PRICE: {ind['cur']:.4f} | HORIZON: {horizon_label}
+MARKET PICTURE (for Step 1): regime is {ind['regime']} (HMM: TREND={ind['hmm_probs'].get('TRENDING',0):.0%} RANGE={ind['hmm_probs'].get('RANGING',0):.0%} VOL={ind['hmm_probs'].get('VOLATILE',0):.0%}), Kalman trend {ind['kalman_trend']:+.3f}%.
+TREND: EMA stack {ind['ema_align_bull']}/4 bull vs {ind['ema_align_bear']}/4 bear | Supertrend {'BULL' if ind['supertrend_bull'] else 'BEAR'} | Ichimoku {'ABOVE cloud' if ind['ich_bull'] else 'BELOW cloud' if ind['ich_bear'] else 'INSIDE cloud'} | Hurst {ind['hurst_exp']:.3f} ({'trending' if ind['hurst_exp'] > 0.55 else 'mean-reverting' if ind['hurst_exp'] < 0.45 else 'random walk'})
+MOMENTUM: RSI(14) {ind['rsi14']:.1f} | MACD hist {ind['macd_hist']:+.4f} | Stoch K {ind['stoch_k']:.1f} | Williams %R {ind['will_r14']:.1f} | Autocorr {ind['autocorr']:+.3f} | Divergence: {divergence}
+VOLUME/FLOW: CMF {ind['cmf']:+.3f} ({'money IN' if ind['cmf'] > 0.1 else 'money OUT' if ind['cmf'] < -0.1 else 'neutral'}) | OBV slope {'RISING' if ind['obv_slope'] > 0 else 'FALLING'}
+VOLATILITY: BB position {ind['bb_pos']:.2f}, width {ind['bb_width']:.4f}{' COMPRESSION' if ind.get('compression') else ''} | Entropy {ind['entropy_ratio']:.3f} ({'predictable' if ind['entropy_ratio'] < 0.4 else 'noisy' if ind['entropy_ratio'] > 0.87 else 'normal'}) | Z-score {ind['price_zscore']:+.2f}
+STRUCTURE: VWAP dist {ind['dist_vwap']:+.2f}% | POC dist {ind['dist_poc']:+.2f}% | Pivots R1 {ind['pivot_r1']:.4f} / P {ind['pivot_p']:.4f} / S1 {ind['pivot_s1']:.4f} | Candles: {candle_bits}
+SIMULATION: Monte Carlo 1000 paths — median {mc.get('median', ind['cur']):.4f}, prob up {mc.get('prob_up', 0.5)*100:.0f}%
+HISTORY: {cluster_ctx or 'no cluster data'} {corr_ctx}
+{hist_line}
+WHAT THE INTELLIGENCE DESK SEES (raw, pre-analysis): {news_brief or 'no news brief available'}
+
+Now give your answer: the JSON only, following Steps 1-4 above."""
 
     return f"""You are the Chief Market Analyst of an autonomous trading desk. You are paid for YOUR judgment — not for reading numbers aloud; a clerk could recite this data. Your job is to understand it.
 

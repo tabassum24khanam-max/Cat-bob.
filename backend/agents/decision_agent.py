@@ -10,6 +10,7 @@ import traceback
 from typing import Dict, Any, Optional
 
 from config import DEEPSEEK_MODEL_FAST, DEEPSEEK_MODEL_REASONER, DEEPSEEK_CHAT_URL
+from prompt_layout import CACHE_FIRST
 
 # Track R1 failures for logging
 _last_r1_error = None
@@ -204,6 +205,46 @@ RISK OFFICER'S NOTES (facts for your consideration, not orders):
 
 Respond with ONLY this JSON:
 {{"decision":"{dir_schema}","prob_up":<0-100>,"prob_down":<0-100>,"confidence":<your honest 0-100>,"agent_agreement":"<agree|partial|conflict>","price_target":<realistic target>,"price_target_bull":<optimistic>,"price_target_bear":<pessimistic>,"predicted_path":[<5 prices zigzag to target>],"volatility":"<low|moderate|high>","insight":"<3-4 sentences: how you weighed the witnesses, any overrule + why, final reasoning>","primary_reason":"<one clear sentence: the single most decisive factor>","flip_trigger":"<1 sentence: what would make you flip this call before the next cycle>"}}"""
+
+        if CACHE_FIRST:
+            # Fixed text first, changing data last (see prompt_layout.py). Same facts, same rules.
+            # The bull/bear lens (the only thing that differs between the 3 judge calls) goes last,
+            # so the three calls share everything before it.
+            prompt = f"""You are the Head of an autonomous trading desk. Two analysts and one statistical model report to you. You make the final call on the asset described in the DESK DATA at the end of this message, and yours is the only name on the trade.
+
+HOW TO USE THE INTELLIGENCE CHIEF'S REPORT: a fresh, un-priced-in catalyst with a real expected move is the strongest edge you have — the math is only 51% on its own. If the Intelligence Chief found a genuine surprise, lean into it. If it found only noise (catalyst 'none'), do NOT invent conviction from headlines — fall back to the weight of the other evidence.
+
+RULES OF THE DESK:
+1. Weigh ARGUMENTS, not job titles. Anyone in this room can be wrong today.
+2. A genuine major catalyst outranks the math. If the Intelligence Chief flagged an override and you agree, rule with the news and say so in "primary_reason".
+3. If you overrule an analyst or the model, state why in one sentence inside "insight".
+{must_rule}
+5. If the analysts conflict, resolve it with evidence (historical record, risk notes) — never by splitting the difference.
+6. prob_up + prob_down MUST equal 100. Price targets MUST be within the VALID PRICE RANGE given in the DESK DATA: ABOVE current price for BUY, BELOW for SELL. Use ATR for realistic targets.
+
+Respond with ONLY this JSON:
+{{"decision":"{dir_schema}","prob_up":<0-100>,"prob_down":<0-100>,"confidence":<your honest 0-100>,"agent_agreement":"<agree|partial|conflict>","price_target":<realistic target>,"price_target_bull":<optimistic>,"price_target_bear":<pessimistic>,"predicted_path":[<5 prices zigzag to target>],"volatility":"<low|moderate|high>","insight":"<3-4 sentences: how you weighed the witnesses, any overrule + why, final reasoning>","primary_reason":"<one clear sentence: the single most decisive factor>","flip_trigger":"<1 sentence: what would make you flip this call before the next cycle>"}}
+
+=== DESK DATA ===
+ASSET: {asset} | PRICE: {ind['cur']:.4f} | HORIZON: {horizon}h
+VALID PRICE RANGE: {price_min:.4f} to {price_max:.4f} (max {max_pct}% move) | ATR: {ind['atr']:.4f}
+
+THE REPORTS:
+CHIEF MARKET ANALYST (math): {quant['direction']} at {quant['confidence']}% — "{quant.get('reasoning', 'N/A')}"
+  His own argument against himself: "{quant.get('counter_argument', 'none given')}"
+INTELLIGENCE CHIEF (news): {news['sentiment']} ({news['sentiment_score']:+d}/100), regime {news['market_regime']}
+  DOMINANT CATALYST: {news.get('dominant_catalyst', 'none')} | direction {news.get('catalyst_direction', 'none')} | expected move {news.get('expected_move_pct', 0)}% | timing {news.get('time_to_impact', 'none')} | priced in: {news.get('priced_in', 'unknown')}
+  Noise discarded: {news.get('noise_discarded', 'n/a')} | CATALYST OVERRIDE FLAGGED: {'YES — ' + str(news.get('reasoning', '')) if catalyst_flag else 'no'}
+  Reasoning: "{news.get('reasoning', 'N/A')}"
+{ml_witness}
+{daily_line}
+MONTE CARLO (1000 sims): median {mc['median']:.4f} | prob up {mc['prob_up']*100:.0f}%
+{sim_ctx}
+{recent_trades_ctx}
+RISK OFFICER'S NOTES (facts for your consideration, not orders):
+{risk_notes}
+
+{framing_line}Now give your ruling: the JSON only, following the RULES OF THE DESK above."""
 
     # Try LOCAL model first if requested (Ollama / LM Studio / any OpenAI-compatible server)
     global _last_r1_error

@@ -60,6 +60,8 @@
     <span class="paper">PAPER MONEY ONLY</span>
   </header>
 
+  <div id="storage" class="bar" style="display:none;flex-direction:column;align-items:flex-start;gap:6px"></div>
+
   <div class="bar">
     <div class="cost">
       <div class="lbl">AI spend today (V3.5 + BOT/HYBRID)</div>
@@ -93,7 +95,9 @@
     <h2>V3.5 — FULL vs EFFICIENT AI <span class="sub">from the trades each setting actually made</span></h2>
     <div id="cmp" class="note">loading…</div>
   </div>
-  <p class="note" style="margin-top:12px">Detail pages: <a class="link" href="/bot">V3.5</a> · <a class="link" href="/v2o/bot">V2 FROZEN</a> · <a class="link" href="/bot2">BOT / HYBRID</a></p>
+  <p class="note" id="fillgap" style="margin-top:12px"></p>
+  <p class="note" style="margin-top:12px">This server's address: <b id="addr"></b> <button id="copyAddr" style="padding:2px 8px;font-size:12px">copy</button></p>
+  <p class="note" style="margin-top:6px">Detail pages: <a class="link" href="/bot">V3.5</a> · <a class="link" href="/v2o/bot">V2 FROZEN</a> · <a class="link" href="/bot2">BOT / HYBRID</a></p>
 </div>
 
 <script>
@@ -138,6 +142,9 @@ async function loadCost() {
   const total = Object.values(cost.by_book || {}).reduce((a, x) => a + (x.usd || 0), 0);
   $('costToday').textContent = usd(total);
   $('costNote').textContent = "billed per call from DeepSeek's own reply" + (cost.peak_now ? ' · peak-price hours now' : ' · off-peak price now');
+  const AG = {quant:'quant', news:'news', news_filter:'headline filter', judge:'judge', judge_classic:'classic judge'};
+  const ag = Object.entries(cost.by_label || {}).filter(([k, v]) => AG[k] && v.usd > 0).map(([k, v]) => `${AG[k]} ${usd(v.usd)}`).join(' · ');
+  $('costNote').textContent += ag ? '  |  by agent: ' + ag : '';
   document.querySelectorAll('[data-cost]').forEach(e => { e.textContent = usd(bookCost(e.dataset.cost)); });
 }
 async function loadEdge() {
@@ -150,7 +157,7 @@ async function loadV35() {
   const a = d.all_time || {}, run = d.enabled || d.status === 'sleeping' || d.status === 'running';
   const n = (a.closed_trades || 0) + (d.open_positions ? d.open_positions.length : 0);
   $('cardV35').innerHTML = `<h2>V3.5 <span class="sub">live experiments</span>${pill(run)}</h2>
-    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Real win rate', pct(a.win_rate_real)],
+    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Win rate · all-time (real)', pct(a.win_rate_real)],
       ['Trades', n], ['Profit / trade', signed(a.expectancy_usd), (a.expectancy_usd || 0) >= 0 ? 'pos' : 'neg'],
       ['AI spend today', '<span data-cost="main">' + usd(bookCost('main')) + '</span>'],
       ['Edge check', '<span id="edgeV" style="font-size:12px;font-weight:600">' + (lastEdge ? lastEdge.split(' — ')[0] : '…') + '</span>']])}
@@ -164,8 +171,8 @@ async function loadV2() {
   try { d = await get('/v2o/autotrader/status'); } catch (e) { $('cardV2').innerHTML = '<h2>V2 FROZEN</h2><div class="note">not reachable (it may still be starting)</div>'; return; }
   const run = d.enabled || d.status === 'sleeping' || d.status === 'running';
   $('cardV2').innerHTML = `<h2>V2 FROZEN <span class="sub">original, untouched</span>${pill(run)}</h2>
-    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Win rate (last 20 closed)', pct(d.win_rate)],
-      ['Trades opened', d.trades_opened ?? '—'], ['Win rate incl. open', pct(d.true_win_rate)],
+    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Win rate · last 20', pct(d.win_rate)],
+      ['Win rate · all-time (saved ledger)', '<span id="v2all">…</span>'], ['Trades opened', d.trades_opened ?? '—'],
       ['AI spend today', '<span style="font-size:13px;font-weight:600;color:#6b7686">not metered</span>'], ['Open now', (d.open_positions || []).length]])}
     <div class="row"><a class="link" href="/v2o/bot">Open dashboard →</a><span style="flex:1"></span><button id="stop2">STOP</button></div>`;
   $('stop2').onclick = async () => { await post('/v2o/autotrader/stop'); loadV2(); };
@@ -176,7 +183,7 @@ async function loadBot() {
   const a = d.all_time || {}, run = d.enabled || d.status === 'sleeping' || d.status === 'running';
   const eng = ({bot:'BOT · no AI', hybrid:'HYBRID · 1 AI call', ai:'AI · 3 AI calls'})[d.engine_mode] || d.engine_mode;
   $('cardBot').innerHTML = `<h2>BOT / HYBRID <span class="sub">${eng}</span>${pill(run)}</h2>
-    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Real win rate', pct(a.win_rate_real)],
+    ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Win rate · all-time (real)', pct(a.win_rate_real)],
       ['Trades', (a.closed_trades || 0) + (d.open_positions || []).length], ['Profit / trade', signed(a.expectancy_usd), (a.expectancy_usd || 0) >= 0 ? 'pos' : 'neg'],
       ['AI spend today', '<span data-cost="v2dash">' + usd(bookCost('v2dash')) + '</span>'], ['Open now', (d.open_positions || []).length]])}
     <div class="row"><a class="link" href="/bot2">Open dashboard →</a><span style="flex:1"></span><button id="stopB">STOP</button></div>`;
@@ -192,10 +199,27 @@ async function loadCmp() {
       return `<tr><td><b>${k.toUpperCase()}</b></td><td>${n}</td><td>${pct(r.real_win_rate)}</td><td>${r.avg_return_pct == null ? '—' : r.avg_return_pct.toFixed(2) + '%'}</td><td>${r.profit_factor ?? '—'}</td><td>${usd(b.usd)}</td><td>${b.cut_off ?? 0}</td></tr>`; }).join('') +
     `</table><p class="note" style="margin-top:8px">Needs about 30 trades per setting before the difference means anything. Returns are after costs, in % so the two books compare fairly.</p>`;
 }
+let ledger = null;
+async function loadLedger() {
+  ledger = await get('/ledger/stats');
+  const f = (ledger.boxes || {}).v2_frozen;
+  const el = $('v2all'); if (el) el.textContent = f ? `${pct(f.win_rate)} (${f.n} trades)` : 'none saved yet';
+  const g = ['v35', 'botv2'].map(k => (ledger.boxes || {})[k]).filter(b => b && b.fill_gap_avg_abs_pct != null)[0];
+  $('fillgap').textContent = g ? `Paper-fill check: the price right when a trade opened differed from the analysis price by ${g.fill_gap_avg_abs_pct}% on average (worst ${g.fill_gap_max_abs_pct}%), opening about ${g.open_delay_avg_s}s after the analysis started. Fills are unchanged; this is only logged.` : '';
+}
+async function loadStorage() {
+  const s = await get('/storage/status'), box = $('storage');
+  const probs = s.problems || [];
+  box.style.display = 'flex';
+  box.style.borderColor = probs.length ? '#e8c27a' : '#cfe8d8';
+  box.innerHTML = probs.length
+    ? `<div><b style="color:#a86a00">⚠ Data safety</b></div>` + probs.map(p => `<div class="note" style="color:#a86a00">• ${p}</div>`).join('')
+    : `<div><b style="color:#12804a">✓ Data is saved on the server volume</b> <span class="note">· survived ${Math.max(0, (s.boots_seen_by_marker || 1) - 1)} restart(s) · ${(s.files.trades || {}).files || 0} trade-day file(s) · last Telegram backup: ${s.last_backup_day || 'none yet'}</span></div>`;
+}
 async function refresh() {
   await safe(loadCost);                       // fast; the cards use its numbers
   safe(loadV35); safe(loadV2); safe(loadBot); // each card fills in as soon as its own data arrives
-  safe(loadCmp); safe(loadEdge);
+  safe(loadCmp); safe(loadEdge); safe(loadLedger); safe(loadStorage);
 }
 $('cardV35').innerHTML = $('cardV2').innerHTML = $('cardBot').innerHTML = '<div class="note">loading…</div>';
 
@@ -214,6 +238,7 @@ $('allOff').onclick = async () => {
                      post('/v2o/autotrader/stop'), post('/v2o/autotrader/v2/stop')]);
   $('msg').textContent = 'All bots stopped. V3.5 AI is OFF.'; refresh();
 };
+$('addr').textContent = location.origin; $('copyAddr').onclick = () => { try { navigator.clipboard.writeText(location.origin); $('copyAddr').textContent = 'copied'; } catch (e) {} };
 drawControls(); refresh(); setInterval(refresh, 10000);
 </script>
 </body>
