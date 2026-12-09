@@ -214,7 +214,7 @@ async function loadStorage() {
   box.style.borderColor = probs.length ? '#e8c27a' : '#cfe8d8';
   box.innerHTML = probs.length
     ? `<div><b style="color:#a86a00">⚠ Data safety</b></div>` + probs.map(p => `<div class="note" style="color:#a86a00">• ${p}</div>`).join('')
-    : `<div><b style="color:#12804a">✓ Data is saved on the server volume</b> <span class="note">· survived ${Math.max(0, (s.boots_seen_by_marker || 1) - 1)} restart(s) · ${(s.files.trades || {}).files || 0} trade-day file(s) · last Telegram backup: ${s.last_backup_day || 'none yet'}</span></div>`;
+    : `<div><b style="color:#12804a">✓ Data is saved on the server volume</b> <span class="note">· survived ${Math.max(0, (s.boots_seen_by_marker || 1) - 1)} restart(s) · ${(s.files.trades || {}).files || 0} trade-day file(s)${s.telegram_configured ? ' · last Telegram backup: ' + (s.last_backup_day || 'none yet') : ''}</span></div>`;
 }
 async function refresh() {
   await safe(loadCost);                       // fast; the cards use its numbers
