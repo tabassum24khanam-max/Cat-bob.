@@ -88,12 +88,29 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 .toggle input:checked + .slider { background: rgba(0,229,255,.25); }
 .toggle input:checked + .slider:before { transform: translateX(16px); background: var(--cyan); }
 </style>
+<style id="theme-light">
+  :root { --bg:#f5f6f8; --surface:#ffffff; --border:#dfe3e8; --cyan:#1559c1; --green:#12804a; --red:#c9302c;
+          --yellow:#a86a00; --muted:#6b7686; --dim:#aab2bd; --text:#1b2330; }
+  html, body { background:#f5f6f8; }
+  input, select, textarea { background:#fff !important; color:#1b2330 !important; border-color:#dfe3e8 !important; }
+  .int-btn, .cash-btn, .nav-btn { background:#fff; }
+  .logo { color:#1b2330 !important; }
+  [style*="#ffd600"], [style*="color:var(--yellow)"] { color:#a86a00 !important; border-color:#d9b25a !important; }
+  [style*="#00e676"] { color:#12804a !important; border-color:#12804a !important; }
+  [style*="#00e5ff"] { color:#1559c1 !important; border-color:#1559c1 !important; }
+  [style*="#ff5252"] { color:#c9302c !important; border-color:#c9302c !important; }
+</style>
+<script>(function(){try{var d=localStorage.getItem('um_theme')==='dark';var s=document.getElementById('theme-light');if(s)s.disabled=d;}catch(e){}})();
+function umToggleTheme(){try{var s=document.getElementById('theme-light');var dark=!s.disabled;s.disabled=dark;localStorage.setItem('um_theme',dark?'dark':'light');document.getElementById('theme-btn').textContent=dark?'☀ LIGHT':'☾ DARK';}catch(e){}}
+</script>
 </head>
 <body>
 <div class="app">
   <!-- Header -->
   <div class="hdr">
     <div class="logo">ULTRAMAX V3.5</div>
+    <a href="/home" class="nav-btn" style="font-weight:700">HOME</a>
+    <a href="javascript:umToggleTheme()" class="nav-btn" id="theme-btn">☾ DARK</a>
     <a href="/" class="nav-btn">PREDICT MODE</a>
     <a href="/v2o/bot" class="nav-btn" style="color:#ffd600;border-color:#ffd600" title="The original V3 code, frozen, running separately with its own book">V2 FROZEN ORIGINAL ↗</a>
     <a href="/bot2" class="nav-btn" style="color:#ffd600;border-color:#ffd600">BOT/HYBRID DASHBOARD ↗</a>
@@ -148,7 +165,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <button class="int-btn" id="b-v2-btn" onclick="bSetVersion(2,this)">V2.4 CLASSIC</button>
       <label style="font-size:7px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-left:8px">
         <input type="checkbox" id="b-compare-chk" onchange="localStorage.setItem('um_compare', this.checked?'1':'0')">
-        COMPARE MODE <span style="font-size:6px;font-style:italic">(V3.5 vs old V2.4 classic, 2× API cost. For V2 FROZEN vs V3.5: leave this OFF and press START on both dashboards)</span>
+        COMPARE MODE <span style="font-size:6px;font-style:italic">(runs FULL and EFFICIENT AI side by side on the same coins, 2× API cost. For V2 FROZEN vs V3.5 leave this OFF and use the Home page)</span>
       </label>
       <label style="font-size:7px;color:var(--yellow);display:flex;align-items:center;gap:4px;margin-left:8px">
         <input type="checkbox" id="b-forcetrade-chk" checked onchange="localStorage.setItem('um_force_trade', this.checked?'1':'0'); bUpdateForceTradeHint()">
@@ -157,6 +174,15 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <a href="bot?brain=shadow" target="_blank" style="font-size:7px;color:#00e5ff;margin-left:6px">OPEN 2ND DASHBOARD ↗</a>
       <span id="b-vscore" style="font-size:7px;color:var(--cyan);margin-left:auto"></span>
     </div>
+    <div class="ctrl-row" style="margin:4px 14px;gap:10px;display:flex;align-items:center;flex-wrap:wrap">
+      <span style="font-size:9px;color:var(--muted)">AI:</span>
+      <button class="int-btn" id="b-ai-full" onclick="bSetAi('full')" title="Thinking ON, exactly as before">FULL</button>
+      <button class="int-btn" id="b-ai-efficient" onclick="bSetAi('efficient')" title="Thinking OFF, steadier answers, skips calls that cannot change anything">EFFICIENT</button>
+      <button class="int-btn" id="b-ai-off" onclick="bSetAi('off')" title="No AI calls at all; open positions stay protected by stops">OFF</button>
+      <span style="font-size:9px;color:var(--muted)" id="b-ai-hint"></span>
+    </div>
+    <div style="font-size:9px;color:var(--cyan);padding:3px 14px" id="b-aicost">AI COST TODAY: —</div>
+    <div style="font-size:9px;color:var(--muted);padding:3px 14px" id="b-aicmp"></div>
     <div style="font-size:9px;color:var(--yellow);padding:3px 14px" id="b-alltime">ALL-TIME: —</div>
     <div style="font-size:9px;padding:3px 14px;color:var(--muted)" id="b-edge">EDGE CHECK: loading…</div>
     <div style="font-size:8px;color:var(--muted);padding:2px 14px" id="b-v6info">V6 upgrades active</div>
@@ -257,6 +283,17 @@ function bSetInt(m, btn) {
   btn.classList.add('active');
 }
 
+let bAi = (function(){ try { var m = localStorage.getItem('um_ai_mode'); return (m==='efficient'||m==='off') ? m : 'full'; } catch(e){ return 'full'; } })();
+const AI_HINT = {full:'thinking on (as always)', efficient:'thinking off + skips useless calls', off:'no AI calls'};
+function bPaintAi() {
+  ['full','efficient','off'].forEach(k => { const el = document.getElementById('b-ai-'+k); if (el) el.classList.toggle('active', bAi === k); });
+  const h = document.getElementById('b-ai-hint'); if (h) h.textContent = AI_HINT[bAi];
+}
+async function bSetAi(m) {
+  bAi = m; try { localStorage.setItem('um_ai_mode', m); } catch(e){}
+  bPaintAi();
+  try { await fetch(`${backendUrl}/ai/mode`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({mode:m})}); } catch(e){}
+}
 let bVersion = parseInt(localStorage.getItem('um_pipeline_version') || '3');
 function bSetVersion(v, btn) {
   bVersion = v;
@@ -299,6 +336,7 @@ function bUpdateForceTradeHint() {
 
 // Restore saved brain + compare choice on load; set up shadow view
 document.addEventListener('DOMContentLoaded', () => {
+  bPaintAi();
   const v3b = document.getElementById('b-v3-btn'), v2b = document.getElementById('b-v2-btn');
   if (v3b && v2b) { v3b.classList.toggle('active', bVersion === 3); v2b.classList.toggle('active', bVersion !== 3); }
   const chk = document.getElementById('b-compare-chk');
@@ -360,6 +398,7 @@ async function bToggle() {
         features: JSON.parse(localStorage.getItem('um_features') || '{}'),
         pipeline_version: bVersion,
         compare_mode: document.getElementById('b-compare-chk')?.checked || false,
+        ai_mode: bAi,
         force_trade: document.getElementById('b-forcetrade-chk')?.checked !== false,
       }),
     });
@@ -825,6 +864,23 @@ async function bEdge() {
   } catch(e) { el.textContent = 'EDGE CHECK: unavailable'; }
 }
 bEdge(); setInterval(bEdge, 60000);
+
+async function bAiCost() {
+  try {
+    const [c, m] = await Promise.all([fetch(`${backendUrl}/ai/cost`).then(r=>r.json()), fetch(`${backendUrl}/ai/compare`).then(r=>r.json())]);
+    if (c.ai_mode && c.ai_mode !== bAi) { bAi = c.ai_mode; bPaintAi(); }
+    const u = v => '$' + (v < 1 ? v.toFixed(3) : v.toFixed(2));
+    const parts = Object.entries(c.by_mode || {}).filter(([k]) => ['full','efficient','off'].includes(k)).map(([k, v]) =>
+      `${k.toUpperCase()} ${u(v.usd)} (${v.calls} calls, ${Math.round((v.out||0)/Math.max(1,v.calls))} out-tok/call${v.cut_off ? ', ' + v.cut_off + ' CUT OFF' : ''})`);
+    const sk = (c.by_label || {}).skipped, nr = (c.by_label || {}).news_reused;
+    document.getElementById('b-aicost').textContent = 'AI COST TODAY: ' + (parts.join(' | ') || '$0.000') +
+      (sk ? ` | skipped ${sk.calls} useless cycles` : '') + (nr ? ` | news reused ${nr.calls}x` : '');
+    const bm = m.by_mode || {}; const f = k => { const r = bm[k]; if (!r) return null; const n = r.closed_trades + r.open_trades;
+      return `${k.toUpperCase()}: ${n} trades, real win ${r.real_win_rate ?? '—'}%, avg ${r.avg_return_pct ?? '—'}%/trade`; };
+    document.getElementById('b-aicmp').textContent = ['full','efficient'].map(f).filter(Boolean).join('  vs  ');
+  } catch(e) {}
+}
+bAiCost(); setInterval(bAiCost, 30000);
 
 // Init
 loadFeaturesRegistry();

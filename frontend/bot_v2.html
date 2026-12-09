@@ -64,12 +64,29 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 
 .rec-box { padding: 10px 14px; font-size: 10px; border-bottom: 1px solid var(--border); }
 </style>
+<style id="theme-light">
+  :root { --bg:#f5f6f8; --surface:#ffffff; --border:#dfe3e8; --cyan:#1559c1; --green:#12804a; --red:#c9302c;
+          --yellow:#a86a00; --muted:#6b7686; --dim:#aab2bd; --text:#1b2330; }
+  html, body { background:#f5f6f8; }
+  input, select, textarea { background:#fff !important; color:#1b2330 !important; border-color:#dfe3e8 !important; }
+  .int-btn, .cash-btn, .nav-btn { background:#fff; }
+  .logo { color:#1b2330 !important; }
+  [style*="#ffd600"], [style*="color:var(--yellow)"] { color:#a86a00 !important; border-color:#d9b25a !important; }
+  [style*="#00e676"] { color:#12804a !important; border-color:#12804a !important; }
+  [style*="#00e5ff"] { color:#1559c1 !important; border-color:#1559c1 !important; }
+  [style*="#ff5252"] { color:#c9302c !important; border-color:#c9302c !important; }
+</style>
+<script>(function(){try{var d=localStorage.getItem('um_theme')==='dark';var s=document.getElementById('theme-light');if(s)s.disabled=d;}catch(e){}})();
+function umToggleTheme(){try{var s=document.getElementById('theme-light');var dark=!s.disabled;s.disabled=dark;localStorage.setItem('um_theme',dark?'dark':'light');document.getElementById('theme-btn').textContent=dark?'☀ LIGHT':'☾ DARK';}catch(e){}}
+</script>
 </head>
 <body>
 <div class="app">
   <!-- Header -->
   <div class="hdr">
     <div class="logo">ULTRAMAX BOT / HYBRID</div>
+    <a href="/home" class="nav-btn" style="font-weight:700">HOME</a>
+    <a href="javascript:umToggleTheme()" class="nav-btn" id="theme-btn">☾ DARK</a>
     <a href="/" class="nav-btn">PREDICT MODE</a>
     <a href="/bot" class="nav-btn">V3.5 DASHBOARD ↗</a>
     <a href="/v2o/bot" class="nav-btn">V2 FROZEN ↗</a>
