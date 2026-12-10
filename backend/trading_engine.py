@@ -69,6 +69,10 @@ class Position:
     analysis_price: float = 0.0
     check_price: float = 0.0
     open_delay_s: float = 0.0
+    # Ghost Lab 'fast lock' (0 = off, the default for every real book): once the
+    # PEAK gain reaches this % (+ fees), the stop moves to entry + fees, checked
+    # every 30 s here instead of once per cycle in the loop.
+    fast_lock_pct: float = 0.0
 
 class TradingEngine:
     def __init__(self, box: str = ''):
@@ -234,6 +238,10 @@ class TradingEngine:
             pos.highest_price = max(pos.highest_price, current_price)
             trailing_stop = pos.highest_price * (1 - trail_pct / 100)
 
+            if pos.fast_lock_pct and pos.stop_loss < pos.entry_price * (1 + be_off / 100) and \
+                    (pos.highest_price - pos.entry_price) / pos.entry_price * 100 >= pos.fast_lock_pct + be_off:
+                pos.stop_loss = pos.entry_price * (1 + be_off / 100)
+
             # Break-even: once profit >= trail_pct, move SL to entry (protect capital)
             if pnl_pct >= trail_pct and pos.stop_loss < pos.entry_price * (1 + be_off / 100):
                 pos.stop_loss = pos.entry_price * (1 + be_off / 100)
@@ -260,6 +268,10 @@ class TradingEngine:
             pnl_pct = (pos.entry_price - current_price) / pos.entry_price * 100
             pos.lowest_price = min(pos.lowest_price, current_price)
             trailing_stop = pos.lowest_price * (1 + trail_pct / 100)
+
+            if pos.fast_lock_pct and pos.stop_loss > pos.entry_price * (1 - be_off / 100) and \
+                    (pos.entry_price - pos.lowest_price) / pos.entry_price * 100 >= pos.fast_lock_pct + be_off:
+                pos.stop_loss = pos.entry_price * (1 - be_off / 100)
 
             if pnl_pct >= trail_pct and pos.stop_loss > pos.entry_price * (1 - be_off / 100):
                 pos.stop_loss = pos.entry_price * (1 - be_off / 100)

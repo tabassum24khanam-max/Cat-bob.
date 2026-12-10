@@ -187,6 +187,7 @@ function umToggleTheme(){try{var s=document.getElementById('theme-light');var da
     <div style="font-size:9px;color:var(--muted);padding:3px 14px" id="b-aicmp"></div>
     <div style="font-size:9px;color:var(--yellow);padding:3px 14px" id="b-alltime">ALL-TIME: —</div>
     <div style="font-size:9px;padding:3px 14px;color:var(--muted)" id="b-edge">EDGE CHECK: loading…</div>
+    <div style="font-size:9px;padding:3px 14px;color:var(--cyan)" id="b-ghosts" title="3 free side-books reuse V3.5's own AI answers, one stricter rule each ($0 extra AI). Full table on the Home page.">GHOST LAB: —</div>
     <div style="font-size:8px;color:var(--muted);padding:2px 14px" id="b-v6info">V6 upgrades active</div>
     <div style="font-size:8px;padding:2px 14px" id="b-sentry-panel">Sentry: idle</div>
     <div class="ctrl-row" style="margin-top:4px">
@@ -873,6 +874,18 @@ async function bEdge() {
   } catch(e) { el.textContent = 'EDGE CHECK: unavailable'; }
 }
 bEdge(); setInterval(bEdge, 60000);
+
+// Ghost Lab: free side-books on the same AI answers, one rule different each (% per trade)
+async function bGhosts() {
+  const el = document.getElementById('b-ghosts'); if (!el || SHADOW_VIEW) { if (el) el.style.display = 'none'; return; }
+  try {
+    const d = await fetch(`${backendUrl}/ghosts`, {signal:AbortSignal.timeout(20000)}).then(r => r.json());
+    const f = (n, b) => `${n} ${b.trades} tr, win ${b.win_rate_real ?? '—'}%, ${b.avg_return_pct == null ? '—' : (b.avg_return_pct >= 0 ? '+' : '') + b.avg_return_pct.toFixed(2) + '%'}/tr`;
+    el.textContent = 'GHOST LAB (same AI answers, $0 extra): ' + [f('V3.5', d.main)].concat(
+      Object.values(d.ghosts || {}).map(g => f(g.label, g))).join(' | ');
+  } catch(e) { el.textContent = 'GHOST LAB: unavailable'; }
+}
+bGhosts(); setInterval(bGhosts, 60000);
 
 async function bAiCost() {
   try {

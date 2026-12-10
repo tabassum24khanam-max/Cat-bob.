@@ -91,6 +91,11 @@
     <div class="card" id="cardBot"></div>
   </div>
 
+  <div class="card" style="margin-bottom:14px">
+    <h2>Ghost Lab <span class="sub">3 free side-bots reuse V3.5's AI answers, one stricter rule each · $0 extra AI</span></h2>
+    <div id="ghosts" class="note">loading…</div>
+  </div>
+
   <div class="card">
     <h2>V3.5 — FULL vs EFFICIENT AI <span class="sub">from the trades each setting actually made</span></h2>
     <div id="cmp" class="note">loading…</div>
@@ -199,6 +204,19 @@ async function loadCmp() {
       return `<tr><td><b>${k.toUpperCase()}</b></td><td>${n}</td><td>${pct(r.real_win_rate)}</td><td>${r.avg_return_pct == null ? '—' : r.avg_return_pct.toFixed(2) + '%'}</td><td>${r.profit_factor ?? '—'}</td><td>${usd(b.usd)}</td><td>${b.cut_off ?? 0}</td></tr>`; }).join('') +
     `</table><p class="note" style="margin-top:8px">Needs about 30 trades per setting before the difference means anything. Returns are after costs, in % so the two books compare fairly.</p>`;
 }
+async function loadGhosts() {
+  const d = await get('/ghosts');
+  const rows = [['V3.5 (real)', d.main, true]].concat(Object.values(d.ghosts || {}).map(g => [g.label, g, false]));
+  const best = Math.max(...rows.filter(([, b]) => b.trades >= 30 && b.win_rate_real != null).map(([, b]) => b.win_rate_real), -1);
+  const ret = v => v == null ? '—' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}%</span>`;
+  const verdict = v => (v || '').split(' — ')[0].split(':')[0];
+  $('ghosts').innerHTML = `<table><tr><th>Book</th><th>Rule</th><th>Trades</th><th>Real win rate</th><th>Avg / trade</th><th>Total</th><th>Edge check</th></tr>` +
+    rows.map(([name, b, real]) => `<tr${b.trades >= 30 && b.win_rate_real === best ? ' style="background:#eef7f1"' : ''}><td><b>${name}</b>${real ? '' : ' <span class="note">ghost</span>'}</td>` +
+      `<td class="note">${b.rule || ''}</td><td>${b.trades}</td><td>${pct(b.win_rate_real)}</td><td>${ret(b.avg_return_pct)}</td>` +
+      `<td>${ret(b.total_return_pct)}</td><td class="note">${verdict(b.verdict)}</td></tr>`).join('') +
+    `</table><p class="note" style="margin-top:8px">Ghosts start and stop with V3.5 and never touch its trades. Returns are % per trade after costs. ` +
+    `Wait for 30+ trades per book; the best one gets a green row. Then we can make the winning rule the real one.</p>`;
+}
 let ledger = null;
 async function loadLedger() {
   ledger = await get('/ledger/stats');
@@ -219,7 +237,7 @@ async function loadStorage() {
 async function refresh() {
   await safe(loadCost);                       // fast; the cards use its numbers
   safe(loadV35); safe(loadV2); safe(loadBot); // each card fills in as soon as its own data arrives
-  safe(loadCmp); safe(loadEdge); safe(loadLedger); safe(loadStorage);
+  safe(loadCmp); safe(loadGhosts); safe(loadEdge); safe(loadLedger); safe(loadStorage);
 }
 $('cardV35').innerHTML = $('cardV2').innerHTML = $('cardBot').innerHTML = '<div class="note">loading…</div>';
 
