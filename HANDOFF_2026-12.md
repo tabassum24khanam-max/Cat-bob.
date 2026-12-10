@@ -1,0 +1,65 @@
+# ULTRAMAX handoff (Dec 2026)
+
+Read this first. The owner wants short, simple answers and real tests before anything is called done.
+**Paper trading only. Never edit `frozen_v2/`.**
+
+## Where things live
+- **Repo:** GitHub `tabassum24khanam-max/cat-bob.`. Work on branch `claude/ultramax-handoff-v2-2lmq5m`, then merge into `main`. Railway auto-deploys `main`.
+- **Live server:** the owner gives the URL in chat. It is deliberately not written in the repo, because the app's control endpoints have no login.
+  - `/home`: simple control page
+  - `/bot`: V3.5
+  - `/v2o/bot`: V2 FROZEN
+  - `/bot2`: BOT/HYBRID
+- **Railway Volume:** mounted at `/data` (added Dec 9). The DB, bot memory, forensic log, trade ledger and AI-usage log all live there.
+  - Check health with `GET /storage/status`. After a restart, `boots_seen_by_marker` should go up.
+- **Read-only endpoints (safe to curl):**
+  - `/storage/status`
+  - `/ledger/stats`
+  - `/ai/cost`
+  - `/ai/compare`
+  - `/autotrader/status`
+  - `/edge/report`
+  - `/forensic/export.json`
+  - Avoid `/keys/health`, which pings DeepSeek.
+
+## The boxes
+| Box | What it is |
+|---|---|
+| V3.5 (`/bot`) | Live code; experiments go here |
+| V2 FROZEN (`/v2o/bot`) | Exact copy of the original V3 (commit 622fdd2), separate process + book. `python frozen_v2/verify_frozen.py` proves it is untouched. Its trades reach the ledger via a poller in `backend/frozen_box.py`. |
+| BOT/HYBRID (`/bot2`) | Separate bot: BOT (no AI), HYBRID (1 AI call), AI (classic pipeline) |
+
+## AI and cost
+- **Model:** DeepSeek via the `deepseek-v4-flash` alias. DeepSeek says it's retired and now served by V4.1-Flash-1017, with **thinking ON by default**. HYBRID/classic use `deepseek-v4-pro`.
+- **AI mode switch on V3.5** (on the Home page and `/bot`):
+  - FULL: as before, thinking on. This is the default.
+  - EFFICIENT: thinking off, temperature 0.2.
+  - OFF: no AI calls.
+  - COMPARE MODE: runs FULL vs EFFICIENT side by side, with separate books, tagged trades and `/ai/compare`.
+- **`backend/llm_gate.py`:** the single choke point for all LLM calls. It applies the mode, reads DeepSeek's real usage, and prices it (official peak/off-peak table). It logs every call to `/data/ai_usage/`.
+- **Always-on savings (proven decision-neutral, see `docs_savings_proof.txt`):**
+  - Skip the AI when its answer can't matter (holding a winner, all slots full, daily limit).
+  - A sentry wake re-runs only the woken coin and keeps the schedule.
+  - US holidays are skipped.
+  - News analysis is reused when the headline set is identical.
+  - Cache-first prompt layout. Revert with Railway variable `PROMPT_LAYOUT=classic`; the reorder can't be proven neutral offline.
+- **Free/cheap testing:** `DEEPSEEK_CHAT_URL` / `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL_FAST` can point at any OpenAI-compatible provider (see `FREE_BRAIN.md`).
+- **Owner's real spend:** about $0.005–$0.60/day. They will pay more if performance needs it.
+
+## Measurement
+- **Durable trade ledger** (`backend/trade_ledger.py`): every closed trade of every box goes to `/data/trades/YYYY-MM-DD.jsonl`.
+  - Fields: box, asset, side, times, prices, P&L after costs, exit reason, confidence, regime, commit, ai_mode, fill-audit.
+- **Dashboards** show WIN RATE · LAST 20 next to WIN RATE · ALL-TIME. EDGE CHECK needs 30+ trades for a verdict.
+- **Paper-fill audit:** fills still happen at the analysis price (the candle price at the start of the analysis). The price re-read when the trade opens, the gap and the delay are logged.
+- **Telegram:** not set up (optional). If set, a daily trade file is sent at 00:10 UTC.
+
+## Known facts / history
+- **Nothing was deployed between Aug 1 and Dec 4,** so the owner's "87% real / 100% closed" run ran on the V2 FROZEN code. Those dashboard numbers were last-20-trade windows. No trade-level logs from before Dec 9 survive.
+- **V2 FROZEN counts a break-even exit as a LOSS** (fees). V3.5 makes it a small win (fee-aware).
+- **Backtest:** the old indicator-vote fallback lost on 5/5 assets, so V3.5 abstains instead.
+
+## Next steps (owner-approved order)
+1. Run V3.5 and V2 FROZEN side by side (Home → START COMPARISON). Check `/storage/status` after a restart to prove persistence.
+2. Collect 30+ trades per box, then compare with `/ledger/stats` and EDGE CHECK. Use COMPARE MODE for FULL vs EFFICIENT.
+3. Held back until the owner says go: thinking-off by default (step 3) and HYBRID on flash (step 4).
+4. Ideas from `BUILD_NEXT.md`: stability check, "similar setups" card, trade filter, tamper-proof record.
