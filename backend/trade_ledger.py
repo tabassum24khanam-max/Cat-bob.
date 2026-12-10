@@ -9,6 +9,8 @@ touch these files. If it is NOT mounted, this falls back to backend/data/trades
 Boxes:  v35 (main book)  |  v35_shadow (FULL-vs-EFFICIENT compare book)
         botv2 (BOT/HYBRID)  |  v2_frozen (collected by frozen_box.py's poller,
         because frozen_v2/ must not be edited)
+        v35_ghost_unanimous | v35_ghost_confident | v35_ghost_fastlock (Ghost Lab,
+        free side-books on V3.5's own AI answers, see ghost_lab.py)
 """
 import asyncio
 import json

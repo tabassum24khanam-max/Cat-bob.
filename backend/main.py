@@ -38,6 +38,7 @@ import llm_gate
 import trade_ledger
 from trading_engine import get_engine as get_trading_engine, TradingEngine, Position, breakeven_offset_pct
 from dataclasses import asdict as _pos_asdict
+import ghost_lab
 from portfolio import scan_portfolio
 from calibration import calibrate_confidence
 from equity_tracker import EquityTracker
@@ -710,6 +711,7 @@ def save_bot_state():
                 'positions': [_pos_asdict(p) for p in v2e.positions.values()],
                 'trade_log': v2e._trade_log[-500:],
             },
+            'ghosts': ghost_lab.dump(_pos_asdict),
             'scoreboard': _version_scoreboard,
             'lessons': _trade_lessons,
             'voter_grades': _voter_grades,
@@ -765,6 +767,10 @@ def load_bot_state() -> tuple:
         _restore_book(_shadow_engine_inst, state.get('shadow', {}))
         _v2_engine_inst = TradingEngine('botv2')
         _restore_book(_v2_engine_inst, state.get('v2_engine', {}))
+        try:
+            ghost_lab.load(state.get('ghosts') or {}, _restore_book)
+        except Exception as _ge:
+            print(f"⚠ Ghost Lab restore failed (ghosts start fresh): {_ge}")
         sb = state.get('scoreboard') or {}
         for k in ('v3', 'v2'):
             if k in sb and isinstance(sb[k], dict):
@@ -1091,6 +1097,7 @@ async def startup():
     asyncio.create_task(_continuous_scanner())
     asyncio.create_task(_trading_position_monitor())
     asyncio.create_task(_v2_position_monitor())
+    asyncio.create_task(_ghost_monitor())
     asyncio.create_task(_resolve_outcomes_loop())
     asyncio.create_task(_event_sentry_loop())
     # Crash-proof memory: restore the previous run and auto-resume if it was live
@@ -2020,6 +2027,14 @@ async def _autotrader_loop():
                         cycle_summary.append(f"{asset_name}: AI skipped — {_skip_why}")
                         print(f"  {asset_name}: EFFICIENT skip — {_skip_why}")
                         llm_gate._bucket('main', ai_mode, 'skipped')['calls'] += 1
+                        if pipe_version >= 3:
+                            try:   # GHOST LAB: no new signal, but their price-based exits still run
+                                ghost_lab.spawn(ghost_lab.on_ai_skipped(asset_name, {
+                                    'hard_stop_pct': _autotrader.get('hard_stop_pct', 5.0),
+                                    'time_decay_hours': _autotrader.get('time_decay_hours', 7.0),
+                                }, fetch_current_price))
+                            except Exception as _ge:
+                                forensic_log.log_error(asset_name, 'ghost_lab', str(_ge)[:150])
                         continue
 
                 # ── Conviction mode (force_trade=False): cheap pre-check, ZERO LLM
@@ -2248,6 +2263,21 @@ async def _autotrader_loop():
 
                 # Record the active version's call on the comparison scoreboard
                 _scoreboard_record(f'v{pipe_version}', asset_name, direction, confidence, price)
+
+                # GHOST LAB: free side-books reuse this exact decision, one rule
+                # different each. They read `result`; they never touch this book.
+                if pipe_version >= 3:
+                    try:
+                        ghost_lab.spawn_decision(asset_name, result, direction, confidence, price, {
+                            'pqs_score': pqs_score, 'pqs_scale': pqs_scale, 'adx_scale': adx_scale,
+                            'chop_scale': chop_scale, 'is_chop': is_chop, 'chop_severity': chop_severity,
+                            'force_trade': _autotrader.get('force_trade', True),
+                            'hard_stop_pct': _autotrader.get('hard_stop_pct', 5.0),
+                            'time_decay_hours': _autotrader.get('time_decay_hours', 7.0),
+                            'trade_size': _autotrader.get('trade_size', 0), 'ai_mode': ai_mode,
+                        }, fetch_current_price)
+                    except Exception as _ge:
+                        forensic_log.log_error(asset_name, 'ghost_lab', str(_ge)[:150])
 
                 # ── Cash-out Cycles (V6): breakeven stop, thesis-flip, time-decaying stop
                 open_for_asset = [p for p in engine.positions.values()
@@ -2811,6 +2841,18 @@ async def _trading_position_monitor():
                         continue
         except Exception as e:
             print(f"Position monitor error: {e}")
+        await asyncio.sleep(30)
+
+
+async def _ghost_monitor():
+    """Ghost Lab books: stops / trailing / fast lock / stale timeout every 30 s.
+    Its own task, so the real V3.5 monitor's timing is untouched."""
+    await asyncio.sleep(15)
+    while True:
+        try:
+            await ghost_lab.monitor_tick(fetch_current_price)   # never raises
+        except Exception as e:
+            print(f"ghost monitor: {e}")
         await asyncio.sleep(30)
 
 
@@ -4998,6 +5040,7 @@ async def autotrader_start(req: AutotraderStartRequest):
     global _shadow_engine_inst
     _shadow_engine_inst = TradingEngine('v35_shadow')
     _shadow_engine_inst._equity = max(100, req.starting_equity)
+    ghost_lab.reset_all(max(100, req.starting_equity))   # fresh Ghost Lab books, same money
     _autotrader['status'] = 'starting'
     engine = get_trading_engine()
     engine._equity = _autotrader['starting_equity']
@@ -5565,6 +5608,15 @@ async def edge_report_endpoint():
     return out
 
 
+@app.get("/ghosts")
+async def ghosts_report():
+    """GHOST LAB (read-only): V3.5's real book next to 3 free side-books that
+    reuse the same AI decisions with one stricter rule each. % per trade."""
+    out = await ghost_lab.report_all(get_trading_engine(), fetch_current_price)
+    out['running'] = bool(_autotrader.get('enabled')) and int(_autotrader.get('pipeline_version', 3) or 3) >= 3
+    return out
+
+
 @app.get("/autotrader/status")
 async def autotrader_status():
     engine = get_trading_engine()
@@ -5753,6 +5805,7 @@ async def autotrader_reset():
     global _shadow_engine_inst
     _shadow_engine_inst = TradingEngine('v35_shadow')
     _shadow_engine_inst._equity = _autotrader.get('starting_equity', 10000)
+    ghost_lab.reset_all(_autotrader.get('starting_equity', 10000))
     for sb in _version_scoreboard.values():
         sb.update({'decisions': 0, 'resolved': 0, 'wins': 0, 'losses': 0, 'sum_ret': 0.0, 'open': {}})
     clear_bot_state()

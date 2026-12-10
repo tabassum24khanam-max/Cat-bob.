@@ -1,0 +1,32 @@
+GHOST LAB — proof that it changes nothing in V3.5 (Dec 10, 2026)
+
+What was run: backend/replay_harness.py drives the REAL _autotrader_loop and the
+30-s position monitors on a virtual clock (3 days, 72 hourly cycles, BTC/ETH/SOL),
+with scripted AI answers and scripted prices. No AI calls (any chat/completions
+call raises), no network.
+  OLD = git archive of commit c31508b (live before this change)
+  NEW = this change, plus a test-only 'control' ghost whose rule = V3.5's rule
+9 scenarios: seeds 1-3 x {force trade ON auto size, force trade OFF, fixed $1000 size}
+
+Checks per scenario:
+  main_unchanged  V3.5 book identical OLD vs NEW (every trade, open position, equity,
+                  number of AI calls and cycles)
+  control==main   the control ghost made exactly V3.5's trades (asset, side, entry,
+                  exit price, exit reason, time) -> the ghost machinery copies V3.5's
+                  rules faithfully, so each real ghost differs by its ONE rule only
+  persist         ghost books survive save_bot_state -> load_bot_state
+  errors          forensic error events (NEW/OLD)
+
+The win rates below come from RANDOM fake AI answers: they say nothing about
+which rule is better. Only live runs can tell that.
+
+s1           main_unchanged=True control==main=True persist=True errors=0/0 | main 120 tr 46.7% 0.705%/tr | {'unanimous': (49, 59.2, 1.464), 'confident': (54, 51.9, 1.096), 'fastlock': (120, 45.8, 0.595), 'control': (120, 46.7, 0.705)}
+s1noforce    main_unchanged=True control==main=True persist=True errors=0/0 | main 61 tr 50.8% 1.02%/tr | {'unanimous': (47, 51.1, 1.016), 'confident': (60, 50.0, 0.988), 'fastlock': (61, 49.2, 0.78), 'control': (61, 50.8, 1.02)}
+s1size1000   main_unchanged=True control==main=True persist=True errors=0/0 | main 120 tr 46.7% 0.705%/tr | {'unanimous': (49, 59.2, 1.464), 'confident': (54, 51.9, 1.096), 'fastlock': (120, 45.8, 0.595), 'control': (120, 46.7, 0.705)}
+s2           main_unchanged=True control==main=True persist=True errors=0/0 | main 123 tr 43.9% 0.74%/tr | {'unanimous': (51, 43.1, 0.562), 'confident': (61, 39.3, 0.369), 'fastlock': (123, 44.7, 0.621), 'control': (123, 43.9, 0.74)}
+s2noforce    main_unchanged=True control==main=True persist=True errors=0/0 | main 70 tr 40.0% 0.181%/tr | {'unanimous': (53, 41.5, 0.287), 'confident': (67, 38.8, 0.108), 'fastlock': (70, 38.6, 0.16), 'control': (70, 40.0, 0.181)}
+s2size1000   main_unchanged=True control==main=True persist=True errors=0/0 | main 123 tr 43.9% 0.74%/tr | {'unanimous': (51, 43.1, 0.562), 'confident': (61, 39.3, 0.369), 'fastlock': (123, 44.7, 0.621), 'control': (123, 43.9, 0.74)}
+s3           main_unchanged=True control==main=True persist=True errors=0/0 | main 119 tr 46.2% 0.808%/tr | {'unanimous': (52, 40.4, 0.416), 'confident': (60, 38.3, 0.379), 'fastlock': (119, 43.7, 0.696), 'control': (119, 46.2, 0.808)}
+s3noforce    main_unchanged=True control==main=True persist=True errors=0/0 | main 61 tr 41.0% 0.718%/tr | {'unanimous': (47, 38.3, 0.576), 'confident': (59, 40.7, 0.686), 'fastlock': (61, 41.0, 0.631), 'control': (61, 41.0, 0.718)}
+s3size1000   main_unchanged=True control==main=True persist=True errors=0/0 | main 119 tr 46.2% 0.808%/tr | {'unanimous': (52, 40.4, 0.416), 'confident': (60, 38.3, 0.379), 'fastlock': (119, 43.7, 0.696), 'control': (119, 46.2, 0.808)}
+ALL OK (9 scenario pairs)

@@ -310,6 +310,19 @@ The owner said "do NOT do thinking-off yet" (as a default). EFFICIENT exists onl
 
 **Dec 10:** handoff docs (this file, plus `HANDOFF_2026-12.md`).
 
+**Dec 10 (new chat): GHOST LAB** (`backend/ghost_lab.py`, `/ghosts`, card on Home, line on `/bot`).
+- 3 free side-books reuse every paid V3.5 decision, one rule different each:
+  **Unanimous only** (3/3 judges agree), **Confident only** (judge's own call at 60%+),
+  **Fast lock** (same trades, break-even lock checked every 30 s instead of per cycle).
+- $0 extra AI. Never touches V3.5's book, prompts or learning memory. Runs beside the loop
+  (fire-and-forget + its own 30-s monitor), so V3.5's timing is unchanged.
+- Ledger boxes `v35_ghost_*`; saved in `bot_state.json`; reset on START/RESET.
+- Proof: `docs_ghost_lab_proof.txt` (old vs new: V3.5 identical in 9 scenarios; a control
+  ghost with V3.5's rule reproduces V3.5's trades exactly). Harness: `backend/replay_harness.py`.
+- Limit: a ghost only gets a new signal when V3.5 actually ran the AI that cycle.
+- **Next:** after 30+ trades per book, if a ghost clearly beats V3.5 (win rate AND avg/trade),
+  propose making that rule real in V3.5 (owner decides).
+
 ---
 
 ## 9. How to work on this code (methods that worked)
