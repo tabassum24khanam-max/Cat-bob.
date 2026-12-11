@@ -34,7 +34,7 @@ EFFICIENT_TEMPERATURE = 0.2
 # Hard daily spending cap for this server's own AI calls (USD, from the cost meter). When today's
 # metered spend reaches it, every further call is refused locally until midnight UTC. 0 = no cap.
 # Set Railway variable AI_DAILY_CAP_USD to change it.
-DAILY_CAP_USD = float(os.environ.get("AI_DAILY_CAP_USD", "1.0") or 0)
+DAILY_CAP_USD = float(os.environ.get("AI_DAILY_CAP_USD", "2.0") or 0)
 FULL_MIN_MAX_TOKENS = 8000   # room for DeepSeek's thinking + the answer in FULL mode
 
 # Official deepseek prices, USD per 1M tokens: (peak, off-peak)

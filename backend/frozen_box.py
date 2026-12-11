@@ -19,6 +19,7 @@ import asyncio
 import os
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -34,6 +35,7 @@ FROZEN_BACKEND = ROOT / "frozen_v2" / "backend"
 PORT = int(os.environ.get("FROZEN_PORT", "8101"))
 ENABLED = os.environ.get("FROZEN_BOX", "1") != "0" and FROZEN_BACKEND.is_dir()
 
+_WANT_FILE = os.path.join(trade_ledger.STORAGE_DIR, ".frozen_wanted")
 _proc: subprocess.Popen = None
 _client: httpx.AsyncClient = None
 _HOP = {"host", "content-length", "connection", "transfer-encoding", "keep-alive",
@@ -72,11 +74,67 @@ def _spawn():
     print(f"🧊 frozen V2 box started (pid {_proc.pid}, port {PORT})")
 
 
+def alive() -> bool:
+    return _proc is not None and _proc.poll() is None
+
+
+def wanted() -> bool:
+    return os.path.exists(_WANT_FILE)
+
+
+def _set_wanted(v: bool):
+    try:
+        if v:
+            os.makedirs(os.path.dirname(_WANT_FILE), exist_ok=True)
+            open(_WANT_FILE, "w").write(str(int(time.time())))
+        elif os.path.exists(_WANT_FILE):
+            os.unlink(_WANT_FILE)
+    except Exception:
+        pass
+
+
+async def ensure_running(timeout: int = 90) -> bool:
+    """Turn the V2 FROZEN box on (it is OFF by default to save Railway memory/CPU) and wait
+    until it answers. Remembers that it is wanted, so it comes back after a server restart."""
+    global _client
+    if not ENABLED:
+        return False
+    if _client is None:
+        _client = httpx.AsyncClient(base_url=f"http://127.0.0.1:{PORT}", timeout=300.0)
+    _set_wanted(True)
+    if not alive():
+        _spawn()
+    for _ in range(timeout * 2):
+        try:
+            r = await _client.get("/health", timeout=3)
+            if r.status_code == 200:
+                return True
+        except Exception:
+            pass
+        await asyncio.sleep(0.5)
+    return False
+
+
+async def stop_process():
+    """Turn the V2 box OFF (frees its memory and loops). Its saved state stays on the volume."""
+    global _proc
+    _set_wanted(False)
+    if alive():
+        _proc.terminate()
+        for _ in range(40):
+            if _proc.poll() is not None:
+                break
+            await asyncio.sleep(0.25)
+        if _proc.poll() is None:
+            _proc.kill()
+    _proc = None
+
+
 async def _watchdog():
-    """Restart the frozen box if it ever dies (with a pause so a crash loop can't spin)."""
+    """Restart the frozen box if it ever dies while it is wanted (pause so a crash loop can't spin)."""
     while True:
         await asyncio.sleep(30)
-        if _proc is not None and _proc.poll() is not None:
+        if wanted() and _proc is not None and _proc.poll() is not None:
             print(f"⚠ frozen V2 box exited ({_proc.returncode}); restarting")
             await asyncio.sleep(10)
             _spawn()
@@ -92,7 +150,7 @@ async def _ledger_poller():
     await asyncio.sleep(75)
     while True:
         try:
-            if _client is not None:
+            if _client is not None and alive():
                 r = await _client.get("/trade/log", params={"limit": 500}, timeout=20)
                 trades = r.json().get("trades", []) if r.status_code == 200 else []
                 new = [t for t in trades if t.get("id") and not trade_ledger.seen("v2_frozen", t["id"])]
@@ -146,7 +204,10 @@ async def start():
         print("frozen V2 box disabled")
         return
     _client = httpx.AsyncClient(base_url=f"http://127.0.0.1:{PORT}", timeout=300.0)
-    _spawn()
+    if wanted():          # it was running when the server last stopped: bring it back
+        _spawn()
+    else:
+        print("frozen V2 box is OFF (starts when you press START COMPARISON on Home)")
     asyncio.create_task(_watchdog())
     asyncio.create_task(_ledger_poller())
 
@@ -161,6 +222,8 @@ async def stop():
 async def proxy(path: str, request: Request) -> Response:
     if not ENABLED or _client is None:
         return Response("frozen V2 box is disabled", status_code=503)
+    if not alive():
+        return Response("V2 FROZEN is off. Press START COMPARISON on Home to turn it on.", status_code=503)
     # SECURITY: the frozen app's public /predict lends out the server's AI key to any visitor.
     # frozen_v2/ must not be edited, so refuse those paths here (the frozen bot itself does not use them).
     if os.environ.get("ALLOW_PUBLIC_PREDICT", "") != "1" and path.strip("/").split("?")[0] in (
