@@ -307,6 +307,12 @@ RISK OFFICER'S NOTES (facts for your consideration, not orders):
                         }
                     )
 
+                    # No money / bad key / blocked by ai_guard: retrying can't help, stop now
+                    if resp.status_code in (401, 402) or resp.headers.get('x-ai-guard'):
+                        _last_r1_error = f"R1 HTTP {resp.status_code} (no balance / bad key / AI brake)"
+                        print(f"R1 stopped: HTTP {resp.status_code}, not retrying")
+                        break
+
                     # Handle rate limiting with backoff
                     if resp.status_code == 429:
                         wait = min(30, 5 * attempt)

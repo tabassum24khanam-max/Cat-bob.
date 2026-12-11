@@ -62,6 +62,13 @@ def _frozen_env() -> dict:
                     pass
     # Two boxes must not both ping the same Telegram chat with look-alike alerts.
     env["TELEGRAM_BOT_TOKEN"] = ""
+    # Count, cap and brake the frozen box's AI requests too (it never imports llm_gate).
+    # Done from outside via Python's sitecustomize hook: frozen_v2/ is not edited.
+    here = Path(__file__).resolve().parent
+    env["PYTHONPATH"] = str(here / "frozen_guard") + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env["AI_GUARD_FILE"] = str(here / "ai_guard.py")
+    env["AI_GUARD_DIR"] = trade_ledger.USAGE_DIR
+    env["AI_GUARD_TAG"] = "v2_frozen"
     return env
 
 
