@@ -3013,12 +3013,16 @@ async def predict(req: PredictRequest):
     """Main prediction endpoint — orchestrates all 3 agents."""
     from config import OPENAI_API_KEY, DEEPSEEK_API_KEY
     # Use server-side keys as fallback if frontend didn't provide them
+    # SECURITY: this endpoint is public. It used to fall back to the SERVER's keys, so anyone
+    # who found the URL could spend the owner's DeepSeek/OpenAI credit. Off unless explicitly enabled.
+    if os.environ.get('ALLOW_PUBLIC_PREDICT', '') == '1':
+        if not req.api_key or len(req.api_key) < 10:
+            req.api_key = OPENAI_API_KEY
+        if not req.ds_key or len(req.ds_key) < 10:
+            req.ds_key = DEEPSEEK_API_KEY
     if not req.api_key or len(req.api_key) < 10:
-        req.api_key = OPENAI_API_KEY
-    if not req.ds_key or len(req.ds_key) < 10:
-        req.ds_key = DEEPSEEK_API_KEY
-    if not req.api_key or len(req.api_key) < 10:
-        raise HTTPException(400, "No OpenAI API key configured — set OPENAI_API_KEY in Railway Variables")
+        raise HTTPException(400, "Predict mode needs your own API key in the request (the server's keys are not lent out). "
+                                 "The trading bots do not use this endpoint.")
     start_time = time.time()
     worker = req.worker_url or WORKER_URL
     logs = []
