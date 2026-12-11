@@ -4971,6 +4971,26 @@ async def trade_webhook(payload: WebhookPayload):
 
 # ─── Autonomous Trader Control ──────────────────────────────────────────
 
+@app.get("/ai/balance")
+async def ai_balance():
+    """What DeepSeek says the balance is for the API key this server actually uses.
+    Read-only (GET /user/balance), costs no tokens, never returns the key."""
+    from config import DEEPSEEK_API_KEY as _dk, DEEPSEEK_CHAT_URL as _url
+    if not _dk:
+        return {"configured": False}
+    base = _url.split("/v1/")[0].split("/chat/")[0]
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.get(base + "/user/balance", headers={"Authorization": f"Bearer {_dk}"})
+        try:
+            body = r.json()
+        except Exception:
+            body = r.text[:300]
+        return {"configured": True, "key_ends_with": _dk[-4:], "http": r.status_code, "balance": body}
+    except Exception as e:
+        return {"configured": True, "error": str(e)[:150]}
+
+
 @app.get("/keys/health")
 async def keys_health():
     """Live-test the LLM API keys with a 1-token call each. Catches invalid keys,
