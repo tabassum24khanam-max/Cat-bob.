@@ -90,7 +90,16 @@ def _day():
 
 
 def today_usd():
-    return sum(b["usd"] for b in _stats.get(_day(), {}).values())
+    """Today's spend. Uses ai_guard (every request, every box) when it is running,
+    so the cap sees retries, failures and the V2 FROZEN box too."""
+    own = sum(b["usd"] for b in _stats.get(_day(), {}).values())
+    try:
+        import ai_guard
+        if ai_guard._dir:
+            return max(own, ai_guard.today_usd())
+    except Exception:
+        pass
+    return own
 
 
 def _bucket(book, mode, label):

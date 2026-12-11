@@ -34,6 +34,7 @@ from cluster_engine import assign_cluster
 from alert_engine import scan_for_alerts, get_latest_alerts
 from telegram_bot import send_prediction, send_scanner_summary
 import frozen_box
+import ai_guard
 import llm_gate
 import trade_ledger
 import snapshots
@@ -1079,6 +1080,23 @@ async def startup():
         asyncio.create_task(_snapshot_loop())
     except Exception as _se:
         print(f"⚠ trade ledger startup: {_se}")
+    try:
+        # lowest layer first: counts EVERY AI request (retries, failures, fallbacks), caps all
+        # boxes together, and brakes a provider that says "no money" (402/401)
+        ai_guard.install(trade_ledger.USAGE_DIR, "live")
+        from telegram_bot import send_message as _tg_send
+
+        def _brake_alert(provider, status, txt):
+            try:
+                asyncio.get_running_loop().create_task(_tg_send(
+                    f"🛑 AI BRAKE: {provider} answered HTTP {status} (no money / bad key). "
+                    f"No more {provider} requests for {ai_guard.BRAKE_MINUTES:.0f} min from any box. "
+                    f"Top up or replace the key, then /keys/health lifts it."))
+            except Exception:
+                pass
+        ai_guard.on_brake = _brake_alert
+    except Exception as _ag:
+        print(f"⚠ ai_guard failed to install: {_ag}")
     try:
         llm_gate.install(_STATE_DIR)
     except Exception as _ge:
@@ -5570,7 +5588,16 @@ async def ai_cost(day: str = None):
     out = llm_gate.summary(day)
     out["ai_mode"] = _autotrader.get('ai_mode', 'full')
     out["daily_totals"] = llm_gate.totals_all_days()
+    # every real HTTP attempt from every box (live + V2 FROZEN), incl. retries and failures
+    out["all_requests"] = ai_guard.summary(day)
     return out
+
+
+@app.post("/ai/brake/clear")
+async def ai_brake_clear():
+    """Lift the 'no money' brake by hand (after topping up or replacing the key)."""
+    ai_guard.clear_brake()
+    return {"ok": True, "brakes": ai_guard.brake_status()}
 
 
 @app.get("/ai/compare")
