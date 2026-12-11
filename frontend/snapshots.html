@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ULTRAMAX — Snapshots</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --line:#e3e6eb; --text:#1b2330; --muted:#6b7686; --green:#12804a; --red:#c9302c; --blue:#1559c1; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1150px; margin:0 auto; padding:16px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  h1 { font-size:20px; } h1 small { font-weight:400; color:var(--muted); font-size:13px; margin-left:6px; }
+  a { color:var(--blue); text-decoration:none; }
+  button, select { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .snap { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .snap h2 { font-size:15px; margin-bottom:10px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .snap h2 span { font-weight:400; color:var(--muted); font-size:12px; }
+  .boxes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:12px; }
+  .box { min-width:0; }
+  .box { border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .box h3 { font-size:14px; margin-bottom:6px; }
+  .kv { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; margin-bottom:8px; }
+  .kv div span { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .kv div b { font-size:15px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-top:4px; display:block; overflow-x:auto; white-space:nowrap; }
+  th, td { text-align:left; padding:4px 4px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; }
+  .pos { color:var(--green); } .neg { color:var(--red); }
+  .note { color:var(--muted); font-size:12px; }
+  .cyc { font-size:12px; color:var(--muted); margin-top:6px; }
+  .cyc div { padding:1px 0; }
+  .empty { padding:30px; text-align:center; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ULTRAMAX<small>Snapshots — a saved picture of every bot, every hour</small></h1>
+    <div><a href="/home">← Home</a></div>
+  </header>
+  <div class="snap" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span class="note">Day:</span><select id="day"></select>
+    <button class="primary" id="now">Take a snapshot now</button>
+    <span class="note" id="info"></span>
+  </div>
+  <div id="list"><div class="empty">loading…</div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const money = v => v == null ? '—' : '$' + Number(v).toLocaleString(undefined, {maximumFractionDigits: 0});
+const pct = v => v == null ? '—' : Number(v).toFixed(1) + '%';
+const sgn = (v, unit) => v == null ? '—' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${unit === '$' ? '$' : ''}${Math.abs(v).toFixed(2)}${unit === '%' ? '%' : ''}</span>`;
+const time = ts => ts ? new Date(ts * 1000).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NAMES = {v35: 'V3.5', v2_frozen: 'V2 FROZEN', botv2: 'BOT / HYBRID'};
+
+function box(name, b) {
+  if (!b || b.error) return `<div class="box"><h3>${NAMES[name]}</h3><div class="note">${esc(b && b.error || 'no data')}</div></div>`;
+  const run = b.enabled || b.status === 'sleeping' || b.status === 'running';
+  const mode = b.ai_mode ? ` · AI ${b.ai_mode.toUpperCase()}${b.compare_mode ? ' + compare' : ''}` : (b.engine_mode ? ` · ${b.engine_mode.toUpperCase()}` : '');
+  const open = (b.open_positions || []).map(p => `<tr><td>${esc(p.asset)}</td><td>${esc(p.direction)}</td><td>${p.entry_price ?? '—'}</td><td>${p.current_price ?? '—'}</td><td>${sgn(p.unrealized_pnl_pct, '%')}</td><td>${sgn(p.unrealized_pnl_usd, '$')}</td><td>${p.age_minutes ?? '—'}m</td></tr>`).join('');
+  const closed = (b.recent_trades || []).slice(-5).reverse().map(t => `<tr><td>${esc(t.asset)}</td><td>${esc(t.direction)}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${sgn(t.pnl, '$')}</td><td>${esc(t.reason)}</td><td>${time(t.ts)}</td></tr>`).join('');
+  const cyc = (b.last_cycles || []).slice(-1).map(c => `<div><b>Cycle ${c.cycle}</b> (${time(c.ts)}):</div>` + (c.summaries || []).map(x => `<div>• ${esc(x)}</div>`).join('')).join('');
+  return `<div class="box"><h3>${NAMES[name]} <span class="note">${run ? 'RUNNING' : 'STOPPED'}${mode} · ${b.interval_minutes || '—'} min · cycles ${b.cycles ?? '—'}</span></h3>
+    <div class="kv">
+      <div><span>Money (incl. open)</span><b>${money(b.mtm_equity ?? b.equity)}</b></div>
+      <div><span>Day P&amp;L</span><b>${sgn(b.day_pnl, '$')}</b></div>
+      <div><span>Win rate · last 20</span><b>${pct(b.win_rate_last20)}</b></div>
+      <div><span>Win rate · all-time</span><b>${pct(b.win_rate_all_time_real)}</b></div>
+      <div><span>Closed trades</span><b>${b.closed_trades_all_time ?? b.trades_opened ?? '—'}</b></div>
+      <div><span>Unrealized</span><b>${sgn(b.unrealized, '$')}</b></div>
+    </div>
+    <div class="note">Open trades</div>
+    ${open ? `<table><tr><th>Coin</th><th>Side</th><th>Entry</th><th>Now</th><th>P&amp;L %</th><th>P&amp;L $</th><th>Age</th></tr>${open}</table>` : '<div class="note">none</div>'}
+    <div class="note" style="margin-top:8px">Last closed trades</div>
+    ${closed ? `<table><tr><th>Coin</th><th>Side</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>Why</th><th>When</th></tr>${closed}</table>` : '<div class="note">none yet</div>'}
+    ${cyc ? `<div class="cyc">${cyc}</div>` : ''}
+  </div>`;
+}
+function ghostTable(gl) {
+  if (!gl || gl.error) return '';
+  const rows = Object.entries({...(gl.twins || {}), ...(gl.ghosts || {})}).filter(([, v]) => v);
+  if (!rows.length) return '';
+  return `<div class="box" style="margin-top:12px"><h3>Side books (twins + Ghost Lab)</h3><table><tr><th>Book</th><th>Trades</th><th>Real win rate</th><th>Avg / trade</th><th>Total</th><th>Edge check</th></tr>` +
+    rows.map(([n, v]) => `<tr><td><b>${esc(v.label || n)}</b></td><td>${v.trades ?? 0}</td><td>${pct(v.win_rate_real)}</td><td>${sgn(v.avg_return_pct, '%')}</td><td>${sgn(v.total_return_pct, '%')}</td><td class="note">${esc((v.verdict || '').split(' — ')[0].split(':')[0])}</td></tr>`).join('') + '</table></div>';
+}
+function render(s) {
+  const ai = s.ai_spend_today || {};
+  const spend = ai.by_mode ? Object.entries(ai.by_mode).map(([k, v]) => `${k.toUpperCase()} $${v.toFixed(3)}`).join(' · ') : '—';
+  return `<div class="snap"><h2>${time(s.ts)} <span>${s.reason === 'manual' ? 'taken by hand' : 'hourly'} · AI spend so far today: ${spend || '$0'} · code ${esc(s.commit)}</span></h2>
+    <div class="boxes">${['v35', 'v2_frozen', 'botv2'].map(n => box(n, (s.boxes || {})[n])).join('')}</div>${ghostTable(s.ghost_lab)}</div>`;
+}
+async function loadDays() {
+  const d = await (await fetch('/snapshots/days')).json();
+  $('info').textContent = `Taken automatically every ${d.every_minutes} min while any bot runs. Saved on the server forever.`;
+  const sel = $('day'), cur = sel.value;
+  sel.innerHTML = (d.days.length ? d.days : [new Date().toISOString().slice(0, 10)]).map(x => `<option>${x}</option>`).join('');
+  if (cur && d.days.includes(cur)) sel.value = cur;
+}
+async function loadList() {
+  const day = $('day').value; if (!day) return;
+  const d = await (await fetch('/snapshots/day/' + day)).json();
+  const L = (d.snapshots || []).slice().reverse();
+  $('list').innerHTML = L.length ? L.map(render).join('') : '<div class="empty">No snapshots on this day yet. They start once a bot is running (first one about 2 minutes after a restart, then every hour).</div>';
+}
+$('day').onchange = loadList;
+$('now').onclick = async () => { $('now').disabled = true; await fetch('/snapshots/now', {method: 'POST'}); await loadDays(); await loadList(); $('now').disabled = false; };
+(async () => { await loadDays(); await loadList(); })();
+</script>
+</body>
+</html>
