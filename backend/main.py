@@ -4975,6 +4975,7 @@ async def trade_webhook(payload: WebhookPayload):
 async def ai_balance():
     """What DeepSeek says the balance is for the API key this server actually uses.
     Read-only (GET /user/balance), costs no tokens, never returns the key."""
+    import httpx
     from config import DEEPSEEK_API_KEY as _dk, DEEPSEEK_CHAT_URL as _url
     if not _dk:
         return {"configured": False}
