@@ -36,6 +36,7 @@ from telegram_bot import send_prediction, send_scanner_summary
 import frozen_box
 import llm_gate
 import trade_ledger
+import snapshots
 from trading_engine import get_engine as get_trading_engine, TradingEngine, Position, breakeven_offset_pct
 from dataclasses import asdict as _pos_asdict
 import ghost_lab
@@ -1075,6 +1076,7 @@ async def startup():
         print(f"💾 storage: volume={'YES' if trade_ledger.VOLUME else 'NO (data is wiped on every deploy!)'} dir={trade_ledger.STORAGE_DIR} boots={_b.get('boots')}")
         from telegram_bot import send_document as _sd, send_message as _sm
         asyncio.create_task(trade_ledger.daily_backup_loop(_sd, _sm, _backup_spend_text))
+        asyncio.create_task(_snapshot_loop())
     except Exception as _se:
         print(f"⚠ trade ledger startup: {_se}")
     try:
@@ -2127,6 +2129,23 @@ async def _autotrader_loop():
                                                               ai_mode=shadow_mode if pipe_version >= 3 else '')
                                 except Exception as she:
                                     forensic_log.log_error(asset_name, 'shadow_book', str(she)[:150])
+                    # AI TWINS: the FULL and the EFFICIENT answer for this coin, same moment,
+                    # each traded by its own Ghost Lab book with identical rules (fair test).
+                    if pipe_version >= 3 and ai_mode in ('full', 'efficient'):
+                        try:
+                            _answers = {
+                                ai_mode: None if _is_ai_dead(result) else result,
+                                shadow_mode: (None if (isinstance(shadow_result, Exception) or _is_ai_dead(shadow_result))
+                                              else shadow_result),
+                            }
+                            ghost_lab.spawn(ghost_lab.on_twin_pair(asset_name, _answers, {
+                                'force_trade': _autotrader.get('force_trade', True),
+                                'hard_stop_pct': _autotrader.get('hard_stop_pct', 5.0),
+                                'time_decay_hours': _autotrader.get('time_decay_hours', 7.0),
+                                'trade_size': _autotrader.get('trade_size', 0),
+                            }, _detect_chop, fetch_current_price))
+                        except Exception as _te:
+                            forensic_log.log_error(asset_name, 'ai_twins', str(_te)[:150])
                 else:
                     result = await _predict_as(ai_mode, 'main', req, WORKER_URL, start_time, logs, slog)
                 if pipe_version >= 3 and _autotrader.get('compare_mode'):
@@ -5574,6 +5593,90 @@ async def storage_backup_now():
     day = days[-1] if days else trade_ledger._utc_day()
     res = await trade_ledger.send_day(day, send_document, send_message, _backup_spend_text(day))
     return {"day": day, **res}
+
+
+async def _take_snapshot(reason: str = 'hourly') -> dict:
+    """One saved 'screenshot' of every box's numbers (see snapshots.py). Never raises."""
+    snap = {'ts': int(time.time()), 'iso': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()),
+            'reason': reason, 'commit': trade_ledger.commit(), 'boxes': {}}
+    try:
+        snap['boxes']['v35'] = snapshots.box_view(await autotrader_status())
+    except Exception as e:
+        snap['boxes']['v35'] = {'error': str(e)[:120]}
+    try:
+        snap['boxes']['botv2'] = snapshots.box_view(await autotrader_v2_status())
+    except Exception as e:
+        snap['boxes']['botv2'] = {'error': str(e)[:120]}
+    try:
+        if frozen_box._client is not None:
+            r = await frozen_box._client.get('/autotrader/status', timeout=30)
+            snap['boxes']['v2_frozen'] = snapshots.box_view(r.json()) if r.status_code == 200 else {'error': f'HTTP {r.status_code}'}
+        else:
+            snap['boxes']['v2_frozen'] = {'error': 'frozen box not running'}
+    except Exception as e:
+        snap['boxes']['v2_frozen'] = {'error': str(e)[:120]}
+    try:
+        g = await ghost_lab.report_all(get_trading_engine(), fetch_current_price)
+        keep = ('label', 'trades', 'win_rate_real', 'avg_return_pct', 'total_return_pct', 'verdict')
+        snap['ghost_lab'] = {
+            'ghosts': {n: {k: v.get(k) for k in keep} for n, v in (g.get('ghosts') or {}).items()},
+            'twins': {n: {k: v.get(k) for k in keep} for n, v in (g.get('twins') or {}).items()},
+        }
+    except Exception as e:
+        snap['ghost_lab'] = {'error': str(e)[:120]}
+    try:
+        c = llm_gate.summary()
+        snap['ai_spend_today'] = {'by_mode': {k: round(v['usd'], 4) for k, v in c['by_mode'].items()},
+                                  'by_agent': {k: round(v['usd'], 4) for k, v in c['by_label'].items()},
+                                  'calls': sum(v['calls'] for v in c['by_mode'].values())}
+    except Exception as e:
+        snap['ai_spend_today'] = {'error': str(e)[:120]}
+    snapshots.save(snap)
+    return snap
+
+
+async def _snapshot_loop():
+    """Every SNAPSHOT_MINUTES (default 60), on its own clock, while any bot runs."""
+    await asyncio.sleep(120)
+    while True:
+        try:
+            running = bool(_autotrader.get('enabled')) or bool(_autotrader_v2.get('enabled'))
+            if not running and frozen_box._client is not None:
+                try:
+                    r = await frozen_box._client.get('/autotrader/status', timeout=20)
+                    running = bool(r.json().get('enabled')) if r.status_code == 200 else False
+                except Exception:
+                    pass
+            if running:
+                await _take_snapshot('hourly')
+        except Exception as e:
+            print(f"⚠ snapshot loop: {e}")
+        await asyncio.sleep(snapshots.EVERY_MIN * 60)
+
+
+@app.get("/snapshots")
+@app.get("/snapshots.html")
+async def serve_snapshots():
+    fp = os.path.join(frontend_path, 'snapshots.html')
+    if os.path.exists(fp):
+        return FileResponse(fp)
+    raise HTTPException(404, "snapshots.html not found")
+
+
+@app.get("/snapshots/days")
+async def snapshots_days():
+    return {"days": snapshots.days(), "every_minutes": snapshots.EVERY_MIN}
+
+
+@app.get("/snapshots/day/{day}")
+async def snapshots_day(day: str):
+    return {"day": day, "snapshots": snapshots.read_day(day)}
+
+
+@app.post("/snapshots/now")
+async def snapshots_now():
+    snap = await _take_snapshot('manual')
+    return {"ok": True, "ts": snap['ts'], "iso": snap['iso']}
 
 
 @app.get("/home")

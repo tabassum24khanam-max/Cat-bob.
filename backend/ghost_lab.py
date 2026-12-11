@@ -52,6 +52,20 @@ GHOSTS = {
     },
 }
 
+# AI TWINS (compare mode only): two books with NO rule difference at all. One is fed the
+# FULL AI answer, the other the EFFICIENT AI answer, for the same coin at the same moment.
+# Same rules, same sizing formula, same stops -> any gap in results comes from the AI
+# setting alone. This is the fair FULL-vs-EFFICIENT test.
+TWINS = {
+    'twin_full': {'label': 'V3.5 FULL (twin)', 'rule': 'AI thinking ON. Same rules as V3.5.'},
+    'twin_efficient': {'label': 'V3.5 EFFICIENT (twin)', 'rule': 'AI thinking OFF. Same rules as V3.5.'},
+}
+
+
+def _all():
+    return list(GHOSTS) + list(TWINS)
+
+
 PX_TTL_S = 5                    # dedupe price lookups within one burst of calls
 
 _books: dict = {}          # name -> TradingEngine
@@ -108,7 +122,7 @@ def book(name: str) -> TradingEngine:
 
 def reset_all(starting_equity: float = 10000.0):
     """Fresh ghost books (called on START and on RESET, like the shadow book)."""
-    for name in GHOSTS:
+    for name in _all():
         b = TradingEngine(box_name(name))
         b._equity = float(starting_equity)
         _books[name] = b
@@ -247,6 +261,48 @@ async def _mtm_check(name: str, b: TradingEngine, fetch_price) -> bool:
     return False
 
 
+async def _act(name, asset, result, sig, direction, price, ctx, fetch_price) -> str:
+    """One book acts on one decision. Never raises."""
+    try:
+        b = book(name)
+        b._maybe_roll_day()
+        if await _mtm_check(name, b, fetch_price):
+            return (f'{name}: paused (8% breaker)')
+        mine = [p for p in b.positions.values() if p.status == 'open' and p.asset == asset]
+        if mine:
+            state = await _manage_open(b, mine[0], sig, price, ctx)
+            if state == 'hold':
+                return (f'{name}: hold')
+        if b.daily_pnl <= -(b._equity * 0.05):
+            return (f'{name}: daily loss limit')
+        if not ctx.get('force_trade', True):
+            if sig['confidence'] < 60 or (ctx.get('is_chop') and ctx.get('chop_severity', 0) >= 0.5):
+                return (f'{name}: no conviction (force trade off)')
+        ok, why = entry_allowed(name, sig)
+        if not ok:
+            _extra[name]['skipped'] = _extra[name].get('skipped', 0) + 1
+            return (f'{name}: skip — {why}')
+        sl_pct, tp_pct, trail_pct = stops_for(result, price, ctx.get('pqs_score', 0))
+        r = await b.open_position(asset, direction, price, size_for(b, ctx),
+                                  stop_loss_pct=sl_pct, take_profit_pct=tp_pct, trailing=trail_pct)
+        pid = (r.get('position') or {}).get('id')
+        if pid and pid in b.positions:
+            p = b.positions[pid]
+            p.entry_confidence = int(sig['confidence'])
+            p.ai_mode = ctx.get('ai_mode', '')
+            p.regime = str(result.get('regime') or '')
+            p.analysis_price = float(price)
+            p.fee_aware_be = True
+            if name == 'fastlock':
+                p.fast_lock_pct = FAST_LOCK_TRIGGER_PCT
+            return (f'{name}: OPEN {direction} ({why})')
+        else:
+            return (f"{name}: open failed ({r.get('error', '?')})")
+    except Exception as e:
+        return f'{name}: error {str(e)[:80]}'
+    return f'{name}: done'
+
+
 async def on_decision(asset: str, result: dict, direction: str, confidence, price: float,
                       ctx: dict, fetch_price) -> list:
     """V3.5 just made a paid decision for `asset`. Let every ghost act on it.
@@ -260,48 +316,7 @@ async def on_decision(asset: str, result: dict, direction: str, confidence, pric
     except Exception as e:
         return [f'ghost signal error: {e}']
     for name in GHOSTS:
-        try:
-            b = book(name)
-            b._maybe_roll_day()
-            if await _mtm_check(name, b, fetch_price):
-                notes.append(f'{name}: paused (8% breaker)')
-                continue
-            mine = [p for p in b.positions.values() if p.status == 'open' and p.asset == asset]
-            if mine:
-                state = await _manage_open(b, mine[0], sig, price, ctx)
-                if state == 'hold':
-                    notes.append(f'{name}: hold')
-                    continue
-            if b.daily_pnl <= -(b._equity * 0.05):
-                notes.append(f'{name}: daily loss limit')
-                continue
-            if not ctx.get('force_trade', True):
-                if sig['confidence'] < 60 or (ctx.get('is_chop') and ctx.get('chop_severity', 0) >= 0.5):
-                    notes.append(f'{name}: no conviction (force trade off)')
-                    continue
-            ok, why = entry_allowed(name, sig)
-            if not ok:
-                _extra[name]['skipped'] = _extra[name].get('skipped', 0) + 1
-                notes.append(f'{name}: skip — {why}')
-                continue
-            sl_pct, tp_pct, trail_pct = stops_for(result, price, ctx.get('pqs_score', 0))
-            r = await b.open_position(asset, direction, price, size_for(b, ctx),
-                                      stop_loss_pct=sl_pct, take_profit_pct=tp_pct, trailing=trail_pct)
-            pid = (r.get('position') or {}).get('id')
-            if pid and pid in b.positions:
-                p = b.positions[pid]
-                p.entry_confidence = int(sig['confidence'])
-                p.ai_mode = ctx.get('ai_mode', '')
-                p.regime = str(result.get('regime') or '')
-                p.analysis_price = float(price)
-                p.fee_aware_be = True
-                if name == 'fastlock':
-                    p.fast_lock_pct = FAST_LOCK_TRIGGER_PCT
-                notes.append(f'{name}: OPEN {direction} ({why})')
-            else:
-                notes.append(f"{name}: open failed ({r.get('error', '?')})")
-        except Exception as e:
-            notes.append(f'{name}: error {str(e)[:80]}')
+        notes.append(await _act(name, asset, result, sig, direction, price, ctx, fetch_price))
     return notes
 
 
@@ -316,7 +331,7 @@ async def on_ai_skipped(asset: str, ctx: dict, fetch_price) -> list:
         price = 0
     if not price:
         return notes
-    for name in GHOSTS:
+    for name in _all():
         try:
             b = book(name)
             mine = [p for p in b.positions.values() if p.status == 'open' and p.asset == asset]
@@ -331,7 +346,7 @@ async def monitor_tick(fetch_price):
     """Called by the 30-s position monitor: stops / take-profit / trailing (+ the
     fast lock), and the same stale timeout V3.5 uses. Never raises."""
     fetch_price = _cached(fetch_price)
-    for name in GHOSTS:
+    for name in _all():
         try:
             b = book(name)
             opens = [p for p in b.positions.values() if p.status == 'open']
@@ -357,7 +372,7 @@ async def monitor_tick(fetch_price):
 
 def dump(pos_asdict) -> dict:
     out = {}
-    for name in GHOSTS:
+    for name in _all():
         b = book(name)
         out[name] = {
             'equity': b._equity, 'daily_pnl': b.daily_pnl, 'lifetime_pnl': b.lifetime_pnl,
@@ -370,7 +385,7 @@ def dump(pos_asdict) -> dict:
 
 
 def load(data: dict, restore_book):
-    for name in GHOSTS:
+    for name in _all():
         d = (data or {}).get(name)
         if not d:
             continue
@@ -437,7 +452,79 @@ async def report_all(main_book: TradingEngine, fetch_price) -> dict:
                                'skipped_signals': ex.get('skipped', 0),
                                'paused_until': ex.get('pause_until', 0) or None,
                                **(await book_report(b, fetch_price))}
+    out['twins'] = {}
+    for name, meta in TWINS.items():
+        out['twins'][name] = {**meta, 'box': box_name(name), **(await book_report(book(name), fetch_price))}
+    out['twins_note'] = ('Only fills while COMPARE MODE is on: the FULL and the EFFICIENT AI answer for the '
+                         'same coin at the same moment, traded with identical rules. Needs 30+ trades each.')
     out['note'] = ('Same AI answers, one rule different per ghost, $0 extra AI cost. '
                    'Returns are % per trade after costs. Needs 30+ trades per book before a '
                    'difference means anything.')
     return out
+
+
+# ── AI twins (FULL vs EFFICIENT, compare mode) ──────────────────────────────
+
+def twin_direction(result: dict):
+    """The tradeable direction exactly as the V3.5 loop picks it: the judge's call,
+    else its pre-gate call (conf 50-60), else the analyst's call (conf 50-58), else
+    no trade (V3.5 abstains instead of the indicator-vote fallback)."""
+    direction = (result.get('decision') or 'NO_TRADE').upper()
+    confidence = result.get('confidence', 0) or 0
+    if direction in ('BUY', 'SELL'):
+        return direction, confidence
+    orig = (result.get('original_decision') or '').upper()
+    quant_dir = ((result.get('quant') or {}).get('direction') or '').upper()
+    if orig in ('BUY', 'SELL'):
+        return orig, max(50, min(60, confidence))
+    if quant_dir in ('BUY', 'SELL'):
+        return quant_dir, max(50, min(58, (result.get('quant') or {}).get('confidence', 55) or 55))
+    return None, 0
+
+
+def twin_ctx(result: dict, base: dict, detect_chop) -> dict:
+    """Sizing inputs computed from THIS result with the same formulas as the V3.5 loop."""
+    ind = result.get('ind') or {}
+    adx = ind.get('adx', 0) or 0
+    adx_scale = 1.0 if adx >= 25 else 0.6 if adx >= 15 else 0.4
+    try:
+        is_chop, sev = detect_chop(ind)
+    except Exception:
+        is_chop, sev = False, 0.0
+    chop_scale = max(0.15, 1.0 - sev) if is_chop else 1.0
+    pqs = (result.get('pqs') or {}).get('score', 0) or 0
+    pqs_scale = 1.0 if pqs >= 7 else 0.75 if pqs >= 5 else 0.5 if pqs >= 3 else 0.35
+    return {**base, 'pqs_score': pqs, 'pqs_scale': pqs_scale, 'adx_scale': adx_scale,
+            'chop_scale': chop_scale, 'is_chop': is_chop, 'chop_severity': sev}
+
+
+async def on_twin_pair(asset: str, answers: dict, base_ctx: dict, detect_chop, fetch_price) -> list:
+    """answers = {'full': result_or_None, 'efficient': result_or_None}, same coin, same moment.
+    Each twin trades its own answer with identical rules. Never raises."""
+    notes = []
+    fetch_price = _cached(fetch_price)
+    for mode, result in answers.items():
+        name = f'twin_{mode}'
+        if name not in TWINS:
+            continue
+        try:
+            b = book(name)
+            price = ((result or {}).get('ind') or {}).get('cur', 0) if result else 0
+            direction, conf = twin_direction(result) if result else (None, 0)
+            if not price or direction is None:
+                # no usable answer: still run price-based cycle exits on an open position
+                if not price:
+                    price = (await fetch_price(asset)).get('price', 0)
+                mine = [p for p in b.positions.values() if p.status == 'open' and p.asset == asset]
+                if mine and price:
+                    notes.append(f'{name}: ' + await _manage_open(b, mine[0], None, price,
+                                                                   {**base_ctx, 'ai_mode': mode}))
+                else:
+                    notes.append(f'{name}: no direction')
+                continue
+            ctx = twin_ctx(result, {**base_ctx, 'ai_mode': mode}, detect_chop)
+            sig = signal_from(result, direction, conf)
+            notes.append(await _act(name, asset, result, sig, direction, price, ctx, fetch_price))
+        except Exception as e:
+            notes.append(f'{name}: error {str(e)[:80]}')
+    return notes
