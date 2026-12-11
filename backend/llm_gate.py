@@ -31,6 +31,10 @@ BOOK = contextvars.ContextVar("llm_book", default="main")
 ASSET = contextvars.ContextVar("llm_asset", default="")
 
 EFFICIENT_TEMPERATURE = 0.2
+# Hard daily spending cap for this server's own AI calls (USD, from the cost meter). When today's
+# metered spend reaches it, every further call is refused locally until midnight UTC. 0 = no cap.
+# Set Railway variable AI_DAILY_CAP_USD to change it.
+DAILY_CAP_USD = float(os.environ.get("AI_DAILY_CAP_USD", "1.0") or 0)
 FULL_MIN_MAX_TOKENS = 8000   # room for DeepSeek's thinking + the answer in FULL mode
 
 # Official deepseek prices, USD per 1M tokens: (peak, off-peak)
@@ -83,6 +87,10 @@ def _is_deepseek(url):
 
 def _day():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def today_usd():
+    return sum(b["usd"] for b in _stats.get(_day(), {}).values())
 
 
 def _bucket(book, mode, label):
@@ -153,6 +161,12 @@ async def _gated_post(self, url, *args, **kwargs):
     payload = payload if isinstance(payload, dict) else {}
     label = label_of(payload)
     deepseek = _is_deepseek(url)
+
+    if DAILY_CAP_USD > 0 and deepseek and label != "key_check" and today_usd() >= DAILY_CAP_USD:
+        _bucket(book, mode, label)["failed"] += 1
+        _log_call(book, mode, label, payload.get("model"), None, "blocked_daily_cap", False, deepseek, 503)
+        return httpx.Response(503, json={"error": f"daily AI spend cap ${DAILY_CAP_USD:.2f} reached (llm_gate)"},
+                              request=httpx.Request("POST", str(url)))
 
     if mode == "off" and label != "key_check":
         # Hard backstop: AI OFF means no request leaves this server.
@@ -235,7 +249,8 @@ def summary(day=None):
     for d in (by_mode, by_label, by_book):
         for t in d.values():
             t["usd"] = round(t["usd"], 4)
-    return {"day": day, "by_mode": by_mode, "by_label": by_label, "by_book": by_book,
+    return {"day": day, "daily_cap_usd": DAILY_CAP_USD, "cap_reached": bool(DAILY_CAP_USD > 0 and today_usd() >= DAILY_CAP_USD),
+            "by_mode": by_mode, "by_label": by_label, "by_book": by_book,
             "peak_now": _is_peak(), "days_saved": sorted(_stats)[-7:]}
 
 

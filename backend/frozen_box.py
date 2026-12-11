@@ -161,6 +161,11 @@ async def stop():
 async def proxy(path: str, request: Request) -> Response:
     if not ENABLED or _client is None:
         return Response("frozen V2 box is disabled", status_code=503)
+    # SECURITY: the frozen app's public /predict lends out the server's AI key to any visitor.
+    # frozen_v2/ must not be edited, so refuse those paths here (the frozen bot itself does not use them).
+    if os.environ.get("ALLOW_PUBLIC_PREDICT", "") != "1" and path.strip("/").split("?")[0] in (
+            "predict", "backtest", "ml/retrain", "ml/sync-and-retrain", "ml/backfill", "ml/train-historical", "retrain"):
+        return Response("blocked: this endpoint is disabled on the public server", status_code=403)
     try:
         r = await _client.request(
             request.method, "/" + path,
