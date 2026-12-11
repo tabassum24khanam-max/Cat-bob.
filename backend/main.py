@@ -5482,6 +5482,29 @@ class AiModeRequest(BaseModel):
     mode: str
 
 
+@app.post("/bots/stop-all")
+async def stop_all_bots():
+    """Stop every bot in one go: V3.5, BOT/HYBRID and both loops of the V2 FROZEN box.
+    Open paper positions stay protected by their stops. The AI mode is not changed."""
+    out = {}
+    try:
+        out['v35'] = (await autotrader_stop()) is not None
+    except Exception as e:
+        out['v35'] = f'error {e}'
+    try:
+        out['botv2'] = (await autotrader_v2_stop()) is not None
+    except Exception as e:
+        out['botv2'] = f'error {e}'
+    for path in ('/autotrader/stop', '/autotrader/v2/stop'):
+        try:
+            if frozen_box._client is not None:
+                r = await frozen_box._client.post(path, json={}, timeout=30)
+                out['v2_frozen' + path.replace('/', '_')] = r.status_code
+        except Exception as e:
+            out['v2_frozen' + path.replace('/', '_')] = f'error {e}'
+    return {"ok": True, "stopped": out}
+
+
 @app.post("/ai/mode")
 async def set_ai_mode(req: AiModeRequest):
     """Switch V3.5's AI setting live: full | efficient | off. Takes effect on the next cycle."""

@@ -31,6 +31,7 @@ BOOK = contextvars.ContextVar("llm_book", default="main")
 ASSET = contextvars.ContextVar("llm_asset", default="")
 
 EFFICIENT_TEMPERATURE = 0.2
+FULL_MIN_MAX_TOKENS = 8000   # room for DeepSeek's thinking + the answer in FULL mode
 
 # Official deepseek prices, USD per 1M tokens: (peak, off-peak)
 PRICES = {
@@ -165,6 +166,22 @@ async def _gated_post(self, url, *args, **kwargs):
         payload["thinking"] = {"type": "disabled"}
         payload.setdefault("temperature", EFFICIENT_TEMPERATURE)
         kwargs["json"] = payload
+    elif deepseek and payload and label == "key_check":
+        # the 1-token key probe can't finish while thinking: just check the key, no thinking
+        payload = dict(payload)
+        payload["thinking"] = {"type": "disabled"}
+        kwargs["json"] = payload
+    elif deepseek and payload and not (payload.get("thinking") or {}).get("type") == "disabled":
+        # FULL (thinking ON): DeepSeek counts its hidden thinking inside max_tokens. Live
+        # data (Dec 11) showed 5/7 headline-filter, 3/6 news and 2/7 quant answers cut off
+        # mid-thought (finish_reason=length) -> paid for, thrown away, analyst "dead".
+        # Give room to finish. Billing is per token actually used, so a higher cap does
+        # not cost more; it stops paying for broken answers.
+        payload = dict(payload)
+        payload["max_tokens"] = max(int(payload.get("max_tokens") or 0), FULL_MIN_MAX_TOKENS)
+        kwargs["json"] = payload
+        # the agents' own 15-30 s time limits were set for short answers; thinking needs longer
+        kwargs["timeout"] = httpx.Timeout(connect=15.0, read=180.0, write=15.0, pool=15.0)
 
     try:
         resp = await _orig_post(self, url, *args, **kwargs)

@@ -68,6 +68,7 @@
       <div class="big" id="costToday">—</div>
       <div class="note" id="costNote"></div>
     </div>
+    <button id="stopAll" style="font-weight:600">STOP ALL BOTS</button>
     <button class="danger" id="allOff">ALL AI OFF</button>
   </div>
 
@@ -257,6 +258,11 @@ $('startCmp').onclick = async () => {
   const [a, b] = await Promise.all([post('/autotrader/start', v35body), post('/v2o/autotrader/start', body)]);
   $('msg').textContent = (a ? 'V3.5 started. ' : 'V3.5 FAILED to start. ') + (b ? 'V2 FROZEN started.' : 'V2 FROZEN FAILED to start (is it up?).');
   $('startCmp').disabled = false; refresh();
+};
+$('stopAll').onclick = async () => {
+  if (!confirm('Stop all bots now (V3.5, V2 FROZEN, BOT/HYBRID)?\nOpen paper positions stay protected by their stops. AI setting is unchanged.')) return;
+  const ok = await post('/bots/stop-all');
+  $('msg').textContent = ok ? 'All bots stopped.' : 'Stop failed, try again.'; refresh();
 };
 $('allOff').onclick = async () => {
   if (!confirm('Stop every bot and block all AI calls?\nOpen paper positions stay protected by their stops.')) return;
