@@ -28,6 +28,9 @@ class WSManager:
     async def price_feed(self, fetch_price_fn, assets: list):
         """Background task: broadcast prices every 10s."""
         while True:
+            if not self.connections:        # nobody is listening: don't poll prices every 10 s for nothing
+                await asyncio.sleep(10)
+                continue
             for asset in assets:
                 try:
                     result = await fetch_price_fn(asset)

@@ -1832,7 +1832,8 @@ async def _resolve_outcomes_loop():
 
 
 async def _continuous_scanner():
-    """Background scanner — runs every 60s, sends Telegram alerts."""
+    """Background scanner — every 5 min (was 60 s), sends Telegram alerts. It only feeds Telegram
+    alerts and the Predict page, so scanning 18 assets every minute was wasted CPU on Railway."""
     await asyncio.sleep(30)
     while True:
         try:
@@ -1842,7 +1843,7 @@ async def _continuous_scanner():
                 asyncio.create_task(send_scanner_summary(alerts))
         except Exception as e:
             print(f"Scanner error: {e}")
-        await asyncio.sleep(60)
+        await asyncio.sleep(300)
 
 
 async def _autotrader_loop():
@@ -5507,6 +5508,24 @@ class AiModeRequest(BaseModel):
     mode: str
 
 
+@app.post("/frozen/start")
+async def frozen_start():
+    """Turn the V2 FROZEN box on (it is off by default to save Railway money)."""
+    ok = await frozen_box.ensure_running()
+    return {"ok": ok, "running": frozen_box.alive()}
+
+
+@app.post("/frozen/stop")
+async def frozen_stop():
+    await frozen_box.stop_process()
+    return {"ok": True, "running": frozen_box.alive()}
+
+
+@app.get("/frozen/status")
+async def frozen_status():
+    return {"enabled": frozen_box.ENABLED, "running": frozen_box.alive(), "wanted": frozen_box.wanted()}
+
+
 @app.post("/bots/stop-all")
 async def stop_all_bots():
     """Stop every bot in one go: V3.5, BOT/HYBRID and both loops of the V2 FROZEN box.
@@ -5522,11 +5541,16 @@ async def stop_all_bots():
         out['botv2'] = f'error {e}'
     for path in ('/autotrader/stop', '/autotrader/v2/stop'):
         try:
-            if frozen_box._client is not None:
+            if frozen_box.alive():
                 r = await frozen_box._client.post(path, json={}, timeout=30)
                 out['v2_frozen' + path.replace('/', '_')] = r.status_code
         except Exception as e:
             out['v2_frozen' + path.replace('/', '_')] = f'error {e}'
+    try:
+        await frozen_box.stop_process()     # frees ~325 MB of Railway memory; its state stays saved
+        out['v2_frozen_box'] = 'turned off'
+    except Exception as e:
+        out['v2_frozen_box'] = f'error {e}'
     return {"ok": True, "stopped": out}
 
 
@@ -5656,7 +5680,7 @@ async def _take_snapshot(reason: str = 'hourly') -> dict:
     except Exception as e:
         snap['boxes']['botv2'] = {'error': str(e)[:120]}
     try:
-        if frozen_box._client is not None:
+        if frozen_box.alive():
             r = await frozen_box._client.get('/autotrader/status', timeout=30)
             snap['boxes']['v2_frozen'] = snapshots.box_view(r.json()) if r.status_code == 200 else {'error': f'HTTP {r.status_code}'}
         else:
@@ -5689,7 +5713,7 @@ async def _snapshot_loop():
     while True:
         try:
             running = bool(_autotrader.get('enabled')) or bool(_autotrader_v2.get('enabled'))
-            if not running and frozen_box._client is not None:
+            if not running and frozen_box.alive():
                 try:
                     r = await frozen_box._client.get('/autotrader/status', timeout=20)
                     running = bool(r.json().get('enabled')) if r.status_code == 200 else False

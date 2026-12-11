@@ -175,7 +175,7 @@ async function loadV35() {
 }
 async function loadV2() {
   let d;
-  try { d = await get('/v2o/autotrader/status'); } catch (e) { $('cardV2').innerHTML = '<h2>V2 FROZEN</h2><div class="note">not reachable (it may still be starting)</div>'; return; }
+  try { d = await get('/v2o/autotrader/status'); } catch (e) { $('cardV2').innerHTML = '<h2>V2 FROZEN</h2><div class="note">OFF to save Railway money. It turns on by itself when you press START COMPARISON.</div>'; return; }
   const run = d.enabled || d.status === 'sleeping' || d.status === 'running';
   $('cardV2').innerHTML = `<h2>V2 FROZEN <span class="sub">original, untouched</span>${pill(run)}</h2>
     ${statBlock([['Money', money(d.mtm_equity ?? (d.heartbeat || {}).equity)], ['Win rate · last 20', pct(d.win_rate)],
@@ -255,6 +255,9 @@ $('startCmp').onclick = async () => {
   $('startCmp').disabled = true; $('msg').textContent = 'starting…';
   const body = {assets, interval_minutes: interval, starting_equity: eq, hard_stop_pct: 5.0, pipeline_version: 3, compare_mode: false, force_trade: true, trade_size: 0};
   const v35body = threeWay ? {...body, ai_mode: 'full', compare_mode: true} : {...body, ai_mode: mode};
+  $('msg').textContent = 'turning the V2 FROZEN box on (about 30-60 s)…';
+  await post('/frozen/start');
+  $('msg').textContent = 'starting…';
   const [a, b] = await Promise.all([post('/autotrader/start', v35body), post('/v2o/autotrader/start', body)]);
   $('msg').textContent = (a ? 'V3.5 started. ' : 'V3.5 FAILED to start. ') + (b ? 'V2 FROZEN started.' : 'V2 FROZEN FAILED to start (is it up?).');
   $('startCmp').disabled = false; refresh();
