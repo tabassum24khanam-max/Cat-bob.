@@ -1,0 +1,1 @@
+{"events":[{"id":"news_trailing_stop_active_1797431371884_*","ts":1797431371884,"ts_iso":"2026-12-16 14:29:31","type":"news_trailing_stop_active","asset":"*","parent_id":null,"data":{"message":"News trailing-stop running with keyword fallback (FinBERT not installed on this deploy) sentiment scoring + mandatory relevance filter + 2-headline requirement"}}],"count":1}

@@ -1,0 +1,501 @@
+================================================================================
+ULTRAMAX PREDICTION EXPORT
+Total predictions: 17
+Generated: 2026-12-16 22:51:00 UTC
+================================================================================
+
+--------------------------------------------------------------------------------
+#1  BTC | SELL | 1H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-11 15:27:31 UTC
+  Outcome at:       1970-01-21 19:10:06 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       58.0%
+  Entry price:      $46,148.8516
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $46,647.5898
+  Price change:     +1.08%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         47.9
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    46148.8516 -> 46647.5898 (+1.08%)
+  --- Indicators ---
+  RSI14=31.614490807245403  StochK=39.65071373459011  MACD=-67.21621570267772
+  BB=0.23988997252942185  ATR=258.9693080357143  VolR=0.0
+  Trend=-0.0011851280003369593  Hurst=0.45216739584924176  Entropy=0.9603950346070812
+  Regime=TRENDING  VWAP=-0.814744173633002  CMF=-0.4069094005326608
+
+--------------------------------------------------------------------------------
+#2  NVDA | SELL | 1H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-11 15:28:22 UTC
+  Outcome at:       1970-01-21 19:10:06 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       48.0%
+  Entry price:      $125.0050
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $126.9499
+  Price change:     +1.56%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         50.7
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    125.0050 -> 126.9499 (+1.56%)
+  --- Indicators ---
+  RSI14=39.25906584853933  StochK=35.0456472026567  MACD=0.037471824424866185
+  BB=0.16252635530475967  ATR=0.9829128810337612  VolR=0.0
+  Trend=-0.0006565772504409344  Hurst=0.47708847918925934  Entropy=0.9296670088413602
+  Regime=RANGING  VWAP=-2.716173801189001  CMF=-0.20970642420329763
+
+--------------------------------------------------------------------------------
+#3  SPY | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-11 15:29:34 UTC
+  Outcome at:       1970-01-21 19:10:10 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       40.0%
+  Entry price:      $704.8404
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $709.0400
+  Price change:     +0.60%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         52.6
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    704.8404 -> 709.0400 (+0.60%)
+  --- Indicators ---
+  RSI14=26.863079650529542  StochK=12.785486720785183  MACD=-1.0488899358712374
+  BB=0.16799135908833995  ATR=4.836905343191964  VolR=0.0
+  Trend=-0.0018874299374437937  Hurst=0.508223442178366  Entropy=0.9213093391736974
+  Regime=TRENDING  VWAP=-2.4407341947110077  CMF=-0.22821847697390746
+
+--------------------------------------------------------------------------------
+#4  BTC | SELL | 1H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-11 15:34:28 UTC
+  Outcome at:       1970-01-21 19:10:06 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       59.0%
+  Entry price:      $46,336.3906
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $46,648.0117
+  Price change:     +0.67%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         47.7
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    46336.3906 -> 46648.0117 (+0.67%)
+  --- Indicators ---
+  RSI14=38.58789755335191  StochK=57.60472539786985  MACD=-33.529228678248586
+  BB=0.3732906231201121  ATR=259.92801339285717  VolR=0.0
+  Trend=-0.001107459984120243  Hurst=0.46604633001399354  Entropy=0.9494940939862224
+  Regime=TRENDING  VWAP=-0.3739366575517876  CMF=-0.3546056098081441
+
+--------------------------------------------------------------------------------
+#5  SPY | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-11 15:36:58 UTC
+  Outcome at:       1970-01-21 19:10:11 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       61.0%
+  Entry price:      $706.4600
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $709.4150
+  Price change:     +0.42%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         53.1
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    706.4600 -> 709.4150 (+0.42%)
+  --- Indicators ---
+  RSI14=30.102706144447183  StochK=19.596336594771525  MACD=-0.6445551265198279
+  BB=0.2381803771395773  ATR=4.790505545479911  VolR=0.0
+  Trend=-0.0018717850384840499  Hurst=0.5141630836502981  Entropy=0.9299124543778733
+  Regime=TRENDING  VWAP=-2.1760595324135874  CMF=-0.24648751238064287
+
+--------------------------------------------------------------------------------
+#6  NVDA | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-11 15:38:05 UTC
+  Outcome at:       1970-01-21 19:10:11 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       63.0%
+  Entry price:      $125.4400
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $127.1500
+  Price change:     +1.36%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         49.2
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    125.4400 -> 127.1500 (+1.36%)
+  --- Indicators ---
+  RSI14=28.460703001579787  StochK=15.757466566483396  MACD=0.07709743287910786
+  BB=0.19320095598629533  ATR=2.0678939819335938  VolR=0.0
+  Trend=-0.0032303562950663743  Hurst=0.46970175450490353  Entropy=0.9596439889211031
+  Regime=VOLATILE  VWAP=-6.700573860674791  CMF=-0.205344819135568
+
+--------------------------------------------------------------------------------
+#7  XOM | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-11 15:39:52 UTC
+  Outcome at:       1970-01-21 19:10:11 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       40.0%
+  Entry price:      $152.5900
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $152.8200
+  Price change:     +0.15%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         50.8
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    152.5900 -> 152.8200 (+0.15%)
+  --- Indicators ---
+  RSI14=14.044724158786508  StochK=2.3724682545726754  MACD=-1.1303909692075949
+  BB=-0.07205170907870707  ATR=1.5621512276785714  VolR=0.0
+  Trend=-0.003176763905019013  Hurst=0.4936639416267592  Entropy=0.9434401832620026
+  Regime=VOLATILE  VWAP=-5.58279406904554  CMF=-0.20802441545980407
+
+--------------------------------------------------------------------------------
+#8  BTC | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 13:56:06 UTC
+  Outcome at:       1970-01-21 19:17:16 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       58.0%
+  Entry price:      $43,736.0000
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $42,772.2617
+  Price change:     -2.20%
+  Prob up/down:     None / None
+  Outcome:          CORRECT
+  Target hit:       None
+  Gate reason:      none
+  ML score:         48.9
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    43736.0000 -> 42772.2617 (-2.20%)
+  --- Indicators ---
+  RSI14=38.60467719815919  StochK=18.77167917885276  MACD=-44.771084004232705
+  BB=0.16151589530289287  ATR=443.67075892857144  VolR=0.0
+  Trend=-0.001858087270525924  Hurst=0.5170119605725955  Entropy=0.9694511346500047
+  Regime=TRENDING  VWAP=-2.955249738196036  CMF=-0.13924959358048078
+
+--------------------------------------------------------------------------------
+#9  BTC | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 14:06:25 UTC
+  Outcome at:       1970-01-21 19:17:17 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       59.0%
+  Entry price:      $43,725.4297
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $42,737.4688
+  Price change:     -2.26%
+  Prob up/down:     None / None
+  Outcome:          CORRECT
+  Target hit:       None
+  Gate reason:      none
+  ML score:         48.6
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    43725.4297 -> 42737.4688 (-2.26%)
+  --- Indicators ---
+  RSI14=34.875654891732054  StochK=18.171123932370346  MACD=-36.64220671407526
+  BB=0.18151797974048398  ATR=421.3579799107143  VolR=0.0
+  Trend=-0.001757656419596497  Hurst=0.5108120396241086  Entropy=0.9647218553258072
+  Regime=TRENDING  VWAP=-2.9224434891458593  CMF=-0.13562085743730937
+
+--------------------------------------------------------------------------------
+#10  BTC | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 14:29:24 UTC
+  Outcome at:       1970-01-21 19:17:18 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       56.0%
+  Entry price:      $43,285.1211
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $42,602.2500
+  Price change:     -1.58%
+  Prob up/down:     None / None
+  Outcome:          CORRECT
+  Target hit:       None
+  Gate reason:      none
+  ML score:         50.9
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    43285.1211 -> 42602.2500 (-1.58%)
+  --- Indicators ---
+  RSI14=30.082389051718167  StochK=2.1851716016254326  MACD=-79.33820234316278
+  BB=0.04544433798314053  ATR=458.330078125  VolR=0.0
+  Trend=-0.0020389163328293097  Hurst=0.5224455003477319  Entropy=0.9647218553258072
+  Regime=TRENDING  VWAP=-3.833181897544549  CMF=-0.18068466907472186
+
+--------------------------------------------------------------------------------
+#11  SPY | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 15:31:28 UTC
+  Outcome at:       1970-01-21 19:17:23 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       59.0%
+  Entry price:      $691.2300
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $693.4700
+  Price change:     +0.32%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         51.1
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    691.2300 -> 693.4700 (+0.32%)
+  --- Indicators ---
+  RSI14=20.736577266302547  StochK=14.97908364681978  MACD=-0.23677814411746922
+  BB=0.207709448170843  ATR=3.854609898158482  VolR=0.0
+  Trend=-0.0016057796679155285  Hurst=0.4351474970708898  Entropy=0.9488279133508116
+  Regime=TRENDING  VWAP=-2.3551355030487495  CMF=-0.4554966720765848
+
+--------------------------------------------------------------------------------
+#12  NVDA | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 15:32:30 UTC
+  Outcome at:       1970-01-21 19:17:23 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       65.0%
+  Entry price:      $120.7057
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $120.0799
+  Price change:     -0.52%
+  Prob up/down:     None / None
+  Outcome:          CORRECT
+  Target hit:       None
+  Gate reason:      none
+  ML score:         41.1
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    120.7057 -> 120.0799 (-0.52%)
+  --- Indicators ---
+  RSI14=30.35555979584403  StochK=21.54455587929509  MACD=-0.01996566609282091
+  BB=0.2776845625285525  ATR=1.6655137198311942  VolR=0.0
+  Trend=-0.004327990713807355  Hurst=0.47350843512863383  Entropy=0.9694511346500049
+  Regime=VOLATILE  VWAP=-4.613349908395201  CMF=-0.529729672810315
+
+--------------------------------------------------------------------------------
+#13  XOM | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 15:33:39 UTC
+  Outcome at:       1970-01-21 19:17:23 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       57.0%
+  Entry price:      $146.2800
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $146.7750
+  Price change:     +0.34%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         51.3
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    146.2800 -> 146.7750 (+0.34%)
+  --- Indicators ---
+  RSI14=8.99404072404505  StochK=8.082996895210654  MACD=-0.025555111835419808
+  BB=0.15638437051080795  ATR=0.8649629865373883  VolR=0.0
+  Trend=-0.0028894168334319464  Hurst=0.5100945948832236  Entropy=0.9396936288191978
+  Regime=RANGING  VWAP=-6.076335474562966  CMF=-0.340905981513438
+
+--------------------------------------------------------------------------------
+#14  SPY | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 17:41:21 UTC
+  Outcome at:       1970-01-21 19:17:30 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       58.0%
+  Entry price:      $693.0100
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $696.2400
+  Price change:     +0.47%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         50.1
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    693.0100 -> 696.2400 (+0.47%)
+  --- Indicators ---
+  RSI14=32.16004410077623  StochK=35.18747202420888  MACD=0.4476471768861332
+  BB=0.3470767702675657  ATR=3.618709019252232  VolR=0.0
+  Trend=-0.001335875179423312  Hurst=0.4338477438844415  Entropy=0.9471769778438399
+  Regime=TRENDING  VWAP=-1.9223176288738104  CMF=-0.3900848326265732
+
+--------------------------------------------------------------------------------
+#15  NVDA | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 18:45:53 UTC
+  Outcome at:       1970-01-21 19:17:34 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       63.0%
+  Entry price:      $121.0550
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $123.2200
+  Price change:     +1.79%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         49.5
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    121.0550 -> 123.2200 (+1.79%)
+  --- Indicators ---
+  RSI14=32.894988297691626  StochK=38.74257445071838  MACD=0.24701762019681262
+  BB=0.38624211383488904  ATR=1.8142705644880022  VolR=0.0
+  Trend=-0.0035155086797394783  Hurst=0.47385325109013743  Entropy=0.976569005099031
+  Regime=VOLATILE  VWAP=-2.944001073481328  CMF=-0.2879734045885339
+
+--------------------------------------------------------------------------------
+#16  BTC | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 19:48:00 UTC
+  Outcome at:       1970-01-21 19:17:38 UTC
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       58.0%
+  Entry price:      $43,597.3789
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: $43,898.6484
+  Price change:     +0.69%
+  Prob up/down:     None / None
+  Outcome:          WRONG
+  Target hit:       None
+  Gate reason:      none
+  ML score:         45.6
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  Feedback note:    43597.3789 -> 43898.6484 (+0.69%)
+  --- Indicators ---
+  RSI14=40.32180268489778  StochK=53.87242655738507  MACD=11.691752409530864
+  BB=0.3849005442537723  ATR=518.56640625  VolR=0.0
+  Trend=-0.0023094601759971398  Hurst=0.49541955787964215  Entropy=0.9607460391416377
+  Regime=TRENDING  VWAP=-1.6982783317189303  CMF=-0.04420407004589914
+
+--------------------------------------------------------------------------------
+#17  NVDA | SELL | 2H
+--------------------------------------------------------------------------------
+  Predicted at:     2026-12-16 20:54:44 UTC
+  Outcome at:       N/A
+  Model:            deepseek-v4
+  Decision:         SELL
+  Confidence:       66.0%
+  Entry price:      $123.8200
+  Predicted target: N/A
+  Bull target:      N/A
+  Bear target:      N/A
+  Actual at expiry: N/A
+  Price change:     N/A
+  Prob up/down:     None / None
+  Outcome:          PENDING
+  Target hit:       None
+  Gate reason:      none
+  ML score:         39.2
+  Quant verdict:    N/A
+  News verdict:     N/A
+  Primary reason:   N/A
+  --- Indicators ---
+  RSI14=62.17685945125915  StochK=94.42273204122526  MACD=0.7037847727227713
+  BB=0.6894389741534779  ATR=1.7466991969517298  VolR=0.0
+  Trend=-0.0012218411860259236  Hurst=0.47470372089188084  Entropy=0.9751005772491641
+  Regime=VOLATILE  VWAP=-0.4211867584839081  CMF=-0.15632621059561028
+
+================================================================================
+END OF EXPORT
+================================================================================

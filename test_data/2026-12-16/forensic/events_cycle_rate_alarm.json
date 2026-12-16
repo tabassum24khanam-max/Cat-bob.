@@ -1,0 +1,1 @@
+{"events":[{"id":"cycle_rate_alarm_1797007024365_*","ts":1797007024365,"ts_iso":"2026-12-11 16:37:04","type":"cycle_rate_alarm","asset":"*","parent_id":null,"data":{"message":"Cycle fired 69s after the previous one (configured interval is 3600s) -- well outside the sentry's own >=600s floor. Investigate: this pattern preceded a real runaway bug before."}}],"count":1}
