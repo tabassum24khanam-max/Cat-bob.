@@ -287,7 +287,7 @@ function bSetInt(m, btn) {
   btn.classList.add('active');
 }
 
-let bAi = (function(){ try { var m = localStorage.getItem('um_ai_mode'); return (m==='efficient'||m==='off') ? m : 'full'; } catch(e){ return 'full'; } })();
+let bAi = (function(){ try { var m = localStorage.getItem('um_ai_mode'); return (m==='full'||m==='off') ? m : 'efficient'; } catch(e){ return 'efficient'; } })();
 const AI_HINT = {full:'thinking on (as always)', efficient:'thinking off + skips useless calls', off:'no AI calls'};
 function bPaintAi() {
   ['full','efficient','off'].forEach(k => { const el = document.getElementById('b-ai-'+k); if (el) el.classList.toggle('active', bAi === k); });

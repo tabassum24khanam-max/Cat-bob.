@@ -73,16 +73,16 @@
   </div>
 
   <div class="card" style="margin-bottom:14px">
-    <h2>Compare V2 FROZEN vs V3.5 <span class="sub">starts both together, same coins, same money</span></h2>
+    <h2>Compare V2 FROZEN vs V3.5 vs V4 <span class="sub">one START runs all three, same coins, same money</span></h2>
     <div class="row"><span class="lbl" style="width:70px">Coins</span>
       <div class="chips" id="chips"></div></div>
     <div class="row"><span class="lbl" style="width:70px">Interval</span>
       <div class="seg" id="ivSeg"></div>
-      <span class="lbl" style="margin-left:10px">Money $</span><input type="number" id="eq" value="10000" min="100" step="1000">
-      <span class="lbl" style="margin-left:10px">V3.5 AI</span>
-      <div class="seg" id="modeSeg"></div></div>
+      <span class="lbl" style="margin-left:10px">Money $</span><input type="number" id="eq" value="1000000" min="100" step="1000">
+      <span class="lbl" style="margin-left:10px">Trade size $</span><input type="number" id="tsz" value="10000" min="0" step="1000">
+      <span class="note" style="margin-left:10px">V3.5 runs EFFICIENT (cheap AI). V4 reuses its AI answers with the fixes, for $0 extra.</span></div>
     <div class="row"><button class="primary" id="startCmp">START COMPARISON</button>
-      <span class="note">Uses AI credit on both boxes. Press once; use STOP on each card to end.</span></div>
+      <span class="note">Uses AI credit on V3.5 and V2 FROZEN (V4 is free). Press once; use STOP on each card to end.</span></div>
     <div id="msg"></div>
   </div>
 
@@ -93,12 +93,12 @@
   </div>
 
   <div class="card" style="margin-bottom:14px">
-    <h2>Ghost Lab <span class="sub">3 free side-bots reuse V3.5's AI answers, one stricter rule each · $0 extra AI</span></h2>
+    <h2>Ghost Lab <span class="sub">free side-bots reuse V3.5's AI answers, one rule change each (V4 = the fixes) · $0 extra AI</span></h2>
     <div id="ghosts" class="note">loading…</div>
   </div>
 
   <div class="card">
-    <h2>V3.5 — FULL vs EFFICIENT (fair test) <span class="sub">same coin, same moment, same rules · only the AI setting differs</span></h2>
+    <h2>Scoreboard: V2 FROZEN vs V3.5 vs V4 <span class="sub">returns in % per trade after costs · needs 30+ trades before it means anything</span></h2>
     <div id="cmp" class="note">loading…</div>
   </div>
   <p class="note" id="fillgap" style="margin-top:12px"></p>
@@ -110,8 +110,8 @@
 <script>
 const $ = id => document.getElementById(id);
 const COINS = ['BTC','ETH','SOL','BNB','XRP','DOGE','AAPL','TSLA','NVDA','MSFT','GOOGL','SPY'];
-let sel = new Set(['BTC']), interval = 60, mode = 'full';
-try { const s = JSON.parse(localStorage.getItem('um_home') || '{}'); if (s.sel) sel = new Set(s.sel); if (s.iv) interval = s.iv; if (s.mode) mode = s.mode; if (s.eq) $('eq').value = s.eq; } catch(e) {}
+let sel = new Set(['BTC']), interval = 30, mode = 'efficient';
+try { const s = JSON.parse(localStorage.getItem('um_home') || '{}'); if (s.sel) sel = new Set(s.sel); if (s.iv) interval = s.iv; if (s.eq && +s.eq >= 100000) $('eq').value = s.eq; } catch(e) {}
 const save = () => { try { localStorage.setItem('um_home', JSON.stringify({sel:[...sel], iv:interval, mode, eq:$('eq').value})); } catch(e) {} };
 
 function seg(el, opts, cur, onPick) {
@@ -124,7 +124,6 @@ function drawControls() {
   COINS.forEach(c => { const d = document.createElement('span'); d.className = 'chip' + (sel.has(c) ? ' sel' : ''); d.textContent = c;
     d.onclick = () => { sel.has(c) ? sel.delete(c) : sel.add(c); if (!sel.size) sel.add(c); save(); drawControls(); }; $('chips').appendChild(d); });
   seg($('ivSeg'), [[30,'30 min'],[60,'1 hour'],[120,'2 hours']], interval, v => { interval = v; save(); drawControls(); });
-  seg($('modeSeg'), [['full','FULL'],['efficient','EFFICIENT'],['3way','3-WAY: FULL + EFFICIENT + V2']], mode, v => { mode = v; save(); drawControls(); });
 }
 $('eq').onchange = save;
 
@@ -170,7 +169,7 @@ async function loadV35() {
       ['Edge check', '<span id="edgeV" style="font-size:12px;font-weight:600">' + (lastEdge ? lastEdge.split(' — ')[0] : '…') + '</span>']])}
     <div class="row"><span class="lbl">AI</span><div class="seg" id="aiSeg"></div></div>
     <div class="row"><a class="link" href="/bot">Open dashboard →</a><span style="flex:1"></span><button id="stop35">STOP</button></div>`;
-  seg($('aiSeg'), [['full','FULL'],['efficient','EFFICIENT'],['off','OFF']], d.ai_mode || 'full', async v => { await post('/ai/mode', {mode: v}); loadV35(); });
+  seg($('aiSeg'), [['efficient','EFFICIENT'],['off','OFF']], d.ai_mode || 'efficient', async v => { await post('/ai/mode', {mode: v}); loadV35(); });
   $('stop35').onclick = async () => { await post('/autotrader/stop'); loadV35(); };
 }
 async function loadV2() {
@@ -197,17 +196,17 @@ async function loadBot() {
   $('stopB').onclick = async () => { await post('/autotrader/v2/stop'); loadBot(); };
 }
 async function loadCmp() {
-  const d = await get('/ghosts');
-  const t = d.twins || {}, bm = cost ? cost.by_mode : {};
+  const [g, led] = await Promise.all([get('/ghosts'), get('/ledger/stats')]);
   const ret = v => v == null ? '—' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}%</span>`;
-  const rows = [['FULL', t.twin_full, bm.full], ['EFFICIENT', t.twin_efficient, bm.efficient]];
-  if (!(t.twin_full && (t.twin_full.trades || t.twin_efficient.trades))) {
-    $('cmp').innerHTML = 'No trades yet. Start with <b>3-WAY</b> above (or tick COMPARE MODE on the V3.5 page). Every cycle the bot then asks the AI twice for each coin, once with thinking ON (FULL) and once OFF (EFFICIENT), and two twin books trade those answers with identical rules.';
-    return;
-  }
-  $('cmp').innerHTML = `<table><tr><th>Setting</th><th>Trades</th><th>Real win rate</th><th>Avg / trade</th><th>Total</th><th>AI spend today</th><th>Edge check</th></tr>` +
-    rows.map(([n, b, c]) => `<tr><td><b>${n}</b></td><td>${b.trades}</td><td>${pct(b.win_rate_real)}</td><td>${ret(b.avg_return_pct)}</td><td>${ret(b.total_return_pct)}</td><td>${usd((c || {}).usd)}</td><td class="note">${(b.verdict || '').split(' — ')[0].split(':')[0]}</td></tr>`).join('') +
-    `</table><p class="note" style="margin-top:8px">Fair test: both books use V3.5's exact trading rules; only the AI answer differs. Needs about 30 trades each before the difference means anything. Returns are % per trade after costs.</p>`;
+  const f = ((led || {}).boxes || {}).v2_frozen;
+  const rows = [
+    ['V2 FROZEN <span class="note">original, untouched</span>', f ? {trades: f.n, win: f.win_rate, avg: f.avg_return_pct} : null],
+    ['V3.5 <span class="note">EFFICIENT AI</span>', g.main ? {trades: g.main.trades, win: g.main.win_rate_real, avg: g.main.avg_return_pct} : null],
+    ['V4 <span class="note">V3.5 + the fixes</span>', (g.ghosts || {}).v4 ? {trades: g.ghosts.v4.trades, win: g.ghosts.v4.win_rate_real, avg: g.ghosts.v4.avg_return_pct} : null],
+  ];
+  $('cmp').innerHTML = `<table><tr><th>Bot</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th></tr>` +
+    rows.map(([n, b]) => `<tr><td><b>${n}</b></td><td>${b ? b.trades : '—'}</td><td>${b ? pct(b.win) : '—'}</td><td>${b ? ret(b.avg) : '—'}</td></tr>`).join('') +
+    `</table><p class="note" style="margin-top:8px">V4 keeps V3.5's AI answers but only trades strong calls that do not go against the trend, takes one trade per asset group, and gives winners room (2x target, no early lock).</p>`;
 }
 async function loadGhosts() {
   const d = await get('/ghosts');
@@ -248,13 +247,10 @@ $('cardV35').innerHTML = $('cardV2').innerHTML = $('cardBot').innerHTML = '<div 
 
 $('startCmp').onclick = async () => {
   const assets = [...sel], eq = parseFloat($('eq').value) || 10000;
-  const threeWay = mode === '3way';
-  if (!confirm(threeWay
-    ? `Start the 3-WAY test?\nV3.5 FULL + V3.5 EFFICIENT (same moment, same rules) + V2 FROZEN\nCoins: ${assets.join(', ')}\nEvery ${interval} min, $${eq} each.\nAbout 3x the AI credit of one bot.`
-    : `Start V3.5 (${mode.toUpperCase()}) and V2 FROZEN together?\nCoins: ${assets.join(', ')}\nEvery ${interval} min, $${eq} each.\nThis spends DeepSeek credit on both.`)) return;
+  if (!confirm(`Start V2 FROZEN + V3.5 (EFFICIENT) + V4 (free, rides on V3.5)?\nCoins: ${assets.join(', ')}\nEvery ${interval} min, $${eq} each, $${$('tsz').value} per trade.\nPaper money only.`)) return;
   $('startCmp').disabled = true; $('msg').textContent = 'starting…';
-  const body = {assets, interval_minutes: interval, starting_equity: eq, hard_stop_pct: 5.0, pipeline_version: 3, compare_mode: false, force_trade: true, trade_size: 0};
-  const v35body = threeWay ? {...body, ai_mode: 'full', compare_mode: true} : {...body, ai_mode: mode};
+  const body = {assets, interval_minutes: interval, starting_equity: eq, hard_stop_pct: 5.0, pipeline_version: 3, compare_mode: false, force_trade: true, trade_size: parseFloat($('tsz').value) || 0};
+  const v35body = {...body, ai_mode: 'efficient', compare_mode: false};
   $('msg').textContent = 'turning the V2 FROZEN box on (about 30-60 s)…';
   await post('/frozen/start');
   $('msg').textContent = 'starting…';
