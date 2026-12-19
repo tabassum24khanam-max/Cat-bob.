@@ -22,3 +22,4 @@ backend/data/trades/
 backend/data/ai_usage/
 backend/data/ai_cost.json
 backend/data/.ultramax_boot.json
+backend/data/rl_trust_scores.json
