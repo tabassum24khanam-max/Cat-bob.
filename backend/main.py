@@ -96,7 +96,7 @@ _autotrader = {
     'local_model': 'qwen2.5:7b',
     'hard_stop_pct': 5.0,  # emergency close if loss exceeds this %
     'pipeline_version': 3,   # 3 = ungagged-judge pipeline, 2 = classic (pre-2026-07)
-    'ai_mode': 'full',       # 'full' (thinking on, as before) | 'efficient' (thinking off + skips) | 'off' (no AI calls)
+    'ai_mode': 'efficient',  # 'efficient' (thinking off + skips; the default since Dec 2026) | 'full' (thinking on) | 'off' (no AI calls)
     'compare_mode': False,   # run BOTH pipelines each cycle; trade active one, score the other as shadow
     'time_decay_hours': 7.0, # force-close losers held longer than this
     'sentry_enabled': True,  # cheap always-awake watcher can wake the bot early on a real break
@@ -2036,7 +2036,7 @@ async def _autotrader_loop():
                 pipe_version = int(_autotrader.get('pipeline_version', 3) or 3)
 
                 # ── AI MODE: full (thinking on, as always) | efficient | off ──
-                ai_mode = _autotrader.get('ai_mode', 'full')
+                ai_mode = _autotrader.get('ai_mode', 'efficient')
                 if ai_mode == 'off':
                     cycle_summary.append(f"{asset_name}: AI OFF — no analysis (open positions stay protected by their stops)")
                     llm_gate._bucket('main', 'off', 'skipped')['calls'] += 1
@@ -5061,7 +5061,7 @@ class AutotraderStartRequest(BaseModel):
     pipeline_version: int = 3    # 3 = new brain (ungagged judge), 2 = classic
     compare_mode: bool = False   # run both brains, shadow-score the inactive one
     time_decay_hours: float = 7.0
-    ai_mode: str = 'full'        # full | efficient | off
+    ai_mode: str = 'efficient'   # efficient (default) | full | off
 
 
 @app.post("/autotrader/start")
@@ -5096,7 +5096,7 @@ async def autotrader_start(req: AutotraderStartRequest):
     _autotrader['hard_stop_pct'] = max(1.0, min(10.0, req.hard_stop_pct))
     _autotrader['features'] = req.features
     _autotrader['pipeline_version'] = 3 if req.pipeline_version >= 3 else 2
-    _autotrader['ai_mode'] = req.ai_mode if req.ai_mode in ('full', 'efficient', 'off') else 'full'
+    _autotrader['ai_mode'] = req.ai_mode if req.ai_mode in ('full', 'efficient', 'off') else 'efficient'
     _autotrader['compare_mode'] = bool(req.compare_mode)
     _autotrader['time_decay_hours'] = max(1.0, min(24.0, req.time_decay_hours))
     # Fresh shadow book every start — same starting equity as the active book
@@ -5586,7 +5586,7 @@ async def set_ai_mode(req: AiModeRequest):
 async def ai_cost(day: str = None):
     """Real DeepSeek usage and dollars (read from each reply), by mode / agent / book."""
     out = llm_gate.summary(day)
-    out["ai_mode"] = _autotrader.get('ai_mode', 'full')
+    out["ai_mode"] = _autotrader.get('ai_mode', 'efficient')
     out["daily_totals"] = llm_gate.totals_all_days()
     # every real HTTP attempt from every box (live + V2 FROZEN), incl. retries and failures
     out["all_requests"] = ai_guard.summary(day)
@@ -5648,7 +5648,7 @@ async def ai_compare():
         }
     return {"by_mode": out, "decision_scoreboard": {k: {kk: vv for kk, vv in v.items() if kk != 'open'}
             for k, v in _version_scoreboard.items() if k.startswith('mode_')},
-            "ai_mode": _autotrader.get('ai_mode', 'full'), "compare_mode": bool(_autotrader.get('compare_mode'))}
+            "ai_mode": _autotrader.get('ai_mode', 'efficient'), "compare_mode": bool(_autotrader.get('compare_mode'))}
 
 
 def _backup_spend_text(day: str) -> str:
@@ -5903,7 +5903,7 @@ async def autotrader_status():
         "open_losers": open_losers,
         "position_health": position_health,
         "pipeline_version": _autotrader.get('pipeline_version', 3),
-        "ai_mode": _autotrader.get('ai_mode', 'full'),
+        "ai_mode": _autotrader.get('ai_mode', 'efficient'),
         "compare_mode": _autotrader.get('compare_mode', False),
         "version_scoreboard": {
             vkey: {

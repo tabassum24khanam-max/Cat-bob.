@@ -50,7 +50,26 @@ GHOSTS = {
         'label': 'Fast lock',
         'rule': 'Same trades as V3.5; locks break-even every 30 s instead of once per cycle.',
     },
+    'v4': {
+        'label': 'V4 (fixes)',
+        'rule': ('Strong lean only, never against the trend, 1 trade per asset group, '
+                 'winners get room (2R target, no early lock). Same AI, $0 extra.'),
+    },
 }
+
+# V4 settings (the fixes found in the Dec 2026 audit; see signal_from / entry_allowed / stops_for)
+V4_MIN_LEAN = 10                # |prob_up - prob_down| needed for a 'strong lean' call
+V4_WEAK_CONF = 55               # a weak-lean call is still taken if it goes WITH the trend and conf >= this
+V4_TP_R = 2.0                   # take-profit = 2 x the stop distance (3x was never reached)
+GROUPS = {'crypto': ('BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE'),
+          'commodity': ('GC=F', 'CL=F', 'SI=F')}
+
+
+def asset_group(asset: str) -> str:
+    for g, members in GROUPS.items():
+        if asset in members:
+            return g
+    return 'equity'
 
 # AI TWINS (compare mode only): two books with NO rule difference at all. One is fed the
 # FULL AI answer, the other the EFFICIENT AI answer, for the same coin at the same moment.
@@ -138,11 +157,22 @@ def signal_from(result: dict, direction: str, confidence) -> dict:
     # direction and the analyst's direction was used instead.
     judge_own = judge_dir in ('BUY', 'SELL') and not result.get('original_decision') \
         and judge_dir == direction
+    ind = result.get('ind') or {}
+    try:
+        lean = float(result.get('prob_up') if result.get('prob_up') is not None else 50) \
+            - float(result.get('prob_down') if result.get('prob_down') is not None else 50)
+    except Exception:
+        lean = 0.0
+    bull, bear = ind.get('ema_align_bull', 0) or 0, ind.get('ema_align_bear', 0) or 0
     return {
         'direction': direction,
         'confidence': float(confidence or 0),
         'unanimous': bool(result.get('genuine_unanimity')),
         'judge_own': bool(judge_own),
+        'lean': lean,                                   # >0 = AI leans up, <0 = leans down
+        'trend_up': bull >= 3 and bear == 0,            # EMA 9>20>50>200 all stacked up
+        'trend_down': bear >= 3 and bull == 0,
+        'trend_with': (bull >= 2 and bull > bear) if direction == 'BUY' else (bear >= 2 and bear > bull),
     }
 
 
@@ -159,6 +189,18 @@ def entry_allowed(name: str, sig: dict) -> tuple:
         if sig['confidence'] < CONF_RULE_MIN:
             return False, f"confidence {sig['confidence']:.0f}% < {CONF_RULE_MIN}%"
         return True, f"confidence {sig['confidence']:.0f}%"
+    if name == 'v4':
+        d = sig['direction']
+        if d == 'SELL' and sig.get('trend_up'):
+            return False, 'no shorting into a clear uptrend'
+        if d == 'BUY' and sig.get('trend_down'):
+            return False, 'no buying into a clear downtrend'
+        lean_dir = sig.get('lean', 0) * (1 if d == 'BUY' else -1)   # lean in the trade's direction
+        if lean_dir >= V4_MIN_LEAN:
+            return True, f'strong lean ({lean_dir:+.0f})'
+        if sig.get('trend_with') and sig['judge_own'] and sig['confidence'] >= V4_WEAK_CONF:
+            return True, 'weak lean but with the trend'
+        return False, f'weak lean ({lean_dir:+.0f}) and not with the trend'
     return True, 'same entry as V3.5'
 
 
@@ -181,6 +223,17 @@ def stops_for(result: dict, price: float, pqs_score) -> tuple:
     return sl_pct, tp_pct, trail_pct
 
 
+def stops_for_v4(result: dict, price: float) -> tuple:
+    """V4 exits: same ATR stop (1-3%), but the target is only 2R (reachable) and the trailing
+    stop / break-even only start after +1R, so a winner is not cut at +0.3%."""
+    atr = (result.get('ind') or {}).get('atr', 0)
+    if atr and price:
+        sl_pct = max(1.0, min(3.0, (atr / price) * 100 * 1.5))
+    else:
+        sl_pct = 1.5
+    return sl_pct, sl_pct * V4_TP_R, sl_pct
+
+
 def size_for(b: TradingEngine, ctx: dict) -> float:
     """Simple, deterministic sizing. Win rate and % return don't depend on size;
     the lab compares books in %, never in $."""
@@ -201,7 +254,7 @@ def _time_decay_stop(hard_stop_pct: float, age_seconds: int, max_hold_seconds: i
 
 # ── per-cycle management (mirrors the V3.5 loop's V3 branch) ────────────────
 
-async def _manage_open(b: TradingEngine, pos, sig: Optional[dict], price: float, ctx: dict) -> str:
+async def _manage_open(b: TradingEngine, pos, sig: Optional[dict], price: float, ctx: dict, name: str = '') -> str:
     """Cycle-time rules for an open ghost position. Returns 'hold' (no new open
     this cycle) or 'closed' / 'flat' (may open)."""
     if pos.direction == 'BUY':
@@ -217,6 +270,19 @@ async def _manage_open(b: TradingEngine, pos, sig: Optional[dict], price: float,
     max_hold = int(float(ctx.get('time_decay_hours', 7.0)) * 3600)
     be_off = breakeven_offset_pct(pos.asset)
 
+    if name == 'v4':
+        # V4: no +0.3% break-even lock and no decaying stop. The engine's own stop (ATR), 2R target
+        # and +1R trail/break-even manage the trade; only a strong opposite call closes it early.
+        if pnl_pct > 0:
+            return 'hold'
+        if sig and pnl_pct < 0 and sig['direction'] != pos.direction and sig['confidence'] >= 65 \
+                and abs(sig.get('lean', 0)) >= V4_MIN_LEAN:
+            await b.close_position(pos.id, price, 'thesis_flip')
+            return 'closed'
+        if pnl_pct < 0 and age > max_hold:
+            await b.close_position(pos.id, price, 'time_decay')
+            return 'closed'
+        return 'hold'
     if peak_pnl >= FAST_LOCK_TRIGGER_PCT + be_off and pnl_pct <= be_off:
         await b.close_position(pos.id, price, 'breakeven_stop')
         return 'closed'
@@ -270,7 +336,7 @@ async def _act(name, asset, result, sig, direction, price, ctx, fetch_price) -> 
             return (f'{name}: paused (8% breaker)')
         mine = [p for p in b.positions.values() if p.status == 'open' and p.asset == asset]
         if mine:
-            state = await _manage_open(b, mine[0], sig, price, ctx)
+            state = await _manage_open(b, mine[0], sig, price, ctx, name)
             if state == 'hold':
                 return (f'{name}: hold')
         if b.daily_pnl <= -(b._equity * 0.05):
@@ -282,7 +348,16 @@ async def _act(name, asset, result, sig, direction, price, ctx, fetch_price) -> 
         if not ok:
             _extra[name]['skipped'] = _extra[name].get('skipped', 0) + 1
             return (f'{name}: skip — {why}')
-        sl_pct, tp_pct, trail_pct = stops_for(result, price, ctx.get('pqs_score', 0))
+        if name == 'v4':
+            g = asset_group(asset)
+            same = [p for p in b.positions.values() if p.status == 'open'
+                    and p.direction == direction and asset_group(p.asset) == g]
+            if same:
+                _extra[name]['skipped'] = _extra[name].get('skipped', 0) + 1
+                return (f'{name}: skip — already {direction} in {g} ({same[0].asset})')
+            sl_pct, tp_pct, trail_pct = stops_for_v4(result, price)
+        else:
+            sl_pct, tp_pct, trail_pct = stops_for(result, price, ctx.get('pqs_score', 0))
         r = await b.open_position(asset, direction, price, size_for(b, ctx),
                                   stop_loss_pct=sl_pct, take_profit_pct=tp_pct, trailing=trail_pct)
         pid = (r.get('position') or {}).get('id')
@@ -336,7 +411,7 @@ async def on_ai_skipped(asset: str, ctx: dict, fetch_price) -> list:
             b = book(name)
             mine = [p for p in b.positions.values() if p.status == 'open' and p.asset == asset]
             if mine:
-                notes.append(f'{name}: ' + await _manage_open(b, mine[0], None, price, ctx))
+                notes.append(f'{name}: ' + await _manage_open(b, mine[0], None, price, ctx, name))
         except Exception as e:
             notes.append(f'{name}: error {str(e)[:80]}')
     return notes
