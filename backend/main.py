@@ -678,6 +678,9 @@ _STATE_DIR = '/data' if os.path.isdir('/data') else os.path.join(os.path.dirname
 _STATE_FILE = os.path.join(_STATE_DIR, 'bot_state.json')
 
 
+_state_save_info = {'ok_at': 0, 'failed_at': 0, 'last_error': ''}
+
+
 def save_bot_state():
     """Persist the bot's memory (settings, both books, scoreboard, forensics)."""
     try:
@@ -723,9 +726,14 @@ def save_bot_state():
         os.makedirs(_STATE_DIR, exist_ok=True)
         tmp = _STATE_FILE + '.tmp'
         with open(tmp, 'w') as f:
-            json.dump(state, f)
+            json.dump(state, f, default=forensic_log.json_safe)
         os.replace(tmp, _STATE_FILE)
+        _state_save_info.update(ok_at=int(time.time()), last_error='')
     except Exception as e:
+        # This used to be a print-only failure: for 10 days the bot's memory silently
+        # stopped updating. Keep the error where /storage/status can show it.
+        _state_save_info['last_error'] = f"{type(e).__name__}: {str(e)[:150]}"
+        _state_save_info['failed_at'] = int(time.time())
         print(f"⚠ Bot memory save failed: {e}")
 
 
@@ -5664,11 +5672,18 @@ def _backup_spend_text(day: str) -> str:
 @app.get("/storage/status")
 async def storage_status():
     """Is data actually surviving? Volume mounted, files written, backup configured."""
-    return trade_ledger.storage_status({
+    _out = trade_ledger.storage_status({
         'db_path': str(DB_PATH), 'db_bytes': os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0,
         'bot_state_file': _STATE_FILE, 'forensic_jsonl': forensic_log._JSONL,
         'ledger_rows_all_boxes': sum(b['n'] for b in trade_ledger.stats().values()),
+        'bot_state_saved_at': _state_save_info.get('ok_at') or None,
+        'bot_state_last_error': _state_save_info.get('last_error') or None,
     })
+    if _state_save_info.get('last_error'):
+        _out['problems'] = list(_out.get('problems') or []) + [
+            "The bot's memory could not be saved (" + _state_save_info['last_error'] + "). "
+            "A restart now would lose open trades and settings."]
+    return _out
 
 
 @app.get("/ledger/stats")

@@ -70,8 +70,42 @@ def read_all_events() -> list:
     return out or list(_events)
 
 
+def json_safe(o, _depth=0):
+    """Convert numpy / odd values to plain JSON types. A numpy bool (e.g. the
+    supertrend flag inside a trade's inputs snapshot) is NOT JSON serializable:
+    it made save_bot_state() fail silently on every save after the first trade
+    (bot_state.json froze on Dec 11) and made /forensic/export.json return 500."""
+    if _depth > 12:
+        return str(o)
+    if o is None or isinstance(o, (str, bool, int)):
+        return o
+    if isinstance(o, float):
+        return o if o == o and o not in (float('inf'), float('-inf')) else None
+    if isinstance(o, dict):
+        return {str(k): json_safe(v, _depth + 1) for k, v in o.items()}
+    if isinstance(o, (list, tuple, set, deque)):
+        return [json_safe(v, _depth + 1) for v in o]
+    try:
+        import numpy as _np
+        if isinstance(o, _np.bool_):
+            return bool(o)
+        if isinstance(o, _np.integer):
+            return int(o)
+        if isinstance(o, _np.floating):
+            return json_safe(float(o))
+        if isinstance(o, _np.ndarray):
+            return json_safe(o.tolist(), _depth + 1)
+    except Exception:
+        pass
+    return str(o)
+
+
 def log(event_type: str, asset: str, data: Dict[str, Any], parent_id: Optional[str] = None) -> str:
     """Record a forensic event. Returns event_id for chaining child events."""
+    try:
+        data = json_safe(data)
+    except Exception:
+        data = {"unserializable": str(data)[:500]}
     event_id = f"{event_type}_{_now()}_{asset}"
     event = {
         "id": event_id,
