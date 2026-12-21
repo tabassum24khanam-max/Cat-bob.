@@ -1,0 +1,1 @@
+{"total_events":45,"max_capacity":10000,"by_type":{"cycle_start":11,"memory_restored":2,"trade_open":5,"dashboard_snapshot":9,"cycle_end":9,"news_trailing_stop_active":1,"sentry_news":2,"sentry_wake":3,"sentry_trigger":1,"trade_flip":1,"trade_close":1},"by_asset":{"*":35,"BTC":4,"SPY":2,"NVDA":3,"XOM":1},"oldest_ts":1797620276603,"newest_ts":1797889522933}
