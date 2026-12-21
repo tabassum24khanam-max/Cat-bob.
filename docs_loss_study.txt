@@ -1,0 +1,21 @@
+BIG LOSSES - what the data says (Dec 21, 2026). Paper only. No AI calls were used.
+
+1) Real trades from the ledger (Dec 11-20), V3.5 main book, 20 closed trades:
+   - 20 of 20 were SELL (shorts) while the market rose. Win rate 20%.
+   - avg win +1.07%, avg loss -0.77% after costs; 5 stop-loss exits (avg -1.78%) cost -8.9% in total,
+     every other exit type together was +0.9%. So the "big losses" are the stop-outs on wrong-way shorts.
+   - V2 FROZEN: 9 trades, 8 of 9 shorts, 22% wins.
+
+2) Random-direction test (backend/guard_study.py): BTC ETH SOL SPY NVDA XOM, 2 years of hourly bars,
+   15,173 trades, a RANDOM side every 4th bar, exited with the bot's real exit rules, after costs.
+   - V3.5 exits: 71.7% wins, avg win +0.21%, avg loss -1.34%  -> net -0.23% per trade.
+     A high win rate with tiny wins and big stops loses money by design (needs ~86% wins to break even).
+   - V4 exits (2R target, no early lock): 50.1% wins, avg win +0.96%, avg loss -1.39% -> net -0.21%.
+     The exit shape moves win rate vs payoff but does NOT create profit: with random entries both lose about the costs.
+   - "Never short a clear uptrend / never buy a clear downtrend" (V4 rule) would block 27% of random trades.
+     Blocked trades: -0.248% each, allowed: -0.226% each. The difference is inside the noise. No proof it helps.
+
+3) Conclusion: exits and trend filters cannot turn a coin-flip entry into profit. The big losses are the price of
+   entries that have no edge (here: a one-sided bearish lean). The fix has to be in the entries:
+   measure the AI's direction against simple baselines (random, buy-and-hold, trend-follow, ML only) on many calls
+   without trading, and only keep a direction source that beats them.
