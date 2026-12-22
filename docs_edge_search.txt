@@ -70,3 +70,13 @@ EDGE SEARCH AND AUDIT, Dec 22 2026. Paper money. Scripts in research/. Every num
    per year 9.4% | worst drop 33% | up after 1 day 56%, 1 month 66%, 1 year 88%, 3 years 97% of the time (overlapping periods)
    Bad stretches: 2022 -13.8%; Apr 28 - Dec 21 2026 -2.7%.
    SPY alone: 10.6% a year, worst drop 55%, 84% of one-year periods up.
+
+8. ROUND 3, volatile stocks (plan in research/PREREG3.txt, code research/volatile_round3.py). 6 variations on data up to 2020.
+   Breakouts: profit factor 2.3 but no better than random days -> hindsight in the stock list, KILLED.
+   Dips in an uptrend (RSI2 < 5, above 200-day average, out above the 5-day average or after 10 days), frozen, then ONE run on 2021-2026:
+              trades  win%   avg win / loss   PF     per trade   random days
+   to 2020      581   64.0   +4.5 / -5.4      1.48   +0.94%      57-60% win, +0.2 to +0.4%
+   2021-2026    463   62.2   +5.5 / -8.2      1.10   +0.31%      56% win, +0.05 to +0.2%
+   By year: 2021 +1.2% a trade, 2022 -0.9, 2023 +0.2, 2024 +1.5, 2025 -0.2, 2026 -2.2. Worst trade -35%.
+   VERDICT: NOT PROVEN (could be luck, t = 0.7; profit factor under the 1.5 target). Runs on paper as the Dip bot to collect real evidence.
+   Weakness: the stock list was chosen today. 2021-2026 is now used up for these stocks; do not tune on it.

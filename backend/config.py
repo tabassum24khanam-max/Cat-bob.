@@ -55,6 +55,11 @@ ASSETS = {
 
 ALL_ASSETS = ASSETS['crypto'] + ASSETS['stock'] + ASSETS['macro']
 
+# Volatile stocks (Dec 2026), on top of the old list. Kept out of ALL_ASSETS on purpose: that list drives
+# background jobs (ML training, news polling) which would get much heavier. Bots may trade everything in TRADEABLE.
+VOLATILE = ['TSLA', 'NVDA', 'AMD', 'PLTR', 'COIN', 'MSTR', 'SMCI', 'HOOD', 'MARA', 'RIOT', 'SOFI', 'RIVN', 'LCID', 'NIO', 'GME', 'AMC', 'PLUG', 'SNAP', 'CVNA', 'UPST', 'AFRM', 'PTON', 'BYND', 'SPCE', 'SHOP', 'NFLX', 'META', 'MU', 'ENPH']
+TRADEABLE = ALL_ASSETS + [a for a in VOLATILE if a not in ALL_ASSETS]
+
 BINANCE_SYMBOLS = {
     'BTC': 'BTCUSDT', 'ETH': 'ETHUSDT', 'SOL': 'SOLUSDT',
     'BNB': 'BNBUSDT', 'XRP': 'XRPUSDT', 'DOGE': 'DOGEUSDT',
@@ -75,11 +80,13 @@ ASSET_NAMES = {
     'RTX': 'Raytheon Technologies', 'NOC': 'Northrop Grumman', 'GD': 'General Dynamics',
 }
 
+ASSET_NAMES.update({'AMD': 'AMD', 'PLTR': 'Palantir', 'COIN': 'Coinbase', 'MSTR': 'Strategy MicroStrategy', 'SMCI': 'Super Micro Computer', 'HOOD': 'Robinhood', 'MARA': 'MARA Holdings', 'RIOT': 'Riot Platforms', 'SOFI': 'SoFi', 'RIVN': 'Rivian', 'LCID': 'Lucid Motors', 'NIO': 'NIO', 'GME': 'GameStop', 'AMC': 'AMC Entertainment', 'PLUG': 'Plug Power', 'SNAP': 'Snap', 'CVNA': 'Carvana', 'UPST': 'Upstart', 'AFRM': 'Affirm', 'PTON': 'Peloton', 'BYND': 'Beyond Meat', 'SPCE': 'Virgin Galactic', 'SHOP': 'Shopify', 'NFLX': 'Netflix', 'META': 'Meta Facebook', 'MU': 'Micron', 'ENPH': 'Enphase'})
+
 def get_asset_type(asset: str) -> str:
     """Return 'crypto', 'stock', or 'macro' for a given asset."""
     if asset in ASSETS['crypto']:
         return 'crypto'
-    if asset in ASSETS['stock']:
+    if asset in ASSETS['stock'] or asset in VOLATILE:
         return 'stock'
     return 'macro'
 

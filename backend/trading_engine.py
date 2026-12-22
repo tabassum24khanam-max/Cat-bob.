@@ -10,6 +10,7 @@ import os
 import httpx
 from typing import Optional, Dict, List
 from dataclasses import dataclass, field, asdict
+import config
 from config import ALPACA_KEY, ALPACA_SECRET, BINANCE_SYMBOLS, get_asset_type
 
 # Monotonic counter appended to pos_id -- two positions on the same asset
@@ -24,11 +25,18 @@ _pos_id_counter = itertools.count()
 # number vs reality — with ~0.2-1% typical moves on $10k positions, a 5-12bps
 # round trip is a material share of the edge and must be in the baseline.
 ROUND_TRIP_COST_BPS = {'crypto': 12, 'stock': 5, 'macro': 6}
+_NEW_VOLATILE = set(config.TRADEABLE) - set(config.ALL_ASSETS)
+
+
+def cost_bps(asset: str) -> float:
+    """Round-trip cost. The volatile stocks added in Dec 2026 have wider spreads: 0.20%, same as in their test."""
+    return 20 if asset in _NEW_VOLATILE else ROUND_TRIP_COST_BPS.get(get_asset_type(asset), 6)
+
 
 def breakeven_offset_pct(asset: str) -> float:
     """Price move (%) needed for a close to be NET positive: round-trip cost
     plus a 0.05% cushion for slippage on the stop fill itself."""
-    return ROUND_TRIP_COST_BPS.get(get_asset_type(asset), 6) / 100.0 + 0.05
+    return cost_bps(asset) / 100.0 + 0.05
 
 # Set by main.py: asset -> bool, can this asset really be traded right now? A stock stop can
 # not fill while the exchange is shut; 47 of the first 91 stock trades were 'closed' at night.
@@ -318,7 +326,7 @@ class TradingEngine:
         else:
             pnl = (pos.entry_price - current_price) / pos.entry_price * pos.size
 
-        fee = pos.size * ROUND_TRIP_COST_BPS.get(get_asset_type(pos.asset), 6) / 10000.0
+        fee = pos.size * cost_bps(pos.asset) / 10000.0
         pnl -= fee
 
         pos.status = 'closed'
@@ -347,7 +355,7 @@ class TradingEngine:
             import trade_ledger
             _d = 1 if pos.direction == 'BUY' else -1
             _pct = (current_price - pos.entry_price) / pos.entry_price * 100 * _d \
-                   - ROUND_TRIP_COST_BPS.get(get_asset_type(pos.asset), 6) / 100.0
+                   - cost_bps(pos.asset) / 100.0
             _gap = ((pos.check_price - pos.analysis_price) / pos.analysis_price * 100) if (pos.check_price and pos.analysis_price) else None
             trade_ledger.record({
                 'id': pos_id, 'box': self.box or 'unknown', 'asset': pos.asset, 'side': pos.direction,

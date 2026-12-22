@@ -56,11 +56,12 @@
   <div class="card">
     <div class="state" id="state">Loading…</div>
     <div class="note" id="sub"></div>
-    <div class="btns"><button class="go" id="start">START SAFE BOT</button><button class="halt" id="stop">STOP ALL</button></div>
+    <div class="btns"><button class="go" id="start">START</button><button class="halt" id="stop">STOP ALL</button></div>
     <p id="msg" style="margin-top:10px"></p>
   </div>
 
   <div class="grid">
+    <div class="card bot" id="dip"></div>
     <div class="card bot" id="carry"></div>
     <div class="card bot" id="v35"></div>
     <div class="card bot" id="v2"></div>
@@ -89,6 +90,7 @@
     <summary>Settings and extras</summary>
     <div class="more">
       <div><h3>Coins and stocks for the AI bots</h3><div class="chips" id="chips" style="margin-top:8px"></div></div>
+      <div><h3>New: volatile stocks</h3><p class="note">For V3.5. V2 is frozen and only knows the old list. The Dip bot always watches all of these, plus TSLA and NVDA.</p><div class="chips" id="hot" style="margin-top:8px"></div></div>
       <div class="row">
         <label>Check every <select id="iv"><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>
         <label>Money $ <input type="number" id="eq" min="100" step="1000" value="1000000"></label>
@@ -104,15 +106,16 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const COINS = ['BTC','ETH','SOL','BNB','XRP','DOGE','AAPL','TSLA','NVDA','MSFT','GOOGL','SPY','XOM'];
+const COINS = ['BTC','ETH','SOL','BNB','XRP','DOGE','AAPL','TSLA','NVDA','MSFT','GOOGL','SPY','XOM','LMT','RTX'];
+const HOT = ['AMD', 'PLTR', 'COIN', 'MSTR', 'SMCI', 'HOOD', 'MARA', 'RIOT', 'SOFI', 'RIVN', 'LCID', 'NIO', 'GME', 'AMC', 'PLUG', 'SNAP', 'CVNA', 'UPST', 'AFRM', 'PTON', 'BYND', 'SPCE', 'SHOP', 'NFLX', 'META', 'MU', 'ENPH'];
 let sel = new Set(['BTC','SPY','NVDA','XOM']);
-try { const s = JSON.parse(localStorage.getItem('um_home') || '{}'); if (s.sel && s.sel.length) sel = new Set(s.sel.filter(c => COINS.includes(c)));
+try { const s = JSON.parse(localStorage.getItem('um_home') || '{}'); if (s.sel && s.sel.length) sel = new Set(s.sel.filter(c => COINS.includes(c) || HOT.includes(c)));
   if (s.iv) $('iv').value = s.iv; if (+s.eq >= 100) $('eq').value = s.eq; } catch (e) {}
 const save = () => { try { localStorage.setItem('um_home', JSON.stringify({sel:[...sel], iv:+$('iv').value, eq:$('eq').value})); } catch (e) {} };
 let newMoney = false;   // true only when the Money box was changed: otherwise a bot keeps the balance it has
 $('iv').onchange = save; $('eq').onchange = () => { newMoney = true; save(); };
-function chips() { $('chips').innerHTML = ''; COINS.forEach(c => { const b = document.createElement('button'); b.className = 'chip' + (sel.has(c) ? ' sel' : ''); b.textContent = c;
-  b.onclick = () => { sel.has(c) ? sel.delete(c) : sel.add(c); if (!sel.size) sel.add(c); save(); chips(); }; $('chips').appendChild(b); }); }
+function chips() { for (const [id, list] of [['chips', COINS], ['hot', HOT]]) { $(id).innerHTML = ''; list.forEach(c => { const b = document.createElement('button'); b.className = 'chip' + (sel.has(c) ? ' sel' : ''); b.textContent = c;
+  b.onclick = () => { sel.has(c) ? sel.delete(c) : sel.add(c); if (!sel.size) sel.add(c); save(); chips(); }; $(id).appendChild(b); }); } }
 const get = async u => { const r = await fetch(u, {signal: AbortSignal.timeout(25000)}); if (!r.ok) throw new Error(r.status); return r.json(); };
 const post = async (u, b) => { try { return (await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b || {})})).ok; } catch (e) { return false; } };
 const money = v => v == null ? '—' : '$' + Math.round(v).toLocaleString();
@@ -122,7 +125,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;
 const pill = (on, a = 'RUNNING', b = 'STOPPED') => `<span class="pill ${on ? 'on' : ''}">${on ? a : b}</span>`;
 const card = (id, name, on, big, lines, labels) => { $(id).innerHTML = `<div class="top"><h2>${name}</h2>${labels ? pill(on, ...labels) : pill(on)}</div><div class="money">${big}</div>` + lines.map(l => `<div class="note">${l}</div>`).join(''); };
 // what the bot would really have if every open trade was closed this second, fees taken off
-const FEE = a => ['BTC','ETH','SOL','BNB','XRP','DOGE'].includes(a) ? .0012 : /=F$/.test(a) ? .0006 : .0005;
+const FEE = a => ['BTC','ETH','SOL','BNB','XRP','DOGE'].includes(a) ? .0012 : HOT.includes(a) ? .002 : /=F$/.test(a) ? .0006 : .0005;
 const cashNow = d => { const o = d.open_positions || [], base = (d.heartbeat || {}).equity; if (!o.length || base == null || (d.position_health || []).length < o.length) return '';
   const diff = (d.unrealized_pnl || 0) - o.reduce((s, p) => s + (p.size || 0) * FEE(p.asset), 0);
   return `<div class="cash">If you cash out now, after fees: <b>${money(base + diff)}</b> <span class="${diff > 0 ? 'pos' : 'neg'}">(${diff > 0 ? '+' : '−'}$${Math.abs(diff).toFixed(2)})</span><br><span class="note">The big number counts finished trades only.</span></div>`; };
@@ -130,6 +133,12 @@ const sw = (k, isOn) => `<button class="sw ${isOn ? 'halt' : 'go'}" data-sw="${k
 const opens = l => l.length ? 'Open now: ' + l.map(o => `${esc(o.a)} ${o.d} ${pct(o.p)}`).join(', ') : 'No open trades';
 const on = {};
 
+async function loadDip() {
+  const d = await get('/dip/status'); on.dip = d.enabled;
+  const w = d.open.length ? opens(d.open.map(o => ({a:o.asset, d:'BUY', p:o.pct}))) : !d.enabled ? '' : d.last_tick ? 'No hard dip to buy right now. Buys in the first hour of the US market.' : d.market_open ? 'Reading the market…' : 'Starts when the US market opens.';
+  card('dip', 'Dip bot', d.enabled, money(d.equity), [`Buys hard dips in ${d.watching} volatile stocks. No AI.`, w, d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
+  if (d.open.length) $('dip').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
+}
 async function loadCarry() {
   const d = await get('/carry/status'); on.carry = d.enabled;
   const best = Object.entries(d.fees_per_year || {}).sort((a, b) => b[1] - a[1])[0];
@@ -160,7 +169,7 @@ async function loadExam() {
   $('exam').innerHTML = '<table><tr><th>Who</th><th>Calls marked</th><th>Right</th><th>Avg per call</th></tr>' + order.map(k => `<tr><td>${k === 'claude' || k === 'bot' ? '<b>' + c[k].label + '</b>' : c[k].label}</td><td>${c[k].marked}<span class="note"> of ${c[k].calls}</span></td><td>${plain(c[k].right_pct)}</td><td>${pct(c[k].avg_pct)}</td></tr>`).join('') + '</table>';
 }
 async function loadScore() {
-  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Safe bot','carry'],['V3.5 AI','v35'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
+  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Dip bot','dip'],['Safe bot','carry'],['V3.5 AI','v35'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
   $('score').innerHTML = '<table><tr><th>Bot</th><th>Trades</th><th>Wins</th><th>Avg per trade</th></tr>' + rows.filter(([, k]) => b[k] || k !== 'botv2').map(([n, k]) => { const x = b[k] || {n:0};
     return `<tr><td><b>${n}</b></td><td>${x.n}${x.n < 30 ? ' <span class="note">of 30</span>' : ''}<div class="track"><div class="fill" style="width:${Math.min(100, x.n / 30 * 100)}%"></div></div></td><td>${plain(x.win_rate)}</td><td><b>${pct(x.avg_return_pct)}</b>${x.n ? `<div class="note" style="font-size:12px">win ${pct(x.avg_win_pct, 1)}<br>loss ${pct(x.avg_loss_pct, 1)}</div>` : ''}</td></tr>`; }).join('') + '</table>';
 }
@@ -170,16 +179,16 @@ async function loadExtras() {
   if (c) $('cost').textContent = 'AI spend today (V3.5 and BOT / HYBRID): $' + Object.values(c.by_book || {}).reduce((a, x) => a + (x.usd || 0), 0).toFixed(3);
   if (s) { $('warn').textContent = (s.problems || []).join(' '); $('store').textContent = (s.volume_mounted ? 'Data is saved on the server disk. ' : '') + 'Version ' + s.commit + ' · ' + location.origin; }
 }
-const LOADERS = {carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
+const LOADERS = {dip:loadDip, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
 async function refresh() {
   await Promise.all(Object.entries(LOADERS).map(async ([k, f]) => { try { await f(); } catch (e) { if ($(k) && !$(k).innerHTML.includes('money')) $(k).innerHTML = '<div class="note">Could not load, trying again…</div>'; } }));
-  const names = {carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
-  $('state').textContent = r.length ? 'Running' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Safe bot. V3.5 and V2 have their own switch below.';
+  const names = {dip:'Dip bot', carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
+  $('state').textContent = r.length ? 'Running' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Dip bot and the Safe bot, both free. V3.5 and V2 have their own switch below.';
   try { await loadExtras(); } catch (e) {}
 }
 $('start').onclick = async () => {
   $('start').disabled = true; $('msg').textContent = 'Starting…';
-  $('msg').textContent = await post('/carry/start') ? 'Safe bot started.' : 'Safe bot did not start. Press START again.'; $('start').disabled = false; refresh();
+  $('msg').textContent = (await Promise.all([post('/dip/start'), post('/carry/start')])).every(Boolean) ? 'Started.' : 'Something did not start. Press START again.'; $('start').disabled = false; refresh();
 };
 let busy = false;
 document.addEventListener('click', async e => {
@@ -200,7 +209,7 @@ document.addEventListener('click', async e => {
   $('msg').textContent = ok ? `${name} is ${up ? 'ON' : 'OFF'}.` : `That did not work. Press it again.`; busy = false; refresh();
 });
 $('stop').onclick = async () => {
-  if (!confirm('Stop every bot now?\n\nV3.5 and Safe bot trades that are open stay protected. V2 is switched off, and a copy of its open trades is saved.')) return;
+  if (!confirm('Stop every bot now?\n\nNo new trades. Open trades are still closed by each bot\'s own rules. V2 is switched off, and a copy of its open trades is saved.')) return;
   $('stop').disabled = true; $('msg').textContent = 'Stopping…';
   $('msg').textContent = await post('/bots/stop-all') ? 'Everything is stopped.' : 'Stop failed. Press it again.'; $('stop').disabled = false; refresh();
 };

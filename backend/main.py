@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from config import BINANCE_SYMBOLS, ASSET_NAMES, WORKER_URL, ALL_ASSETS, get_asset_type, set_setting, is_configured, DEEPSEEK_CHAT_URL
+from config import BINANCE_SYMBOLS, ASSET_NAMES, WORKER_URL, ALL_ASSETS, TRADEABLE, get_asset_type, set_setting, is_configured, DEEPSEEK_CHAT_URL
 from database import (init_db, get_predictions, save_prediction, update_prediction_outcome,
                       similarity_search, get_news_history, get_macro_history, DB_PATH,
                       get_accuracy_stats, update_accuracy_stats, get_upcoming_events)
@@ -42,6 +42,7 @@ from trading_engine import get_engine as get_trading_engine, TradingEngine, Posi
 from dataclasses import asdict as _pos_asdict
 import ghost_lab
 import carry_bot
+import dip_bot
 import exam
 import export_pack
 import trading_engine as _tengine
@@ -188,6 +189,7 @@ def _asset_tradeable_now(asset: str) -> tuple:
     return True, ''
 
 
+dip_bot.MARKET_OPEN = lambda: _asset_tradeable_now('TSLA')[0]
 _tengine.MARKET_OPEN = lambda a: _asset_tradeable_now(a)[0]   # stops can only fill while the market is open
 
 
@@ -1183,6 +1185,7 @@ async def startup():
     asyncio.create_task(_v2_position_monitor())
     asyncio.create_task(_ghost_monitor())
     asyncio.create_task(carry_bot.loop())
+    asyncio.create_task(dip_bot.loop())
     asyncio.create_task(exam.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
     asyncio.create_task(_event_sentry_loop())
@@ -5137,9 +5140,9 @@ class AutotraderStartRequest(BaseModel):
 
 @app.post("/autotrader/start")
 async def autotrader_start(req: AutotraderStartRequest):
-    valid_assets = [a for a in req.assets if a in ALL_ASSETS]
+    valid_assets = [a for a in req.assets if a in TRADEABLE]
     if not valid_assets:
-        return {"ok": False, "error": f"No valid assets. Choose from: {ALL_ASSETS}"}
+        return {"ok": False, "error": f"No valid assets. Choose from: {TRADEABLE}"}
     # Supersede any existing loop(s): bump the generation so stale loops self-exit.
     # (The old 1-second wait raced against multi-minute cycles -> twin loops.)
     _autotrader['_run_generation'] += 1
@@ -5420,9 +5423,9 @@ class AutotraderV2StartRequest(BaseModel):
 async def autotrader_v2_start(req: AutotraderV2StartRequest):
     """Start the independent V2 dashboard bot -- its own book, its own clock,
     separate from the main V3 bot and from Compare Mode's shadow book."""
-    valid_assets = [a for a in req.assets if a in ALL_ASSETS]
+    valid_assets = [a for a in req.assets if a in TRADEABLE]
     if not valid_assets:
-        return {"ok": False, "error": f"No valid assets. Choose from: {ALL_ASSETS}"}
+        return {"ok": False, "error": f"No valid assets. Choose from: {TRADEABLE}"}
     global _v2_engine_inst
     _autotrader_v2['_run_generation'] += 1
     _autotrader_v2['_loop_running'] = False
@@ -5653,6 +5656,11 @@ async def stop_all_bots():
         out['botv2'] = (await autotrader_v2_stop()) is not None
     except Exception as e:
         out['botv2'] = f'error {e}'
+    try:
+        dip_bot.stop()        # no new buys; what it owns is still sold by its rules
+        out['dip_bot'] = True
+    except Exception as e:
+        out['dip_bot'] = f'error {e}'
     try:
         carry_bot.stop()
         out['safe_bot'] = True
@@ -5915,6 +5923,28 @@ async def edge_report_endpoint():
 
 
 # ── SAFE BOT, the Claude exam, and the one-click data download ─────────────
+
+@app.get("/assets")
+async def assets_list():
+    return {"assets": TRADEABLE, "new": [a for a in TRADEABLE if a not in ALL_ASSETS]}
+
+
+@app.get("/dip/status")
+async def dip_status():
+    return dip_bot.status()
+
+
+@app.post("/dip/start")
+async def dip_start():
+    dip_bot.start()
+    return {"ok": True}
+
+
+@app.post("/dip/stop")
+async def dip_stop():
+    dip_bot.stop()
+    return {"ok": True}
+
 
 @app.get("/carry/status")
 async def carry_status():
