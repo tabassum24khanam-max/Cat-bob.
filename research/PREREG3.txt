@@ -1,0 +1,10 @@
+ROUND 3, written before any of these stocks' prices were opened. Volatile US stocks, daily bars.
+Universe (winners AND crashed names, fixed now): TSLA NVDA AMD PLTR COIN MSTR SMCI HOOD MARA RIOT SOFI RIVN LCID NIO GME AMC PLUG SNAP ROKU CVNA UPST AFRM PTON BYND SPCE SHOP NFLX META MU ENPH
+Dev: up to 2020-12-31. Holdout 2021-01-01..2026-12-21, opened once with ONE frozen rule. Signal at close, fill next open. Cost 0.20% round trip.
+Six variations on dev, long only, close > 200-day average:
+ DIP  RSI2 < 10 or < 5; leave next open after close > 5-day average (max 10 days); stop none or 4 ATR   (4 variations)
+ MOVE close above 50-day high; trailing stop 3 ATR; or 20-day high                                      (2 variations)
+Compare with random days under the same filter and same exit. Pick on dev by profit factor with 100+ trades.
+Known weakness: names chosen today (hindsight), only partly fixed by including crashed ones.
+Dev result seen (21 stocks had data; ROKU not downloadable). MOVE had the best profit factor (2.33) but did NOT beat random days, so it is rejected: that profit is hindsight in the stock list.
+DIP beat random days in all 4 variations. FROZEN CHOICE: DIP, RSI2 < 5, no stop, leave after close > 5-day average or 10 days. (Change from "pick by profit factor", for the reason above.)

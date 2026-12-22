@@ -55,6 +55,13 @@ ASSETS = {
 
 ALL_ASSETS = ASSETS['crypto'] + ASSETS['stock'] + ASSETS['macro']
 
+# Volatile stocks (Dec 2026), on top of the old list. Kept out of ALL_ASSETS on purpose: that list drives
+# background jobs (ML training, news polling) which would get much heavier. Bots may trade everything in TRADEABLE.
+VOLATILE = ['TSLA', 'NVDA', 'AMD', 'PLTR', 'COIN', 'MSTR', 'SMCI', 'HOOD', 'MARA', 'RIOT', 'SOFI', 'RIVN', 'LCID', 'NIO', 'GME', 'AMC', 'PLUG', 'SNAP', 'CVNA', 'UPST', 'AFRM', 'PTON', 'BYND', 'SPCE', 'SHOP', 'NFLX', 'META', 'MU', 'ENPH']
+# About 4 large stocks from every sector, so a rule that works here is not just working on one kind of stock.
+GENERAL = ['AAPL', 'MSFT', 'GOOGL', 'INTC', 'CSCO', 'ORCL', 'CRM', 'QCOM', 'AMZN', 'HD', 'NKE', 'MCD', 'WMT', 'COST', 'PG', 'KO', 'JPM', 'BAC', 'GS', 'V', 'UNH', 'JNJ', 'PFE', 'LLY', 'CAT', 'BA', 'GE', 'UPS', 'LMT', 'RTX', 'XOM', 'CVX', 'SLB', 'LIN', 'FCX', 'NEM', 'NEE', 'DUK', 'AMT', 'PLD', 'T', 'VZ', 'DIS', 'CMCSA']
+TRADEABLE = ALL_ASSETS + [a for a in VOLATILE + GENERAL if a not in ALL_ASSETS]
+
 BINANCE_SYMBOLS = {
     'BTC': 'BTCUSDT', 'ETH': 'ETHUSDT', 'SOL': 'SOLUSDT',
     'BNB': 'BNBUSDT', 'XRP': 'XRPUSDT', 'DOGE': 'DOGEUSDT',
@@ -75,11 +82,15 @@ ASSET_NAMES = {
     'RTX': 'Raytheon Technologies', 'NOC': 'Northrop Grumman', 'GD': 'General Dynamics',
 }
 
+ASSET_NAMES.update({'AMD': 'AMD', 'PLTR': 'Palantir', 'COIN': 'Coinbase', 'MSTR': 'Strategy MicroStrategy', 'SMCI': 'Super Micro Computer', 'HOOD': 'Robinhood', 'MARA': 'MARA Holdings', 'RIOT': 'Riot Platforms', 'SOFI': 'SoFi', 'RIVN': 'Rivian', 'LCID': 'Lucid Motors', 'NIO': 'NIO', 'GME': 'GameStop', 'AMC': 'AMC Entertainment', 'PLUG': 'Plug Power', 'SNAP': 'Snap', 'CVNA': 'Carvana', 'UPST': 'Upstart', 'AFRM': 'Affirm', 'PTON': 'Peloton', 'BYND': 'Beyond Meat', 'SPCE': 'Virgin Galactic', 'SHOP': 'Shopify', 'NFLX': 'Netflix', 'META': 'Meta Facebook', 'MU': 'Micron', 'ENPH': 'Enphase'})
+
+ASSET_NAMES.update({'INTC': 'Intel', 'CSCO': 'Cisco', 'ORCL': 'Oracle', 'CRM': 'Salesforce', 'QCOM': 'Qualcomm', 'AMZN': 'Amazon', 'HD': 'Home Depot', 'NKE': 'Nike', 'MCD': "McDonald's", 'WMT': 'Walmart', 'COST': 'Costco', 'PG': 'Procter & Gamble', 'KO': 'Coca-Cola', 'JPM': 'JPMorgan', 'BAC': 'Bank of America', 'GS': 'Goldman Sachs', 'V': 'Visa', 'UNH': 'UnitedHealth', 'JNJ': 'Johnson & Johnson', 'PFE': 'Pfizer', 'LLY': 'Eli Lilly', 'CAT': 'Caterpillar', 'BA': 'Boeing', 'GE': 'GE Aerospace', 'UPS': 'UPS', 'CVX': 'Chevron', 'SLB': 'SLB', 'LIN': 'Linde', 'FCX': 'Freeport-McMoRan', 'NEM': 'Newmont', 'NEE': 'NextEra Energy', 'DUK': 'Duke Energy', 'AMT': 'American Tower', 'PLD': 'Prologis', 'T': 'AT&T', 'VZ': 'Verizon', 'DIS': 'Disney', 'CMCSA': 'Comcast'})
+
 def get_asset_type(asset: str) -> str:
     """Return 'crypto', 'stock', or 'macro' for a given asset."""
     if asset in ASSETS['crypto']:
         return 'crypto'
-    if asset in ASSETS['stock']:
+    if asset in ASSETS['stock'] or (asset in TRADEABLE and asset not in ASSETS['macro']):
         return 'stock'
     return 'macro'
 
