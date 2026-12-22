@@ -446,3 +446,4 @@ Use numbered steps for anything they must click. When something is risky or unpr
 - **Data**: `/export/all.zip` and `/export/summary.txt`. Start with the summary.
 - Stock trades only close in market hours. Trade counts come from the saved ledger, so restarts and STARTs do not reset them.
 - 2022-2026 daily ETF/crypto data and 2024-2026 funding data are used-up exam years. Do not tune on them again.
+- **All old logs are now marked** (1,813 AI calls, 45 days, Apr-Dec 2026): coin flip. The old 90%+ win rate came from cashing tiny winners and leaving losers to the stop, with fees not counted; the accounts went down. See `docs_edge_search.txt` section 6, data in `test_data/bob_drive/`.

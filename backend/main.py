@@ -5564,13 +5564,38 @@ async def frozen_start():
 
 @app.post("/frozen/stop")
 async def frozen_stop():
+    """V2's own OFF switch: save its open trades, stop its loops, then turn its box off."""
+    out = await _v2_box_stop_loops()
     await frozen_box.stop_process()
-    return {"ok": True, "running": frozen_box.alive()}
+    return {"ok": True, "running": frozen_box.alive(), **out}
 
 
 @app.get("/frozen/status")
 async def frozen_status():
     return {"enabled": frozen_box.ENABLED, "running": frozen_box.alive(), "wanted": frozen_box.wanted()}
+
+
+async def _v2_box_stop_loops() -> dict:
+    """Save a full copy of V2 FROZEN's status (open trades included), then stop both of its loops."""
+    out = {}
+    try:
+        if frozen_box.alive():
+            _r = await frozen_box._client.get('/autotrader/status', timeout=60)
+            if _r.status_code == 200:
+                _d = {'saved_at': int(time.time()), **_r.json()}
+                with open(os.path.join(_STATE_DIR, 'v2_last_status.json'), 'w') as _f:
+                    json.dump(_d, _f)
+                out['v2_open_trades_saved'] = len(_d.get('open_positions', []))
+    except Exception as e:
+        out['v2_open_trades_saved'] = f'error {e}'
+    for path in ('/autotrader/stop', '/autotrader/v2/stop'):
+        try:
+            if frozen_box.alive():
+                r = await frozen_box._client.post(path, json={}, timeout=30)
+                out['v2_frozen' + path.replace('/', '_')] = r.status_code
+        except Exception as e:
+            out['v2_frozen' + path.replace('/', '_')] = f'error {e}'
+    return out
 
 
 @app.post("/bots/stop-all")
@@ -5591,24 +5616,7 @@ async def stop_all_bots():
         out['safe_bot'] = True
     except Exception as e:
         out['safe_bot'] = f'error {e}'
-    # keep a full copy of V2's open trades before its box is switched off
-    try:
-        if frozen_box.alive():
-            _r = await frozen_box._client.get('/autotrader/status', timeout=60)
-            if _r.status_code == 200:
-                _d = {'saved_at': int(time.time()), **_r.json()}
-                with open(os.path.join(_STATE_DIR, 'v2_last_status.json'), 'w') as _f:
-                    json.dump(_d, _f)
-                out['v2_open_trades_saved'] = len(_d.get('open_positions', []))
-    except Exception as e:
-        out['v2_open_trades_saved'] = f'error {e}'
-    for path in ('/autotrader/stop', '/autotrader/v2/stop'):
-        try:
-            if frozen_box.alive():
-                r = await frozen_box._client.post(path, json={}, timeout=30)
-                out['v2_frozen' + path.replace('/', '_')] = r.status_code
-        except Exception as e:
-            out['v2_frozen' + path.replace('/', '_')] = f'error {e}'
+    out.update(await _v2_box_stop_loops())
     try:
         await frozen_box.stop_process()     # frees ~325 MB of Railway memory; its state stays saved
         out['v2_frozen_box'] = 'turned off'

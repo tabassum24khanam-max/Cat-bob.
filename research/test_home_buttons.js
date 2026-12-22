@@ -1,14 +1,16 @@
-// every button on Home, in a real browser, against the real server
-const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:844}});const er=[],calls=[];p.on('pageerror',e=>er.push(e.message));p.on('dialog',d=>d.accept());p.on('request',r=>r.method()=='POST'&&calls.push(new URL(r.url()).pathname));
-const T=async s=>(await p.textContent(s)).trim(),ok=(n,c,x='')=>console.log((c?'PASS ':'FAIL ')+n,x);const H='http://127.0.0.1:8011';const J=u=>p.evaluate(async u=>(await fetch(u)).json(),u);
-await p.goto(H+'/home');await p.waitForFunction(()=>document.getElementById('state').textContent!='Loading…',null,{timeout:60000});ok('loads, says stopped',(await T('#state'))=='Everything is stopped');
-await p.click('summary');await p.click('.chip:text-is("ETH")');await p.click('.chip:text-is("BTC")');await p.selectOption('#iv','60');await p.fill('#eq','50000');await p.fill('#tsz','500');
-await p.click('#start');await p.waitForFunction(()=>/Started|did not/.test(document.getElementById('msg').textContent),null,{timeout:110000});ok('START',(await T('#msg'))=='Started.',await T('#msg'));
-const a=await J('/autotrader/status'),v=await J('/v2o/autotrader/status'),c=await J('/carry/status');ok('settings reach V3.5',a.enabled&&a.interval_minutes==60&&a.trade_size==500&&a.assets.includes('ETH')&&!a.assets.includes('BTC'),a.assets.join());ok('V2 running',v.enabled);ok('Safe bot running',c.enabled);
-await p.waitForTimeout(16000);ok('page says Running',(await T('#state'))=='Running',await T('#sub'));await p.screenshot({path:'/tmp/claude-0/s/391231946240/scratchpad/h_run.png',fullPage:true});
-await p.click('#stop');await p.waitForFunction(()=>/Everything is stopped|failed/.test(document.getElementById('msg').textContent),null,{timeout:60000});const a2=await J('/autotrader/status'),c2=await J('/carry/status');ok('STOP ALL stops everything',!a2.enabled&&!c2.enabled&&(await p.evaluate(async()=>(await fetch('/v2o/autotrader/status')).status))==503);
-await p.click('#aiOff');await p.waitForTimeout(3000);ok('Block AI',(await J('/autotrader/status')).ai_mode=='off',await T('#msg'));
-await p.reload();await p.waitForTimeout(3000);await p.click('summary');ok('settings remembered',await p.inputValue('#eq')=='50000'&&await p.inputValue('#iv')=='60');
-const[d]=await Promise.all([p.waitForEvent('download'),p.click('.dl')]);ok('Download my data',d.suggestedFilename().endsWith('.zip'),d.suggestedFilename());
-for(const l of await p.$$eval('a[href]:not(.dl)',x=>x.map(e=>e.getAttribute('href')))){const s=await p.evaluate(async l=>(await fetch(l)).status,l);ok('link '+l,s==200||(l=='/v2o/bot'&&s==503),s)}
-ok('no page errors',!er.length,er.join());ok('fits phone',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await b.close()})().catch(e=>{console.log('FAIL crash',e.message.slice(0,300));process.exit(1)})
+// every button on Home, in a real browser, against a real local server
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:844}});const er=[];let fails=0;p.on('pageerror',e=>er.push(e.message));p.on('dialog',d=>d.accept());
+const T=async s=>(await p.textContent(s)).trim(),ok=(n,c,x='')=>{if(!c)fails++;console.log((c?'PASS ':'FAIL ')+n,x)};const H='http://127.0.0.1:8011',S='/tmp/claude-0/s/391231946240/scratchpad/';const J=u=>p.evaluate(async u=>{const r=await fetch(u);return r.ok?r.json():{code:r.status}},u),msg=re=>p.waitForFunction(r=>new RegExp(r).test(document.getElementById('msg').textContent),re,{timeout:110000});
+await p.goto(H+'/home');await p.waitForFunction(()=>document.querySelectorAll('[data-sw]').length==2,null,{timeout:60000});await p.waitForTimeout(1500);
+const s0=await J('/autotrader/status');ok('open trades restored',s0.open_positions.length==2,s0.heartbeat.equity);const c=await T('#v35 .cash');ok('cash-out number shown',/after fees/.test(c),c);
+const want=s0.heartbeat.equity+s0.unrealized_pnl-(1000*.0012+4000*.0005);ok('cash-out number right',Math.abs(want-(+c.match(/\$([\d,]+)/)[1].replace(/,/g,'')))<3,want.toFixed(2));
+await p.screenshot({path:S+'s_off.png',fullPage:true});
+await p.click('#start');await msg('started');let a=await J('/autotrader/status');ok('START runs only the Safe bot',(await J('/carry/status')).enabled&&!a.enabled&&(await J('/v2o/autotrader/status')).code==503);
+await p.click('[data-sw=v35]');await msg('V3.5 is ON');a=await J('/autotrader/status');ok('V3.5 on, balance and trades kept',a.enabled&&Math.abs(a.heartbeat.equity-s0.heartbeat.equity)<60&&a.open_positions.length>=1,a.heartbeat.equity+' '+a.open_positions.length);
+await p.waitForTimeout(1500);await p.click('[data-sw=v2]');await msg('V2 is ON');ok('V2 on',(await J('/v2o/autotrader/status')).enabled);await p.waitForTimeout(2500);await p.screenshot({path:S+'s_on.png',fullPage:true});
+await p.click('[data-sw=v2]');await msg('V2 is OFF');ok('V2 off alone, copy saved',(await J('/v2o/autotrader/status')).code==503&&(await J('/v2/last')).saved_at>0&&(await J('/autotrader/status')).enabled);
+await p.waitForTimeout(1500);await p.click('[data-sw=v35]');await msg('V3.5 is OFF');ok('V3.5 off alone',!(await J('/autotrader/status')).enabled&&(await J('/carry/status')).enabled);
+await p.click('#stop');await msg('Everything is stopped');ok('STOP ALL',!(await J('/carry/status')).enabled&&!(await J('/autotrader/status')).enabled);
+await p.click('summary');await p.click('#aiOff');await msg('AI is blocked');ok('Block AI',(await J('/autotrader/status')).ai_mode=='off');
+const[d]=await Promise.all([p.waitForEvent('download'),p.click('.dl')]);ok('download',d.suggestedFilename().endsWith('.zip'));
+ok('no page errors',!er.length,er.join());ok('fits phone',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await b.close();process.exit(fails)})().catch(e=>{console.log('FAIL crash',e.message.slice(0,300));process.exit(1)})
