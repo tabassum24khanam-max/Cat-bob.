@@ -813,10 +813,11 @@ def load_bot_state() -> tuple:
         _autotrader_v2.update({k: v for k, v in saved_v2.items() if k != '_loop_running'})
         _autotrader_v2['_loop_running'] = False
         age_min = (time.time() - state.get('saved_at', 0)) / 60
-        # If trades closed long after this save, the save is out of date (the old save bug).
+        # A save happens right after every close, so a trade closed 10+ minutes after this save means
+        # the save is out of date (the old save bug).
         # Never restart a bot from out-of-date memory: it could be one the owner has stopped.
         _last_exit = max([r.get('exit_time') or 0 for r in trade_ledger.read_all() if r.get('box') == 'v35'] or [0])
-        if _last_exit - state.get('saved_at', 0) > 3 * 3600:
+        if _last_exit - state.get('saved_at', 0) > 600:
             _autotrader['enabled'] = False; _autotrader['status'] = 'stopped'
             _autotrader_v2['enabled'] = False
             print('⚠ Saved memory is older than the last trades: bots stay STOPPED until START is pressed')
