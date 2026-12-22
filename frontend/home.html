@@ -74,6 +74,12 @@
     <div class="scroll" id="score">Loading…</div>
   </div>
 
+  <details>
+    <summary>Voting power: what works and what does not</summary>
+    <p class="note" style="margin:8px 0">Nobody gets a say for sounding sure. The market marks every call one day later. Power comes after 100 marked calls that clearly beat a coin flip, and it goes away again when they stop beating it.</p>
+    <div class="scroll" id="votes">Loading…</div>
+  </details>
+
   <div class="card">
     <h2>Claude against the bot</h2>
     <p class="note" style="margin:4px 0 8px">Same asset, same moment, UP or DOWN. The real market marks it one day later. To be good, you must beat the coin flip and "always up".</p>
@@ -185,7 +191,15 @@ async function loadExtras() {
   if (c) $('cost').textContent = 'AI spend today (V3.5 and BOT / HYBRID): $' + Object.values(c.by_book || {}).reduce((a, x) => a + (x.usd || 0), 0).toFixed(3);
   if (s) { $('warn').textContent = (s.problems || []).join(' '); $('store').textContent = (s.volume_mounted ? 'Data is saved on the server disk. ' : '') + 'Version ' + s.commit + ' · ' + location.origin; }
 }
-const LOADERS = {dip:loadDip, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
+async function loadVotes() {
+  const d = await get('/votes'), row = (n, checked, right, p, cls) => `<tr><td>${n}</td><td>${checked}</td><td>${right}</td><td><span class="pill ${cls}">${p}</span></td></tr>`;
+  $('votes').innerHTML = '<table><tr><th>Who</th><th>Checked</th><th>Right</th><th>Power</th></tr>'
+    + d.proven.map(x => row(`<b>${esc(x.name)}</b><div class="note">Dip bot</div>`, x.checked.toLocaleString(), x.right + '%', 'FULL', 'on')).join('')
+    + d.voters.map(v => row(`${esc(v.name)}<div class="note">V3.5</div>`, (v.before_calls ? v.before_calls.toLocaleString() : '—') + `<div class="note">new: ${v.calls} of ${d.needs_calls}</div>`,
+      (v.before_calls ? v.before_right + '%' : '—') + (v.calls ? `<div class="note">new: ${plain(v.right_pct)}</div>` : ''), v.power ? Math.round(v.power * 100) + '%' : '0', v.power ? 'on' : '')).join('')
+    + d.useless.map(x => row(esc(x.name), x.checked.toLocaleString(), x.right + '%', '0', '')).join('') + '</table>';
+}
+const LOADERS = {votes:loadVotes, dip:loadDip, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
 async function refresh() {
   await Promise.all(Object.entries(LOADERS).map(async ([k, f]) => { try { await f(); } catch (e) { if ($(k) && !$(k).innerHTML.includes('money')) $(k).innerHTML = '<div class="note">Could not load, trying again…</div>'; } }));
   const names = {dip:'Dip bot', carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);

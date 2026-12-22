@@ -239,12 +239,8 @@ def stops_for_v4(result: dict, price: float) -> tuple:
 def size_for(b: TradingEngine, ctx: dict) -> float:
     """Simple, deterministic sizing. Win rate and % return don't depend on size;
     the lab compares books in %, never in $."""
-    scale = ctx.get('pqs_scale', 1.0) * ctx.get('adx_scale', 1.0) * ctx.get('chop_scale', 1.0)
     custom = ctx.get('trade_size', 0) or 0
-    if custom > 0:
-        return round(min(custom * scale, b._equity * 0.25), 2)
-    base = max(min(b._equity * 0.02, 50000), 500)
-    return round(min(base * scale, b._equity * 0.25), 2)
+    return round(min(custom if custom > 0 else max(min(b._equity * 0.02, 50000), 500), b._equity * 0.25), 2)
 
 
 def _time_decay_stop(hard_stop_pct: float, age_seconds: int, max_hold_seconds: int) -> float:
@@ -569,19 +565,14 @@ def twin_direction(result: dict):
 
 
 def twin_ctx(result: dict, base: dict, detect_chop) -> dict:
-    """Sizing inputs computed from THIS result with the same formulas as the V3.5 loop."""
+    """The inputs of the rules computed from THIS result, with the same formulas as the V3.5 loop."""
     ind = result.get('ind') or {}
-    adx = ind.get('adx', 0) or 0
-    adx_scale = 1.0 if adx >= 25 else 0.6 if adx >= 15 else 0.4
     try:
         is_chop, sev = detect_chop(ind)
     except Exception:
         is_chop, sev = False, 0.0
-    chop_scale = max(0.15, 1.0 - sev) if is_chop else 1.0
     pqs = (result.get('pqs') or {}).get('score', 0) or 0
-    pqs_scale = 1.0 if pqs >= 7 else 0.75 if pqs >= 5 else 0.5 if pqs >= 3 else 0.35
-    return {**base, 'pqs_score': pqs, 'pqs_scale': pqs_scale, 'adx_scale': adx_scale,
-            'chop_scale': chop_scale, 'is_chop': is_chop, 'chop_severity': sev}
+    return {**base, 'pqs_score': pqs, 'is_chop': is_chop, 'chop_severity': sev}
 
 
 async def on_twin_pair(asset: str, answers: dict, base_ctx: dict, detect_chop, fetch_price) -> list:

@@ -12,6 +12,7 @@ import dip_bot
 import exam
 import forensic_log
 import trade_ledger
+import votes
 
 PART = 700_000      # characters per text file
 
@@ -25,6 +26,8 @@ def summary_text() -> str:
         L.append(f"{k} | {b['n']} | {b['win_rate']} | {b['avg_win_pct']} | {b['avg_loss_pct']} | {b['avg_return_pct']} | {b['profit_factor']} | {t(b['first'])} | {t(b['last'])}")
     L += ['', 'EXAM (1-day calls, marked by the real market)', 'who | calls | marked | right % | avg per call %']
     L += [f"{v['label']} | {v['calls']} | {v['marked']} | {v['right_pct']} | {v['avg_pct']}" for v in exam.report().values()]
+    L += ['', 'VOTING POWER IN V3.5 (calls marked one day later)', 'voter | marked calls | days | right % | avg per call % | power']
+    L += [f"{v['name']} | {v['calls']} | {v['days']} | {v['right_pct']} | {v['avg_pct']} | {v['power']}" for v in votes.report()['voters']]
     L += ['', 'DIP BOT', json.dumps(dip_bot.status()), '', 'SAFE BOT', json.dumps(carry_bot.status()), '', 'LAST 60 CLOSED TRADES OF THE MAIN BOTS']
     rows = [r for r in trade_ledger.read_all() if r.get('box') in ('v35', 'v2_frozen', 'carry', 'botv2')]
     for r in sorted(rows, key=lambda r: r.get('exit_time') or 0)[-60:]:

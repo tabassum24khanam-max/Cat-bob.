@@ -4,7 +4,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 **Paper trading only. Never edit `frozen_v2/`.**
 
 ## Where things live
-- **Repo:** GitHub `tabassum24khanam-max/cat-bob.`. Work on branch `claude/ultramax-handoff-v2-2lmq5m`, then merge into `main`. Railway auto-deploys `main`.
+- **Repo:** GitHub `tabassum24khanam-max/cat-bob.`. Work on the session's branch, then merge `--no-ff` into `main`. Railway auto-deploys `main`.
 - **Live server:** the owner gives the URL in chat. It is deliberately not written in the repo, because the app's control endpoints have no login.
   - `/home`: simple control page
   - `/bot`: V3.5
@@ -25,7 +25,9 @@ Read this first. The owner wants short, simple answers and real tests before any
 ## The boxes
 | Box | What it is |
 |---|---|
-| V3.5 (`/bot`) | Live code; experiments go here |
+| V3.5 (`/bot`) | Live code; experiments go here. Every bet is the typed size unless a voter has earned voting power (`backend/votes.py`, `/votes`, Home page). |
+| Dip bot (home page) | `backend/dip_bot.py`: buys dips when the market is scared, owns SPY when it is calm. No AI, no AI cost. Results: `docs_edge_search.txt` sections 11 and 15 |
+| Safe bot (home page) | Crypto funding fee with price moves cancelled out. No AI |
 | V2 FROZEN (`/v2o/bot`) | Exact copy of the original V3 (commit 622fdd2), separate process + book. `python frozen_v2/verify_frozen.py` proves it is untouched. Its trades reach the ledger via a poller in `backend/frozen_box.py`. |
 | BOT/HYBRID (`/bot2`) | Separate bot: BOT (no AI), HYBRID (1 AI call), AI (classic pipeline) |
 
@@ -52,6 +54,13 @@ Read this first. The owner wants short, simple answers and real tests before any
 - **Dashboards** show WIN RATE · LAST 20 next to WIN RATE · ALL-TIME. EDGE CHECK needs 30+ trades for a verdict.
 - **Paper-fill audit:** fills still happen at the analysis price (the candle price at the start of the analysis). The price re-read when the trade opens, the gap and the delay are logged.
 - **Telegram:** not set up (optional). If set, a daily trade file is sent at 00:10 UTC.
+
+## Tests (all offline, no AI calls)
+- `research/test_v35_offline.py`: the real V3.5 loop with a fake AI and fake prices.
+- `research/test_votes.py`: voting power rules and a luck simulation.
+- `research/test_core.py`, `test_stale_memory.py`, `test_close_survives_restart.py`, `test_dip.py <folder with old prices>`.
+- `research/test_home_buttons.js`: clicks the home page on a local server.
+- `python frozen_v2/verify_frozen.py` must print OK.
 
 ## Known facts / history
 - **Nothing was deployed between Aug 1 and Dec 4,** so the owner's "87% real / 100% closed" run ran on the V2 FROZEN code. Those dashboard numbers were last-20-trade windows. No trade-level logs from before Dec 9 survive.

@@ -335,7 +335,7 @@ function bUpdateForceTradeHint() {
   if (!ftChk || !hint) return;
   hint.textContent = ftChk.checked
     ? '(ON: trades every interval, no matter what)'
-    : '(OFF: only trades on real conviction — saves credits when flat+choppy)';
+    : '(OFF: only trades when a voter with proven power agrees; nobody has any yet)';
 }
 
 // Restore saved brain + compare choice on load; set up shadow view
@@ -581,24 +581,12 @@ async function bRefresh() {
         + `(${a.wins}W/${a.losses}L/${a.flat}F of ${a.closed_trades}) | PROFIT FACTOR ${f(a.profit_factor)} | `
         + `EXPECTANCY $${f(a.expectancy_usd)}/trade | avg win $${f(a.avg_win_usd)} vs avg loss $${f(a.avg_loss_usd)}`;
     }
+    // Voting power (votes.py): calls are marked by the market a day later, power has to be earned
     const vwEl = document.getElementById('b-v6info');
-    if (vwEl) {
-      let v6 = '';
-      if (d.voter_weights) {
-        const vw = d.voter_weights;
-        // Only ML's learned weight actually feeds the V3 confidence blend today
-        // (as a multiplier on its own 25% slot). Quant/News accuracy are tracked
-        // and shown here for visibility, but do not yet change sizing or
-        // confidence -- labeled accordingly so this isn't read as more than it is.
-        v6 += `VOTER ACCURACY (ML weight is live; Quant/News tracked only): Quant ${(vw.quant*100).toFixed(0)}% | News ${(vw.news*100).toFixed(0)}% | ML ${(vw.ml*100).toFixed(0)}%`;
-      }
-      if (d.voter_grades) {
-        const vg = d.voter_grades;
-        const fmt = k => vg[k] ? `${k}: ${vg[k].correct}/${vg[k].total}` : '';
-        const parts = ['quant','news','ml'].map(fmt).filter(x=>x);
-        if (parts.length) v6 += (v6 ? ' | ' : '') + 'GRADES: ' + parts.join(', ');
-      }
-      vwEl.textContent = v6 || 'V6 voter weights: learning (need 10+ trades)';
+    if (vwEl && d.votes) {
+      const P = d.votes.voters.filter(v => v.power > 0);
+      vwEl.textContent = 'VOTING POWER: ' + (P.length ? P.map(v => `${v.name} ${v.power}`).join(', ') : 'nobody has earned any yet, so every bet is the same size')
+        + ' | MARKED: ' + d.votes.voters.map(v => `${v.name} ${v.calls}/${d.votes.needs_calls}${v.calls ? ` (${v.right_pct}% right)` : ''}`).join(', ');
     }
     // Sentry: cheap always-awake watcher status
     const sentEl = document.getElementById('b-sentry-panel');
