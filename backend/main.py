@@ -744,6 +744,46 @@ def save_bot_state():
         print(f"⚠ Bot memory save failed: {e}")
 
 
+def _reconcile_with_ledger(book: TradingEngine):
+    """A trade the permanent ledger says is closed must never come back open after a restart.
+    Close it in memory with the ledger's own numbers and give the book its profit or loss."""
+    try:
+        still_open = {p.id: p for p in book.positions.values() if p.status == 'open'}
+        if not still_open or not book.box:
+            return
+        for r in trade_ledger.read_all():
+            p = still_open.pop(r.get('id'), None) if r.get('box') == book.box else None
+            if p is None:
+                continue
+            pnl = float(r.get('pnl_usd') or 0)
+            p.status, p.exit_price, p.exit_time, p.pnl = 'closed', r.get('exit_price') or 0, r.get('exit_time') or 0, pnl
+            book._equity += pnl; book.lifetime_pnl += pnl
+            if time.strftime('%Y-%m-%d', time.gmtime(p.exit_time)) == book._day_stamp:
+                book.daily_pnl += pnl
+            c = book.counters; c['n'] += 1
+            if pnl > 0: c['wins'] += 1; c['gross_win'] += pnl
+            elif pnl < 0: c['losses'] += 1; c['gross_loss'] += -pnl
+            else: c['flat'] += 1
+            book._trade_log.append({'id': p.id, 'asset': p.asset, 'direction': p.direction, 'entry': p.entry_price,
+                                    'exit': p.exit_price, 'pnl': pnl, 'fee': 0, 'reason': r.get('exit_reason'),
+                                    'ts': p.exit_time, 'ai_mode': p.ai_mode})
+            print(f"💾 {book.box}: {p.asset} was already closed (${pnl:+.2f}), memory corrected from the ledger")
+    except Exception as e:
+        print(f"⚠ ledger reconcile failed for {book.box}: {e}")
+
+
+async def _state_saver():
+    """Save the bots' memory within seconds of any close, also while a bot is OFF (its stops still work then)."""
+    saved = trade_ledger.writes
+    while True:
+        await asyncio.sleep(10)
+        n = trade_ledger.writes
+        if n != saved:
+            save_bot_state()
+            if not _state_save_info.get('last_error'):
+                saved = n
+
+
 def _restore_book(book: TradingEngine, data: dict):
     book._equity = data.get('equity', book._equity)
     book.daily_pnl = data.get('daily_pnl', 0.0)
@@ -765,6 +805,7 @@ def _restore_book(book: TradingEngine, data: dict):
             book.positions[p.id] = p
         except Exception:
             continue
+    _reconcile_with_ledger(book)
     # Restoring an old save from a previous UTC day must roll daily_pnl
     # immediately, not wait for the next close/heartbeat.
     book._maybe_roll_day()
@@ -1358,6 +1399,7 @@ async def warm_ml_models():
     if present:
         print(f"✓ ML models loaded for {len(present)} assets (real historical training)")
     # Retrain any missing/stale models in the background (non-blocking)
+    asyncio.create_task(_state_saver())
     asyncio.create_task(_ensure_ml_models_fresh())
 
 

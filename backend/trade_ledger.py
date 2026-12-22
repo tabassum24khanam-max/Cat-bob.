@@ -29,6 +29,7 @@ _BACKUP_STATE = os.path.join(LEDGER_DIR, '.backup_state.json')
 
 _seen = set()       # (box, id) already written
 _loaded = False
+writes = 0          # closed trades written since boot: main.py saves the bots' memory when this moves
 _commit = None
 
 
@@ -96,6 +97,7 @@ def record(entry: dict) -> bool:
             f.write(json.dumps(entry, default=str) + '\n')
             f.flush()
         _seen.add(key)
+        globals()['writes'] = writes + 1
         return True
     except Exception as e:
         print(f"⚠ trade_ledger.record failed: {e}")
