@@ -1,0 +1,5 @@
+ROUND 2, written before any funding data was opened. Idea: hold the coin AND short its perpetual future (price moves cancel), collect the funding fee.
+Dev 2020-01..2023-12. Holdout 2024-01..2026-11, opened once. Coins BTC ETH SOL BNB XRP DOGE ADA LINK AVAX LTC.
+Rule: enter next day when 7-day avg funding (yearly) > IN; leave next day when 7-day avg < OUT. Grid IN {5,10,20}% x OUT {0,3}% = 6 variations.
+Costs: 0.40% of position per round trip (4 fills). Capital used = 1.5 x position (futures margin). Equal slots, max 10 coins, no leverage.
+Dev result seen. FROZEN CHOICE: IN 10%, OUT 0%, 7-day average, 10 coins (middle of the grid, not the best win rate). Fee timing made stricter (00:00 fee goes to the previous day's holder).

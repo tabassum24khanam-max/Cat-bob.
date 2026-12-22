@@ -127,18 +127,25 @@ def read_all() -> list:
     return out
 
 
+def returns(box: str) -> list:
+    """Net % of every closed trade this box ever made, oldest first."""
+    return [r['pnl_pct_net'] for r in read_all() if r.get('box') == box and r.get('pnl_pct_net') is not None]
+
+
 def stats() -> dict:
     """All-time closed-trade stats per box, from the ledger (win = net pnl > 0)."""
     boxes = {}
     for r in read_all():
         b = boxes.setdefault(r.get('box', '?'), {'n': 0, 'wins': 0, 'losses': 0, 'flat': 0,
-                                                 'sum_pct': 0.0, 'pnl_usd': 0.0, 'gw': 0.0, 'gl': 0.0,
+                                                 'sum_pct': 0.0, 'wp': [], 'lp': [], 'pnl_usd': 0.0, 'gw': 0.0, 'gl': 0.0,
                                                  'first': None, 'last': None,
                                                  'gap_n': 0, 'gap_abs': 0.0, 'gap_max': 0.0, 'delay_sum': 0.0})
         pnl = r.get('pnl_usd') or 0.0
         b['n'] += 1
         b['pnl_usd'] += pnl
-        b['sum_pct'] += r.get('pnl_pct_net') or 0.0
+        _p = r.get('pnl_pct_net') or 0.0
+        b['sum_pct'] += _p
+        (b['wp'] if _p > 0 else b['lp']).append(_p)
         if pnl > 0:
             b['wins'] += 1; b['gw'] += pnl
         elif pnl < 0:
@@ -157,6 +164,9 @@ def stats() -> dict:
         b['avg_return_pct'] = round(b['sum_pct'] / b['n'], 3) if b['n'] else None
         b['profit_factor'] = round(b['gw'] / b['gl'], 2) if b['gl'] > 0 else None
         b['pnl_usd'] = round(b['pnl_usd'], 2)
+        wp, lp = b.pop('wp'), b.pop('lp')
+        b['avg_win_pct'] = round(sum(wp) / len(wp), 3) if wp else None
+        b['avg_loss_pct'] = round(sum(lp) / len(lp), 3) if lp else None
         b['fill_gap_avg_abs_pct'] = round(b['gap_abs'] / b['gap_n'], 4) if b['gap_n'] else None
         b['fill_gap_max_abs_pct'] = round(b['gap_max'], 4) if b['gap_n'] else None
         b['open_delay_avg_s'] = round(b['delay_sum'] / b['gap_n'], 1) if b['gap_n'] else None

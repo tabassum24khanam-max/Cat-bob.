@@ -14,3 +14,22 @@ try:
         _g.install(os.environ.get("AI_GUARD_DIR", "/tmp/ai_guard"), os.environ.get("AI_GUARD_TAG", "v2_frozen"))
 except Exception as _e:  # never stop the frozen box from starting
     print(f"ai_guard not installed in frozen box: {_e}")
+
+
+# V2 FROZEN had the same memory-save bug as V3.5: a numpy true/false inside its saved trade notes
+# made every save fail, so a restart lost its open trades. frozen_v2/ must not be edited, so the
+# JSON writer is taught those types from outside. Trading decisions are not affected.
+try:
+    import json as _json
+    _orig_default = _json.JSONEncoder.default
+
+    def _default(self, o):
+        if type(o).__module__ == "numpy":
+            return o.tolist()          # numpy bool / number / array -> plain Python
+        if isinstance(o, (set, frozenset)):
+            return list(o)
+        return _orig_default(self, o)
+
+    _json.JSONEncoder.default = _default
+except Exception as _e:
+    print(f"json fix not installed in frozen box: {_e}")

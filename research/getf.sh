@@ -1,0 +1,2 @@
+B=https://data.binance.vision/data; for c in BTC ETH SOL BNB XRP DOGE ADA LINK AVAX LTC; do for y in 2020 2021 2022 2023 2024 2025 2026; do for m in 01 02 03 04 05 06 07 08 09 10 11 12; do [ $y$m -gt 202611 ] && continue; s=${c}USDT; 
+echo "$B/futures/um/monthly/fundingRate/$s/$s-fundingRate-$y-$m.zip"; echo "$B/spot/monthly/klines/$s/1d/$s-1d-$y-$m.zip b/S-$s-$y-$m.zip"; echo "$B/futures/um/monthly/klines/$s/1d/$s-1d-$y-$m.zip b/P-$s-$y-$m.zip"; done; done; done

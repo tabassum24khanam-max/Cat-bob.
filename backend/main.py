@@ -41,6 +41,10 @@ import snapshots
 from trading_engine import get_engine as get_trading_engine, TradingEngine, Position, breakeven_offset_pct
 from dataclasses import asdict as _pos_asdict
 import ghost_lab
+import carry_bot
+import exam
+import export_pack
+import trading_engine as _tengine
 from portfolio import scan_portfolio
 from calibration import calibrate_confidence
 from equity_tracker import EquityTracker
@@ -182,6 +186,9 @@ def _asset_tradeable_now(asset: str) -> tuple:
     if not (9 * 60 + 30 <= minutes < 16 * 60):
         return False, 'market closed'
     return True, ''
+
+
+_tengine.MARKET_OPEN = lambda a: _asset_tradeable_now(a)[0]   # stops can only fill while the market is open
 
 
 async def _predict_as(mode: str, book: str, req, worker, start_time, logs, slog):
@@ -678,6 +685,9 @@ _STATE_DIR = '/data' if os.path.isdir('/data') else os.path.join(os.path.dirname
 _STATE_FILE = os.path.join(_STATE_DIR, 'bot_state.json')
 
 
+_state_save_info = {'ok_at': 0, 'failed_at': 0, 'last_error': ''}
+
+
 def save_bot_state():
     """Persist the bot's memory (settings, both books, scoreboard, forensics)."""
     try:
@@ -723,9 +733,14 @@ def save_bot_state():
         os.makedirs(_STATE_DIR, exist_ok=True)
         tmp = _STATE_FILE + '.tmp'
         with open(tmp, 'w') as f:
-            json.dump(state, f)
+            json.dump(state, f, default=forensic_log.json_safe)
         os.replace(tmp, _STATE_FILE)
+        _state_save_info.update(ok_at=int(time.time()), last_error='')
     except Exception as e:
+        # This used to be a print-only failure: for 10 days the bot's memory silently
+        # stopped updating. Keep the error where /storage/status can show it.
+        _state_save_info['last_error'] = f"{type(e).__name__}: {str(e)[:150]}"
+        _state_save_info['failed_at'] = int(time.time())
         print(f"⚠ Bot memory save failed: {e}")
 
 
@@ -798,6 +813,13 @@ def load_bot_state() -> tuple:
         _autotrader_v2.update({k: v for k, v in saved_v2.items() if k != '_loop_running'})
         _autotrader_v2['_loop_running'] = False
         age_min = (time.time() - state.get('saved_at', 0)) / 60
+        # If trades closed long after this save, the save is out of date (the old save bug).
+        # Never restart a bot from out-of-date memory: it could be one the owner has stopped.
+        _last_exit = max([r.get('exit_time') or 0 for r in trade_ledger.read_all() if r.get('box') == 'v35'] or [0])
+        if _last_exit - state.get('saved_at', 0) > 3 * 3600:
+            _autotrader['enabled'] = False; _autotrader['status'] = 'stopped'
+            _autotrader_v2['enabled'] = False
+            print('⚠ Saved memory is older than the last trades: bots stay STOPPED until START is pressed')
         engine = get_trading_engine()
         print(f"💾 Bot memory restored (saved {age_min:.0f} min ago): "
               f"{len([p for p in engine.positions.values() if p.status == 'open'])} open positions, "
@@ -1118,6 +1140,8 @@ async def startup():
     asyncio.create_task(_trading_position_monitor())
     asyncio.create_task(_v2_position_monitor())
     asyncio.create_task(_ghost_monitor())
+    asyncio.create_task(carry_bot.loop())
+    asyncio.create_task(exam.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
     asyncio.create_task(_event_sentry_loop())
     # Crash-proof memory: restore the previous run and auto-resume if it was live
@@ -1988,7 +2012,7 @@ async def _autotrader_loop():
                     _mdd = (_peak - _mtm) / _peak * 100 if _peak > 0 else 0
                     if _mdd >= MTM_DD_LIMIT_PCT:
                         _closed_n, _closed_pnl = 0, 0.0
-                        for _p in [p for p in engine.positions.values() if p.status == 'open']:
+                        for _p in [p for p in engine.positions.values() if p.status == 'open' and _tengine.market_open(p.asset)]:
                             _pr = (await fetch_current_price(_p.asset)).get('price', 0) or _p.entry_price
                             _r = await engine.close_position(_p.id, _pr, 'mtm_breaker')
                             _closed_n += 1; _closed_pnl += _r.get('pnl', 0)
@@ -2301,6 +2325,7 @@ async def _autotrader_loop():
 
                 # Record the active version's call on the comparison scoreboard
                 _scoreboard_record(f'v{pipe_version}', asset_name, direction, confidence, price)
+                exam.note_bot(asset_name, direction, confidence)   # so Claude's next call can be compared with this one
 
                 # GHOST LAB: free side-books reuse this exact decision, one rule
                 # different each. They read `result`; they never touch this book.
@@ -2592,16 +2617,19 @@ async def _autotrader_loop():
 
                 print(f"  {asset_name}: size=${size:.0f} PQS={pqs_score} ADX={adx:.0f} SL={sl_pct:.1f}% TP={tp_pct:.1f}% mode={market_mode}")
 
-                # Open the trade. PAPER-FILL AUDIT (log only, fills unchanged): the trade
-                # still fills at `price` (the candle price from the start of the analysis);
-                # we also re-read the live price right now, after the AI finished, so the
-                # gap between the two is on record.
+                # Open the trade. Re-read the live price right now, after the AI finished, and
+                # keep both prices on record.
                 _fill_check = 0.0
                 try:
                     _fill_check = (await fetch_current_price(asset_name)).get('price', 0) or 0.0
                 except Exception:
                     pass
                 _open_delay = time.time() - start_time
+                # HONEST FILL: the AI takes ~1 min, so the trade gets the price at the END of the
+                # analysis, not the older one it looked at. A wild re-read (>3% off) is a bad quote.
+                _signal_price = price
+                if _fill_check and abs(_fill_check - price) / price < 0.03:
+                    price = float(_fill_check)
                 trade_result = await engine.open_position(
                     asset_name, direction, price, size,
                     stop_loss_pct=sl_pct,
@@ -2618,7 +2646,7 @@ async def _autotrader_loop():
                         engine.positions[pos_id].entry_confidence = confidence
                         engine.positions[pos_id].ai_mode = ai_mode
                         engine.positions[pos_id].regime = str(result.get('regime') or '')
-                        engine.positions[pos_id].analysis_price = float(price or 0)
+                        engine.positions[pos_id].analysis_price = float(_signal_price or 0)
                         engine.positions[pos_id].check_price = float(_fill_check or 0)
                         engine.positions[pos_id].open_delay_s = round(_open_delay, 1)
                         if int(_autotrader.get('pipeline_version', 3) or 3) >= 3:
@@ -2667,8 +2695,8 @@ async def _autotrader_loop():
                         "pipeline_version": result.get('pipeline_version'),
                         "quant_dead": result.get('quant_dead', False),
                         "fill_audit": {
-                            "analysis_price": price, "price_at_open": _fill_check or None,
-                            "gap_pct": round((_fill_check - price) / price * 100, 4) if (_fill_check and price) else None,
+                            "analysis_price": _signal_price, "price_at_open": _fill_check or None,
+                            "gap_pct": round((_fill_check - _signal_price) / _signal_price * 100, 4) if (_fill_check and _signal_price) else None,
                             "seconds_from_analysis_start": round(_open_delay, 1),
                             "filled_at": price,
                         },
@@ -2845,7 +2873,7 @@ async def _trading_position_monitor():
                 now = int(time.time())
                 for pos in open_positions:
                     hold_hours = (now - pos.entry_time) / 3600
-                    if hold_hours < 6:
+                    if hold_hours < 6 or not _tengine.market_open(pos.asset):
                         continue
                     try:
                         result = await fetch_current_price(pos.asset)
@@ -5557,6 +5585,22 @@ async def stop_all_bots():
         out['botv2'] = (await autotrader_v2_stop()) is not None
     except Exception as e:
         out['botv2'] = f'error {e}'
+    try:
+        carry_bot.stop()
+        out['safe_bot'] = True
+    except Exception as e:
+        out['safe_bot'] = f'error {e}'
+    # keep a full copy of V2's open trades before its box is switched off
+    try:
+        if frozen_box.alive():
+            _r = await frozen_box._client.get('/autotrader/status', timeout=60)
+            if _r.status_code == 200:
+                _d = {'saved_at': int(time.time()), **_r.json()}
+                with open(os.path.join(_STATE_DIR, 'v2_last_status.json'), 'w') as _f:
+                    json.dump(_d, _f)
+                out['v2_open_trades_saved'] = len(_d.get('open_positions', []))
+    except Exception as e:
+        out['v2_open_trades_saved'] = f'error {e}'
     for path in ('/autotrader/stop', '/autotrader/v2/stop'):
         try:
             if frozen_box.alive():
@@ -5664,11 +5708,18 @@ def _backup_spend_text(day: str) -> str:
 @app.get("/storage/status")
 async def storage_status():
     """Is data actually surviving? Volume mounted, files written, backup configured."""
-    return trade_ledger.storage_status({
+    _out = trade_ledger.storage_status({
         'db_path': str(DB_PATH), 'db_bytes': os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0,
         'bot_state_file': _STATE_FILE, 'forensic_jsonl': forensic_log._JSONL,
         'ledger_rows_all_boxes': sum(b['n'] for b in trade_ledger.stats().values()),
+        'bot_state_saved_at': _state_save_info.get('ok_at') or None,
+        'bot_state_last_error': _state_save_info.get('last_error') or None,
     })
+    if _state_save_info.get('last_error'):
+        _out['problems'] = list(_out.get('problems') or []) + [
+            "The bot's memory could not be saved (" + _state_save_info['last_error'] + "). "
+            "A restart now would lose open trades and settings."]
+    return _out
 
 
 @app.get("/ledger/stats")
@@ -5805,9 +5856,85 @@ async def edge_report_endpoint():
             if pr:
                 open_p.append((pr - p.entry_price) / p.entry_price
                               * (1 if p.direction == 'BUY' else -1) * p.size)
-        out[name] = report([t.get('pnl', 0) for t in eng._trade_log], open_p)
+        # all-time closed trades from the saved ledger, so restarts and STARTs do not reset the count
+        _rows = [r.get('pnl_usd') or 0 for r in trade_ledger.read_all() if r.get('box') == eng.box]
+        out[name] = report(_rows or [t.get('pnl', 0) for t in eng._trade_log], open_p)
     out['_main_brain'] = f"V{_autotrader.get('pipeline_version', 3)}"
     return out
+
+
+# ── SAFE BOT, the Claude exam, and the one-click data download ─────────────
+
+@app.get("/carry/status")
+async def carry_status():
+    return carry_bot.status()
+
+
+@app.post("/carry/start")
+async def carry_start(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    carry_bot.start(float((body or {}).get('equity') or 0))
+    return {"ok": True}
+
+
+@app.post("/carry/stop")
+async def carry_stop():
+    carry_bot.stop()      # open pairs are still looked after until their fee drops below zero
+    return {"ok": True, "open": len(carry_bot.S['positions'])}
+
+
+@app.get("/exam")
+async def exam_report():
+    return {"contestants": exam.report(), "recent": exam.ROWS[-60:], "assets": exam.ASSETS}
+
+
+@app.get("/exam/brief")
+async def exam_brief():
+    return await exam.brief(fetch_candles)
+
+
+@app.post("/exam/calls")
+async def exam_calls(request: Request):
+    """Claude's daily calls. The server stamps price and time itself. Set EXAM_KEY in Railway to lock it."""
+    key = os.environ.get('EXAM_KEY', '')
+    if key and request.headers.get('x-exam-key') != key:
+        raise HTTPException(403, 'wrong key')
+    if int(request.headers.get('content-length') or 0) > 20000:
+        raise HTTPException(413, 'too large')
+    body = await request.json()
+    if not isinstance(body, dict) or body.get('who') != 'claude' or not isinstance(body.get('calls'), list) \
+            or not all(isinstance(c, dict) for c in body['calls']):
+        raise HTTPException(400, 'expected {"who":"claude","calls":[...]}')
+    return await exam.submit(body['calls'], fetch_current_price, fetch_candles)
+
+
+@app.get("/export/summary.txt")
+async def export_summary():
+    return PlainTextResponse(await asyncio.to_thread(export_pack.summary_text))
+
+
+_export_lock = asyncio.Lock()
+
+
+@app.get("/export/all.zip")
+async def export_all():
+    from starlette.background import BackgroundTask
+    async with _export_lock:       # one at a time: it reads the whole history
+        path = await asyncio.to_thread(export_pack.build_zip)
+    return FileResponse(path, media_type='application/zip', background=BackgroundTask(os.unlink, path),
+                        filename=f"ultramax_data_{time.strftime('%Y-%m-%d')}.zip")
+
+
+@app.get("/v2/last")
+async def v2_last():
+    """What V2 FROZEN looked like the moment it was last stopped (open trades included)."""
+    try:
+        return json.load(open(os.path.join(_STATE_DIR, 'v2_last_status.json')))
+    except FileNotFoundError:
+        return {}
 
 
 @app.get("/ghosts")
@@ -6089,14 +6216,15 @@ async def db_status():
 async def _periodic_retrain_check():
     """Check every 6 hours if any models need retraining."""
     await asyncio.sleep(60)  # wait for startup
+    first = True
     while True:
         try:
-            retrainer = get_retrainer()
-            for asset in list(BINANCE_SYMBOLS.keys())[:5]:
-                if retrainer.needs_retrain(asset):
-                    print(f"[V5] Auto-retrain triggered for {asset}")
-                    preds = await get_predictions(asset, 500)
-                    retrainer.retrain_if_needed(asset, preds)
+            # (This used to call a function that does not exist, so it crashed every time and the
+            # models were only refreshed by a restart.) Startup trains stale models itself, so the
+            # first pass is skipped; after that anything older than 7 days is retrained.
+            if not first:
+                await _ensure_ml_models_fresh()
+            first = False
             # Decay RL trust scores toward neutral
             get_rl_lite().decay_unused()
         except Exception as e:

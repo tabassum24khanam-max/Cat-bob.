@@ -30,6 +30,16 @@ def breakeven_offset_pct(asset: str) -> float:
     plus a 0.05% cushion for slippage on the stop fill itself."""
     return ROUND_TRIP_COST_BPS.get(get_asset_type(asset), 6) / 100.0 + 0.05
 
+# Set by main.py: asset -> bool, can this asset really be traded right now? A stock stop can
+# not fill while the exchange is shut; 47 of the first 91 stock trades were 'closed' at night.
+MARKET_OPEN = None
+
+def market_open(asset: str) -> bool:
+    try:
+        return True if MARKET_OPEN is None else bool(MARKET_OPEN(asset))
+    except Exception:
+        return True
+
 # D10: Safety Controls — V4: raised floors, quality-first philosophy
 MAX_POSITIONS = 10
 MAX_DAILY_LOSS_PCT = 5.0
@@ -428,7 +438,7 @@ class TradingEngine:
         """Check all open positions against current prices."""
         actions = []
         for pos in list(self.positions.values()):
-            if pos.status != 'open':
+            if pos.status != 'open' or not market_open(pos.asset):
                 continue
             try:
                 result = await fetch_price_fn(pos.asset)
