@@ -42,3 +42,25 @@ EDGE SEARCH AND AUDIT, Dec 22 2026. Paper money. Scripts in research/. Every num
    200+ trades       yes            NO (40)
    90% wins          no (40%)       no (82.5%)
    2022-2026 (Round 1) and 2024-2026 (Round 2) are now used up. The next honest exam is live paper trading.
+
+6. UPDATE, same day: all of the owner's old logs (217 files from Google Drive, Apr 28 - Dec 21 2026)
+ This replaces section 2, which rested on about 10 days.
+ 1,813 BUY/SELL calls on 18 assets over 45 different days, marked by the real market, before costs:
+              right after 1h / 4h / 24h     average after 24 h
+   all calls      52 / 51 / 50 %            -0.05%   (range by day: -0.56 to +0.12, so no better than zero)
+   BUY calls      54 / 52 / 56 %            +0.17%   (just buying every time: 56%, +0.21%)
+   SELL calls     50 / 49 / 44 %            -0.25%
+   confidence 50-54: 53% right | 55-59: 45% | 60-64: 37% | 65-74: 38%  (24 h)
+   Its own calls shuffled at random did as well (luck chance 0.72 / 0.45 / 0.39).
+ VERDICT: the AI's direction calls are a coin flip across every month and version. High confidence is not a good sign.
+ Correction to section 2: the strong "SELL is wrong" result came mostly from December. Over all months it is weaker.
+
+ THE 90% WIN RATE WAS AN ILLUSION. 20 runs, May - July 2026:
+   trades the AI closed itself: 493 of 527 were winners (94%), +$7,981
+   everything else (stops, losers left open):               -$9,054
+   real change in the account:                              -$1,074
+   and trading fees were never counted in those runs: roughly $6,000 - $8,000 more
+ The bot cashed any green trade at once (typical move 0.15%) and let losers run to the stop. That makes a high win rate and
+ still loses. Never judge a bot by its win rate alone, and never "improve" it this way.
+
+ Not read: May 1-2 2026 (files over the 10 MB download limit). Data: test_data/bob_drive/.
