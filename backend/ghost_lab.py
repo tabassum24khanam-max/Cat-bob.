@@ -30,7 +30,9 @@ that is flat on that coin waits for the next cycle. Price-based exits still run.
 import time
 from typing import Optional
 
-from trading_engine import TradingEngine, breakeven_offset_pct
+import trade_ledger
+
+from trading_engine import TradingEngine, breakeven_offset_pct, market_open
 
 FAST_LOCK_TRIGGER_PCT = 0.3     # same trigger V3.5 uses at cycle time (BREAKEVEN_TRIGGER_PCT)
 CONF_RULE_MIN = 60              # 'confident' ghost threshold
@@ -358,6 +360,13 @@ async def _act(name, asset, result, sig, direction, price, ctx, fetch_price) -> 
             sl_pct, tp_pct, trail_pct = stops_for_v4(result, price)
         else:
             sl_pct, tp_pct, trail_pct = stops_for(result, price, ctx.get('pqs_score', 0))
+        signal_price = price
+        try:      # honest fill, same as V3.5: the price now, after the AI finished thinking
+            now_px = (await fetch_price(asset)).get('price', 0)
+            if now_px and abs(now_px - price) / price < 0.03:
+                price = float(now_px)
+        except Exception:
+            pass
         r = await b.open_position(asset, direction, price, size_for(b, ctx),
                                   stop_loss_pct=sl_pct, take_profit_pct=tp_pct, trailing=trail_pct)
         pid = (r.get('position') or {}).get('id')
@@ -366,7 +375,8 @@ async def _act(name, asset, result, sig, direction, price, ctx, fetch_price) -> 
             p.entry_confidence = int(sig['confidence'])
             p.ai_mode = ctx.get('ai_mode', '')
             p.regime = str(result.get('regime') or '')
-            p.analysis_price = float(price)
+            p.analysis_price = float(signal_price)
+            p.check_price = float(price)
             p.fee_aware_be = True
             if name == 'fastlock':
                 p.fast_lock_pct = FAST_LOCK_TRIGGER_PCT
@@ -431,7 +441,7 @@ async def monitor_tick(fetch_price):
             now = int(time.time())
             for p in [p for p in b.positions.values() if p.status == 'open']:
                 hold_h = (now - p.entry_time) / 3600
-                if hold_h < 8:
+                if hold_h < 8 or not market_open(p.asset):
                     continue
                 pr = (await fetch_price(p.asset)).get('price', 0)
                 if not pr:
@@ -490,7 +500,8 @@ async def book_report(b: TradingEngine, fetch_price) -> dict:
     """Book stats in % per trade (books have different sizes, % compares fairly).
     'Real' win rate counts open trades marked to market, like the dashboards."""
     from edge_report import report
-    closed = [_trade_pct(t) for t in b._trade_log]
+    # all-time, from the saved ledger: a restart or a new START no longer sets the count to zero
+    closed = trade_ledger.returns(b.box) if b.box else [_trade_pct(t) for t in b._trade_log]
     open_pct = []
     for p in [p for p in b.positions.values() if p.status == 'open']:
         try:

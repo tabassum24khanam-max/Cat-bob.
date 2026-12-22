@@ -1,0 +1,44 @@
+EDGE SEARCH AND AUDIT, Dec 22 2026. Paper money. Scripts in research/. Every number here was run, not estimated.
+
+1. AUDIT: what was broken
+ - Impossible fills: 47 of the first 91 stock trades were closed while the stock market was shut. Fixed.
+ - Stale entries: the AI takes about 54 s, but trades got the price from before it started thinking. Average help to the bot
+   was small (0.017% a trade). Fixed: trades now get the price after the AI answers.
+ - Lost memory: V3.5 (Dec 21) and V2 FROZEN both failed to save after their first trade. Both fixed; V2 from outside, frozen_v2/ untouched.
+ - "Too few trades" could never fill: counts went to zero on every restart and START. Now read from the saved ledger.
+ - The weekly model retrain called a function that does not exist, so it never ran. Fixed.
+ - Memory older than the last trades can no longer restart a bot by itself.
+ - Known, NOT changed: crypto cost is 0.12% a round trip in the books; a normal Binance account pays nearer 0.20%.
+
+2. THE AI'S CALLS, marked by the real market (741 calls, Jul 23 - Dec 21 2026, about 10 trading days, so calls overlap)
+   after 1 h: right 51%, average -0.07% before costs | 4 h: 49%, -0.11% | 24 h: 50%, -0.27%
+   said BUY: right 68% after 24 h | said SELL: right 38%, average -0.90%
+   confidence 50-54: right 58% | 55-59: 38% | 60-64: 34% | 65-74: 33%   -> more confident meant more wrong
+   Its own calls shuffled at random did better (luck chance 0.87-0.99). No sign of skill at picking direction.
+
+3. ROUND 1: price patterns on 41 ETFs + BTC, ETH, daily bars. Tuned on 2005-2021, 32 variations looked at.
+   Chosen mix (trend + dip-buying + crypto trend), frozen in PREREG.txt, then ONE run on 2022-2026:
+              trades  win%   avg win / loss    PF    Sharpe  worst drop  per year
+   2005-2021    761   54.9   +8.9 / -4.5       2.39   1.03     13.8%      11.2%
+   2022-2026    297   40.4   +7.9 / -4.1       1.26   0.33     23.7%       3.0%     <- FAILED
+   Random entries with the same exits did about the same (10 runs: -0.6% to 7.2% a year). Holding SPY made 10.4%.
+   VERDICT: KILL. The breakout entry adds nothing over random days.
+   Also killed on 2005-2021: shorting rallies (PF 0.82-0.98), holding SPY only overnight (+0.006% a night).
+
+4. ROUND 2: get paid the crypto funding fee, with price moves cancelled out. Tuned on 2020-2023, 6 variations, frozen in PREREG2.txt.
+              trades  win%   avg win / loss    PF    Sharpe  worst drop  per year
+   2020-2023    110   74.5   +6.9 / -0.3        70    8.2      0.6%       9.7%
+   2024-2026     40   82.5   +4.2 / -0.2        99    8.0      0.2%       3.1%     (2024 +7.9, 2025 +1.2, 2026 +0.2)
+   costs doubled 40   75.0                      26    6.4      0.3%       2.8%
+   VERDICT: KEEP, as the Safe bot. Honest limits: only 40 trades (the target was 200) and they overlap; it pays almost nothing
+   when crypto is quiet; the test cannot see an exchange failing or a forced exit in a crash; tested on Binance data, runs on OKX data.
+
+5. AGAINST THE TARGETS (final exam numbers)
+   target            Round 1 mix    Safe bot
+   expectancy > 0    yes            yes
+   PF > 1.5          no             yes
+   worst drop < 15%  no             yes
+   Sharpe > 1.5      no             yes
+   200+ trades       yes            NO (40)
+   90% wins          no (40%)       no (82.5%)
+   2022-2026 (Round 1) and 2024-2026 (Round 2) are now used up. The next honest exam is live paper trading.

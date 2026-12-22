@@ -435,3 +435,14 @@ MASTER_PLAN.md, BUILD_NEXT.md, FREE_BRAIN.md, ULTRAMAX_BRIEF.md, HANDOFF_2026-12
 - asking 4 questions at once.
 
 Use numbered steps for anything they must click. When something is risky or unproven, say it in one line, plainly.
+
+
+---
+## UPDATE Dec 22 2026 (read this first)
+- **Home was rebuilt**: one START, one STOP ALL, four cards (Safe bot, V3.5, V2, Claude), an all-time scoreboard, a data download.
+- **Safe bot** (`backend/carry_bot.py`): collects crypto funding fees with price moves cancelled out. No AI cost. The only idea so far that passed a test on unseen years. Pays little. Proof: `docs_edge_search.txt`.
+- **The exam** (`backend/exam.py`): once a day Claude reads `/exam/brief` and posts UP/DOWN calls to `/exam/calls`; the server stamps price and time and marks them a day later next to V3.5, a trend rule, always-up and a coin flip.
+- **V3.5's AI showed no skill at direction** over 741 marked calls; higher confidence was more often wrong. Do not raise its size or trust its confidence without new proof.
+- **Data**: `/export/all.zip` and `/export/summary.txt`. Start with the summary.
+- Stock trades only close in market hours. Trade counts come from the saved ledger, so restarts and STARTs do not reset them.
+- 2022-2026 daily ETF/crypto data and 2024-2026 funding data are used-up exam years. Do not tune on them again.

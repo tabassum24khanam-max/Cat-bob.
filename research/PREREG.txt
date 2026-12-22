@@ -1,0 +1,8 @@
+FROZEN BEFORE OPENING THE HOLDOUT (2022-01-01 .. 2026-12-21). Dev = 2005..2021. Variations looked at on dev: 15 + 11 + 3 + 3 combos = 32.
+SPEC "all three", no changes allowed after this line:
+ trend : 41 ETFs, buy next open when close > prior 50-day high and > 200-day avg; trail 5 ATR; no fixed target
+ dip   : SPY QQQ DIA IWM MDY, buy next open when RSI2<10 and close>200-day avg; exit next open after close>5-day avg, max 10 days; stop 3 ATR
+ crypto: BTC ETH long only, buy next open when close > 100-day avg; exit when below; trail 4 ATR
+ size  : risk 1% to the stop, max 15% of the account per position, max 10 positions, never more than 100% invested
+ costs : ETF 0.06% round trip, crypto 0.30%
+PASS: expectancy>0, PF>1.5, maxDD<15%, Sharpe>1.5, trades>=200. Compare with holding SPY and with random entries.

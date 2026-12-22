@@ -1,0 +1,14 @@
+// every button on Home, in a real browser, against the real server
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:844}});const er=[],calls=[];p.on('pageerror',e=>er.push(e.message));p.on('dialog',d=>d.accept());p.on('request',r=>r.method()=='POST'&&calls.push(new URL(r.url()).pathname));
+const T=async s=>(await p.textContent(s)).trim(),ok=(n,c,x='')=>console.log((c?'PASS ':'FAIL ')+n,x);const H='http://127.0.0.1:8011';const J=u=>p.evaluate(async u=>(await fetch(u)).json(),u);
+await p.goto(H+'/home');await p.waitForFunction(()=>document.getElementById('state').textContent!='Loading…',null,{timeout:60000});ok('loads, says stopped',(await T('#state'))=='Everything is stopped');
+await p.click('summary');await p.click('.chip:text-is("ETH")');await p.click('.chip:text-is("BTC")');await p.selectOption('#iv','60');await p.fill('#eq','50000');await p.fill('#tsz','500');
+await p.click('#start');await p.waitForFunction(()=>/Started|did not/.test(document.getElementById('msg').textContent),null,{timeout:110000});ok('START',(await T('#msg'))=='Started.',await T('#msg'));
+const a=await J('/autotrader/status'),v=await J('/v2o/autotrader/status'),c=await J('/carry/status');ok('settings reach V3.5',a.enabled&&a.interval_minutes==60&&a.trade_size==500&&a.assets.includes('ETH')&&!a.assets.includes('BTC'),a.assets.join());ok('V2 running',v.enabled);ok('Safe bot running',c.enabled);
+await p.waitForTimeout(16000);ok('page says Running',(await T('#state'))=='Running',await T('#sub'));await p.screenshot({path:'/tmp/claude-0/s/391231946240/scratchpad/h_run.png',fullPage:true});
+await p.click('#stop');await p.waitForFunction(()=>/Everything is stopped|failed/.test(document.getElementById('msg').textContent),null,{timeout:60000});const a2=await J('/autotrader/status'),c2=await J('/carry/status');ok('STOP ALL stops everything',!a2.enabled&&!c2.enabled&&(await p.evaluate(async()=>(await fetch('/v2o/autotrader/status')).status))==503);
+await p.click('#aiOff');await p.waitForTimeout(3000);ok('Block AI',(await J('/autotrader/status')).ai_mode=='off',await T('#msg'));
+await p.reload();await p.waitForTimeout(3000);await p.click('summary');ok('settings remembered',await p.inputValue('#eq')=='50000'&&await p.inputValue('#iv')=='60');
+const[d]=await Promise.all([p.waitForEvent('download'),p.click('.dl')]);ok('Download my data',d.suggestedFilename().endsWith('.zip'),d.suggestedFilename());
+for(const l of await p.$$eval('a[href]:not(.dl)',x=>x.map(e=>e.getAttribute('href')))){const s=await p.evaluate(async l=>(await fetch(l)).status,l);ok('link '+l,s==200||(l=='/v2o/bot'&&s==503),s)}
+ok('no page errors',!er.length,er.join());ok('fits phone',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await b.close()})().catch(e=>{console.log('FAIL crash',e.message.slice(0,300));process.exit(1)})

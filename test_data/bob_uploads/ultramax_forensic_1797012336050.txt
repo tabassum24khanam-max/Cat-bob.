@@ -1,0 +1,775 @@
+================================================================================
+ULTRAMAX FORENSIC LOG EXPORT
+Generated: 2026-12-11 18:05:37 UTC
+Total events: 83
+================================================================================
+
+This file contains the complete decision history of the ULTRAMAX bot.
+Paste into Claude or GPT and ask: 'Why did the bot lose money on these trades?'
+or 'Which indicator was misleading?' for post-mortem analysis.
+
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:26:35]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 starting
+  Assets to scan: BTC, NVDA, XOM, SPY
+  Interval: every 30 minutes
+  Equity before: $10,000.00
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:27:30]  SHADOW_DECISION  (BTC)
+--------------------------------------------------------------------------------
+  message: AI-EFFICIENT (shadow) says SELL 63% — trading its own shadow book
+  direction: SELL
+  confidence: 63
+  version: 3
+  price: 46148.8515625
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:27:31]  TRADE_OPEN  (BTC)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $46,148.8516
+  Size: $450.00
+  Stop-loss: $46,610.3401  Take-profit: $44,764.3860  Trailing: 0.8%
+  Source: autotrader_cycle_1
+  Confidence: 58%  PQS: 5/10
+  WHY (autopsy):
+    Judge ruling: Dominant money outflow and bearish structure outweigh the oversold-bounce risk, supporting a modest SELL.
+    Judge reasoning: The strongest bear case is structural and flow-driven: negative Kalman trend, price below cloud/VWAP/POC, bearish EMA stack/MACD, CMF -0.41 and falling OBV all point to continued distribution. The rebuttal is real—RSI near 31.6, lower Bollinger Band, Supertrend still BULL, extreme fear—but these are bounce risks, not confirmed reversals, and positive funding says longs remain crowded. With the Intelligence Chief seeing no catalyst and the statistical model neutral/coin-flip, I stay with the analyst's modest SELL rather than manufacturing conviction. I keep targets inside the lower half of the valid range and call this moderate, not high, confidence.
+    Agent agreement: partial (volatility: moderate)
+    Ensemble: SELL 3/3 votes (bull/bear/neutral framings) (genuine unanimity: True)
+      [bull-framed vote] -> SELL 57%: Strong money outflow and bearish trend structure outweigh oversold mean-reversion risk with no catalyst.
+      [bear-framed vote] -> SELL 57%: Dominant money outflow and bearish structure outweigh the oversold-bounce risk, supporting a modest SELL.
+      [neutral-framed vote] -> SELL 55%: Strong money outflow and bearish structure outweigh the oversold bounce risk in a no-catalyst, statistically noisy regime.
+    Quant analyst got: indicators/regime snapshot (see inputs_snapshot) -> gave: SELL 58% (prob_up=42)
+      Quant's reasoning: Initial view was mildly bearish: the trending regime, negative Kalman trend, and price below the cloud/VWAP point to continued downside pressure. The evidence largely agrees via the bearish EMA stack, negative MACD, money outflow in CMF/OBV, and price sitting below POC, though the Supertrend bull and oversold RSI/BB position warn of a bounce. I stay SELL with modest conviction because the dominant flow and structure signals still favor downside over the next interval.
+      Quant's own counter-argument: The strongest argument against SELL is that RSI is already near 31.6, price is in the lower Bollinger band, and Supertrend remains BULL, which could produce a sharp mean-reversion bounce.
+    News agent got: 20 scored headlines + macro data (see market_data)
+      News agent gave: neutral (0) -- News analysis unavailable
+      Sample headlines fed in:
+        [FedWatch] Federal Reserve raises key interest rate amid inflation concerns - Fox Business (sent=0.0)
+        [FedWatch] Federal Reserve raises interest rates by a quarter point despite pressure from Trump for cuts - CBS News (sent=0.0)
+        [FedWatch] Federal Reserve likely to raise rates to keep up inflation fight - The Hill (sent=1.0)
+        [FedWatch] What to Expect from the Fed’s Decision on Interest Rates Today - Investopedia (sent=0.0)
+        [FedWatch] The Fed - December 8-9, 2026 FOMC Meeting - Federal Reserve (.gov) (sent=0.0)
+        [FedWatch] Bill Ackman is worried the Fed’s rate hike is a recession-sized mistake—and some on Wall Street are inclined to agree - Fortune (sent=0.0)
+      Macro inputs: VIX=25.62 DXY=105.42 F&G=5 (Extreme Fear) funding=0.000945
+    ML witness: score=47.9 agree=False cv_accuracy=51.2
+    Risk notes: Fear&Greed 5/100 — extreme fear; Hurst 0.45 + entropy 0.96 — market statistically indistinguishable from noise right now; CMF -0.41 — strong money outflow; OBV slope falling strongly
+    Would flip if: A reclaim of VWAP/cloud with CMF and OBV turning positive, or a strong lower-Bollinger bounce, would flip me to BUY.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:27:49]  CYCLE_RATE_ALARM  (*)
+--------------------------------------------------------------------------------
+  message: Cycle fired 74s after the previous one (configured interval is 3600s) -- well outside the sentry's own >=600s floor. Investigate: this pattern preceded a real runaway bug before.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:27:49]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #2 starting
+  Assets to scan: BTC, SPY, NVDA
+  Interval: every 60 minutes
+  Equity before: $10,000.00
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:28:22]  SHADOW_DECISION  (NVDA)
+--------------------------------------------------------------------------------
+  message: AI-EFFICIENT (shadow) says SELL 59% — trading its own shadow book
+  direction: SELL
+  confidence: 59
+  version: 3
+  price: 125.00499725341797
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:28:22]  TRADE_OPEN  (NVDA)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $125.0050
+  Size: $225.00
+  Stop-loss: $126.4794  Take-profit: $120.5819  Trailing: 0.9435586441791333%
+  Source: autotrader_cycle_1
+  Confidence: 48%  PQS: 6/10
+  WHY (autopsy):
+    Judge ruling: Confirmed bearish smart-money, CMF, and OBV signals with no offsetting positive catalyst outweigh a coin-flip statistical model.
+    Judge reasoning: The math witness is invalid because it is an API error, the Intelligence Chief found no catalyst, and the statistical model is a near coin-flip neutral. The strongest bear case is the risk officer's confirmed institutional distribution: smart money bearish across 3+ sources, strong CMF outflow, falling OBV, and 5.1x abnormal volume. With no bullish catalyst to offset that and extreme fear failing as a clear contrarian signal, I rule SELL, but confidence stays modest because Hurst/entropy show noise and the model leans only slightly up.
+    Agent agreement: partial (volatility: moderate)
+    Ensemble: SELL 3/3 votes (bull/bear/neutral framings) (genuine unanimity: True)
+      [bull-framed vote] -> SELL 57%: Confirmed bearish smart-money flow and falling CMF/OBV outweigh a weak neutral model and a contrarian extreme-fear bounce case with no catalyst.
+      [bear-framed vote] -> SELL 57%: Confirmed bearish smart-money, CMF, and OBV signals with no offsetting positive catalyst outweigh a coin-flip statistical model.
+      [neutral-framed vote] -> SELL 57%: The only directional evidence is the Risk Officer's confirmed bearish smart-money and order-flow cluster, which outweighs a neutral news tape and a coin-flip model in a forced 1h trade.
+    Quant analyst got: indicators/regime snapshot (see inputs_snapshot) -> gave: NO_TRADE 40% (prob_up=50)
+      Quant's reasoning: Quant agent error: Client error '429 Too Many Requests' for url 'https://api.openai.com/v1/chat/completions'
+For more i
+    News agent got: 20 scored headlines + macro data (see market_data)
+      News agent gave: neutral (0) -- News analysis unavailable
+      Sample headlines fed in:
+        [FedWatch] Federal Reserve raises key interest rate amid inflation concerns - Fox Business (sent=0.0)
+        [FedWatch] Federal Reserve raises interest rates by a quarter point despite pressure from Trump for cuts - CBS News (sent=0.0)
+        [FedWatch] Federal Reserve likely to raise rates to keep up inflation fight - The Hill (sent=1.0)
+        [FedWatch] What to Expect from the Fed’s Decision on Interest Rates Today - Investopedia (sent=0.0)
+        [FedWatch] The Fed - December 8-9, 2026 FOMC Meeting - Federal Reserve (.gov) (sent=0.0)
+        [FedWatch] Bill Ackman is worried the Fed’s rate hike is a recession-sized mistake—and some on Wall Street are inclined to agree - Fortune (sent=0.0)
+      Macro inputs: VIX=25.53 DXY=105.43 F&G=5 (Extreme Fear) funding=None
+    ML witness: score=50.7 agree=True cv_accuracy=48.6
+    Risk notes: Fear&Greed 5/100 — extreme fear; Hurst 0.48 + entropy 0.93 — market statistically indistinguishable from noise right now; CMF -0.21 — strong money outflow; OBV slope falling strongly
+    Would flip if: A sharp reversal in smart-money/CMF/OBV or a genuine positive NVDA catalyst would flip this call to BUY before the next cycle.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:28:23]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 1 snapshot
+  snapshot: {"cycle": 1, "equity": 10000.0, "mtm_equity": 10000.42, "unrealized": 0.42, "win_rate_last20": 0, "true_win_rate_last20": 100.0, "all_time": {"closed_trades": 0, "wins": 0, "losses": 0, "flat": 0, "open_winners": 2, "open_losers": 0, "win_rate_closed": null, "win_rate_real": 100.0, "profit_factor": 
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:28:23]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 complete
+  Equity after: $10,000.00
+  Per-asset summary: BTC: SELL $450 | NVDA: SELL $225 [QUORUM 2/3 - quant dead]
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:28:27]  NEWS_TRAILING_STOP_ACTIVE  (*)
+--------------------------------------------------------------------------------
+  message: News trailing-stop running with keyword fallback (FinBERT not installed on this deploy) sentiment scoring + mandatory relevance filter + 2-headline requirement
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:29:34]  TRADE_OPEN  (SPY)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $704.8404
+  Size: $375.00
+  Stop-loss: $712.0958  Take-profit: $683.0743  Trailing: 0.823489469236975%
+  Source: autotrader_cycle_2
+  Confidence: 40%  PQS: 5/10
+  WHY (autopsy):
+    Judge ruling: With no fresh catalyst, persistent negative order flow and bearish trend structure outweigh oversold-bounce risk, favoring a modest sell.
+    Judge reasoning: The strongest bull case is real: Fear&Greed at 5/100, deeply oversold momentum, a doji near the lower Bollinger band, bullish Supertrend, and 2.8x volume could mark capitulation, while the statistical model leans slightly up and the Monte Carlo median is almost flat. But the bearish breadth is stronger: price below Ichimoku/VWAP, bearish EMA stack, CMF -0.23, falling OBV, bearish smart-money score, and a correlated NVDA SELL. I discount the model's slight up bias as a 51% coin-flip tiebreaker, and with no genuine catalyst the trend/flow evidence outweighs bounce risk, so I side with the analyst's moderate SELL.
+    Agent agreement: partial (volatility: high)
+    Ensemble: SELL 2/3 votes (bull/bear/neutral framings) (genuine unanimity: False)
+      [bull-framed vote] -> SELL 38%: With no fresh catalyst, persistent negative order flow and bearish trend structure outweigh oversold-bounce risk, favoring a modest sell.
+      [bear-framed vote] -> NO_TRADE 0%: API error
+      [neutral-framed vote] -> SELL 57%: Bearish trend and money-flow evidence outweigh a noisy neutral model and oversold bounce risk.
+    Quant analyst got: indicators/regime snapshot (see inputs_snapshot) -> gave: SELL 58% (prob_up=45)
+      Quant's reasoning: Initial view was bearish given the negative Kalman trend and TRENDING regime, and the evidence mostly confirms that lean with a bearish EMA stack, price below Ichimoku cloud/VWAP, and negative money flow. The main complication is short-term oversold momentum plus a doji near the lower Bollinger band, which raises bounce risk; I still favor SELL but with only moderate conviction.
+      Quant's own counter-argument: Deeply oversold RSI/Stoch/Williams readings and a bullish Supertrend could trigger a sharp mean-reversion bounce against a short position.
+    News agent got: 20 scored headlines + macro data (see market_data)
+      News agent gave: neutral (0) -- News analysis unavailable
+      Sample headlines fed in:
+        [FedWatch] Federal Reserve raises key interest rate amid inflation concerns - Fox Business (sent=0.0)
+        [FedWatch] Federal Reserve raises interest rates by a quarter point despite pressure from Trump for cuts - CBS News (sent=0.0)
+        [FedWatch] Federal Reserve likely to raise rates to keep up inflation fight - The Hill (sent=1.0)
+        [FedWatch] What to Expect from the Fed’s Decision on Interest Rates Today - Investopedia (sent=0.0)
+        [FedWatch] The Fed - December 8-9, 2026 FOMC Meeting - Federal Reserve (.gov) (sent=0.0)
+        [FedWatch] Bill Ackman is worried the Fed’s rate hike is a recession-sized mistake—and some on Wall Street are inclined to agree - Fortune (sent=0.0)
+      Macro inputs: VIX=25.19 DXY=105.44 F&G=5 (Extreme Fear) funding=None
+    ML witness: score=52.6 agree=True cv_accuracy=51.2
+    Risk notes: Fear&Greed 5/100 — extreme fear; Hurst 0.51 + entropy 0.92 — market statistically indistinguishable from noise right now; CMF -0.23 — strong money outflow; OBV slope falling strongly
+    Would flip if: A decisive reclaim of VWAP/Ichimoku near 707-708 on strong volume, or a confirmed bullish catalyst surprise, would make me flip long before the next cycle.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:30:46]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 2 snapshot
+  snapshot: {"cycle": 2, "equity": 10000.0, "mtm_equity": 9998.12, "unrealized": -1.88, "win_rate_last20": 0, "true_win_rate_last20": 0.0, "all_time": {"closed_trades": 0, "wins": 0, "losses": 0, "flat": 0, "open_winners": 0, "open_losers": 3, "win_rate_closed": null, "win_rate_real": 0.0, "profit_factor": 0.0,
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:30:46]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #2 complete
+  Equity after: $10,000.00
+  Per-asset summary: BTC: HOLD SELL (-0.0% loss) | SPY: SELL $375 | NVDA: HOLD WINNER +0.0% (trailing stop active)
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:31:28]  SENTRY_TRIGGER  (NVDA)
+--------------------------------------------------------------------------------
+  message: NVDA moved +0.57% straight-line (directionality 64%) — checking if a real catalyst broke
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:32:52]  MEMORY_RESTORED  (*)
+--------------------------------------------------------------------------------
+  message: Bot memory restored after restart (6 min gap); auto-resume=YES
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:33:02]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 starting
+  Assets to scan: BTC, NVDA, XOM, SPY
+  Interval: every 30 minutes
+  Equity before: $10,000.00
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:34:02]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 starting
+  Assets to scan: BTC, SPY, NVDA, XOM
+  Interval: every 60 minutes
+  Equity before: $10,000.00
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:34:28]  SHADOW_DECISION  (BTC)
+--------------------------------------------------------------------------------
+  message: AI-EFFICIENT (shadow) says SELL 62% — trading its own shadow book
+  direction: SELL
+  confidence: 62
+  version: 3
+  price: 46336.390625
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:34:28]  TRADE_OPEN  (BTC)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $46,336.3906
+  Size: $300.00
+  Stop-loss: $46,799.7545  Take-profit: $44,946.2989  Trailing: 0.8%
+  Source: autotrader_cycle_1
+  Confidence: 59%  PQS: 4/10
+  WHY (autopsy):
+    Judge ruling: The aligned Fed/DXY risk-off catalyst and strong CMF/OBV outflow justify selling into a noisy, indecisive tape.
+    Judge reasoning: I steelmanned the bear case: Fed/DXY risk-off, bearish EMA/MACD, strong CMF/OBV outflow, price below VWAP/POC, and crowded longs all point lower. The bull rebuttal rests on Supertrend/Kalman and a 52% Monte Carlo skew, but Hurst 0.47 and entropy 0.95 make that statistically noise, and the model's 51% out-of-sample hit rate cannot override real flow deterioration. I therefore side with the analyst and Intelligence Chief for a modest SELL, not a high-conviction one, since the Fed move is partly priced and residual downside is limited. Extreme fear and price inside the Ichimoku cloud cap conviction further.
+    Agent agreement: partial (volatility: moderate)
+    Ensemble: SELL 3/3 votes (bull/bear/neutral framings) (genuine unanimity: True)
+      [bull-framed vote] -> SELL 57%: Negative money flow and ongoing Fed/DXY risk-off pressure outweigh the weak positive trend signals and justify a modest downside lean.
+      [bear-framed vote] -> SELL 58%: The aligned Fed/DXY risk-off catalyst and strong CMF/OBV outflow justify selling into a noisy, indecisive tape.
+      [neutral-framed vote] -> SELL 58%: Strong money outflow and macro risk-off pressure favor modest near-term downside, while neutral/upward model signals keep conviction low.
+    Quant analyst got: indicators/regime snapshot (see inputs_snapshot) -> gave: SELL 56% (prob_up=47)
+      Quant's reasoning: Initial lean was mildly BUY given the TREND regime, positive Kalman trend, and Supertrend BULL. The evidence fights that view: EMA stack is bearish, MACD is negative, CMF/OBV show money outflow, and price is below VWAP/POC while candles are doji. I switch to a low-conviction SELL; high entropy and a near-coin-flip Monte Carlo cap conviction.
+      Quant's own counter-argument: Supertrend BULL, positive Kalman trend, and a slight Monte Carlo upward skew could trigger upside continuation and invalidate the bearish flow read.
+    News agent got: 20 scored headlines + macro data (see market_data)
+      News agent gave: bearish (-22) -- The Fed hike and strong DXY are sustaining risk-off pressure, and BTC already sliding under $46K confirms the macro channel is active. However, the rate move was widely expected and largely priced, so residual 1h downside is modest unless dollar strength accelerates. [catalysts: Fed quarter-point rate hike, BTC breakdown under $46K amid DXY strength]
+      Dominant catalyst: Fed quarter-point rate hike and strong dollar pressuring BTC below $46K | direction: down | priced in: partially
+      Noise discarded: Recycled Fed previews, econ explainers, and minor alt-crypto regulatory items irrelevant to BTC's 1h tape
+      Sample headlines fed in:
+        [FedWatch] Federal Reserve raises key interest rate amid inflation concerns - Fox Business (sent=0.0)
+        [FedWatch] Federal Reserve raises interest rates by a quarter point despite pressure from Trump for cuts - CBS News (sent=0.0)
+        [FedWatch] Federal Reserve likely to raise rates to keep up inflation fight - The Hill (sent=1.0)
+        [FedWatch] What to Expect from the Fed’s Decision on Interest Rates Today - Investopedia (sent=0.0)
+        [FedWatch] The Fed - December 8-9, 2026 FOMC Meeting - Federal Reserve (.gov) (sent=0.0)
+        [FedWatch] Bill Ackman is worried the Fed’s rate hike is a recession-sized mistake—and some on Wall Street are inclined to agree - Fortune (sent=0.0)
+      Macro inputs: VIX=25.42 DXY=105.43 F&G=5 (Extreme Fear) funding=0.000857
+    ML witness: score=47.7 agree=False cv_accuracy=51.2
+    Risk notes: Fear&Greed 5/100 — extreme fear; Price INSIDE the Ichimoku cloud — structurally indecisive zone; Hurst 0.47 + entropy 0.95 — market statistically indistinguishable from noise right now; CMF -0.35 — strong money outflow
+    Would flip if: A decisive reclaim of VWAP/POC near $46.5K with CMF/OBV turning positive and DXY weakening would flip me to BUY.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:34:29]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 1 snapshot
+  snapshot: {"cycle": 1, "equity": 10000.0, "mtm_equity": 10000.73, "unrealized": 0.73, "win_rate_last20": 0, "true_win_rate_last20": 100.0, "all_time": {"closed_trades": 0, "wins": 0, "losses": 0, "flat": 0, "open_winners": 1, "open_losers": 0, "win_rate_closed": null, "win_rate_real": 100.0, "profit_factor": 
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:34:29]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 complete
+  Equity after: $10,000.00
+  Per-asset summary: BTC: SELL $300
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:34:32]  NEWS_TRAILING_STOP_ACTIVE  (*)
+--------------------------------------------------------------------------------
+  message: News trailing-stop running with keyword fallback (FinBERT not installed on this deploy) sentiment scoring + mandatory relevance filter + 2-headline requirement
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:35:33]  SHADOW_DECISION  (BTC)
+--------------------------------------------------------------------------------
+  message: AI-EFFICIENT (shadow) says SELL 60% — trading its own shadow book
+  direction: SELL
+  confidence: 60
+  version: 3
+  price: 46243.01953125
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:36:58]  SHADOW_DECISION  (SPY)
+--------------------------------------------------------------------------------
+  message: AI-EFFICIENT (shadow) says SELL 60% — trading its own shadow book
+  direction: SELL
+  confidence: 60
+  version: 3
+  price: 706.4600219726562
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:36:58]  TRADE_OPEN  (SPY)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $706.4600
+  Size: $450.00
+  Stop-loss: $713.6458  Take-profit: $684.9027  Trailing: 0.8137200231831935%
+  Source: autotrader_cycle_1
+  Confidence: 61%  PQS: 6/10
+  WHY (autopsy):
+    Judge ruling: The fresh DeepSeek-driven AI/tech selloff is a genuine bearish catalyst with a meaningful expected move and risk-off amplification over the next 2h.
+    Judge reasoning: The strongest bull case is real: SPY is oversold near support with a doji, Supertrend still bullish, extreme fear can spark contrarian buying, and both the statistical model and Monte Carlo lean slightly up. But that case fails against the fresh DeepSeek AI-rout catalyst, which has a genuine -0.8% expected move over the next 2h and is amplified by risk-off, high VIX, and strong CMF/OBV outflows. I overrule the model's slight bullish tilt because its 51% out-of-sample accuracy makes it only a weak tiebreaker next to an un-priced-in negative catalyst. The bearish trend, negative MACD, and below-cloud/VWAP structure support selling into any bounce toward 704-705 rather than chasing a low-confidence reversal.
+    Agent agreement: partial (volatility: high)
+    Ensemble: SELL 3/3 votes (bull/bear/neutral framings) (genuine unanimity: True)
+      [bull-framed vote] -> SELL 61%: The fresh DeepSeek-driven AI/tech selloff is a genuine bearish catalyst with a meaningful expected move and risk-off amplification over the next 2h.
+      [bear-framed vote] -> SELL 62%: The fresh DeepSeek-driven AI rout and risk-off regime justify leaning short despite weak neutral math.
+      [neutral-framed vote] -> SELL 60%: The fresh DeepSeek AI-rout catalyst is a real, not fully priced negative shock to SPY's tech-heavy leadership, so it outranks the neutral model and supports a 2h sell.
+    Quant analyst got: indicators/regime snapshot (see inputs_snapshot) -> gave: SELL 56% (prob_up=45)
+      Quant's reasoning: Initial view was bearish: a trending regime with negative Kalman trend and price below cloud/VWAP/POC points lower. The evidence largely supports that via negative MACD, 3/4 bearish EMA stack, and money-out CMF/OBV, though oversold RSI/Stoch, a doji at the pivot, Supertrend BULL and a 52% Monte Carlo up-probability warn against high conviction. Final call is a low-confidence SELL for the next interval.
+      Quant's own counter-argument: The market is already oversold near S1/pivot with a doji and slight positive Monte Carlo skew, so a mean-reversion bounce could easily squeeze a short.
+    News agent got: 20 scored headlines + macro data (see market_data)
+      News agent gave: bearish (-58) -- The DeepSeek shock is a genuine surprise hitting AI/tech leadership, which is a large SPY weight, and high VIX/extreme fear amplifies de-risking over the next 2h. The Fed hike is largely known/priced, so it is secondary unless yields/rate expectations shift sharply. [catalysts: DeepSeek AI rout/tech selloff pressure on SPY's megacap tech weight, Sticky PCE inflation and Fed rate hike overhang]
+      Dominant catalyst: Broad AI rout sparked by China's DeepSeek, driving tech selloff and safe-haven demand | direction: down | priced in: partially
+      Noise discarded: Stale/priced-in Fed hike coverage, unrelated commodity headlines, and low-completeness insider data
+      Sample headlines fed in:
+        [FedWatch] Federal Reserve raises key interest rate amid inflation concerns - Fox Business (sent=0.0)
+        [FedWatch] Federal Reserve raises interest rates by a quarter point despite pressure from Trump for cuts - CBS News (sent=0.0)
+        [FedWatch] Federal Reserve likely to raise rates to keep up inflation fight - The Hill (sent=1.0)
+        [FedWatch] What to Expect from the Fed’s Decision on Interest Rates Today - Investopedia (sent=0.0)
+        [FedWatch] The Fed - December 8-9, 2026 FOMC Meeting - Federal Reserve (.gov) (sent=0.0)
+        [FedWatch] Bill Ackman is worried the Fed’s rate hike is a recession-sized mistake—and some on Wall Street are inclined to agree - Fortune (sent=0.0)
+      Macro inputs: VIX=25.33 DXY=105.42 F&G=5 (Extreme Fear) funding=None
+    ML witness: score=53.1 agree=True cv_accuracy=51.2
+    Risk notes: Fear&Greed 5/100 — extreme fear; Hurst 0.51 + entropy 0.93 — market statistically indistinguishable from noise right now; CMF -0.25 — strong money outflow; OBV slope falling strongly
+    Would flip if: A sharp recovery in AI/tech leadership, VIX reversing lower, and SPY reclaiming VWAP/cloud resistance would flip this to BUY.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:38:05]  SHADOW_DECISION  (NVDA)
+--------------------------------------------------------------------------------
+  message: AI-EFFICIENT (shadow) says SELL 61% — trading its own shadow book
+  direction: SELL
+  confidence: 61
+  version: 3
+  price: 125.46499633789062
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:38:05]  TRADE_OPEN  (NVDA)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $125.4400
+  Size: $450.00
+  Stop-loss: $128.5418  Take-profit: $116.1345  Trailing: 1.9782148676849896%
+  Source: autotrader_cycle_1
+  Confidence: 63%  PQS: 5/10
+  WHY (autopsy):
+    Judge ruling: The surprise Fed hike and hawkish guidance create fresh, partially-priced downside pressure on high-beta AI names like NVDA, confirmed by bearish smart money and strong money outflow.
+    Judge reasoning: I steelmanned the bull case: oversold momentum, bullish RSI divergence, and Monte Carlo median above spot could spark a bounce, especially with Fear&Greed at extreme fear. However, the fresh Fed hike is a genuine surprise that lifts real yields and pressures high-multiple tech, and the strong money outflow (CMF -0.21) plus bearish smart money confirm the downside risk. The math model's weak BUY is outweighed by the catalyst override, and the statistical model is neutral at best. I therefore rule SELL, overriding the math analyst's low-conviction BUY.
+    Agent agreement: conflict (volatility: high)
+    Ensemble: SELL 3/3 votes (bull/bear/neutral framings) (genuine unanimity: True)
+      [bull-framed vote] -> SELL 63%: The surprise Fed hike and hawkish guidance create fresh, partially-priced downside pressure on high-beta AI names like NVDA, confirmed by bearish smart money and strong money outflow.
+      [bear-framed vote] -> SELL 61%: The fresh hawkish-Fed risk-off catalyst is a genuine bearish override that outranks a low-conviction technical bounce and negative money-flow confirms continued selling pressure.
+      [neutral-framed vote] -> SELL 61%: A fresh, only-partially-priced hawkish Fed surprise points to continued risk-off selling in NVDA, reinforced by bearish smart money and strong money outflow.
+    Quant analyst got: indicators/regime snapshot (see inputs_snapshot) -> gave: BUY 56% (prob_up=55)
+      Quant's reasoning: Initial read was a tentative BUY because oversold momentum and bullish RSI divergence argue for a near-term bounce despite a volatile regime. The evidence supports that only weakly: Supertrend BULL, positive MACD histogram, lower-band Z-score and Monte Carlo median above spot help, but EMA/cloud and CMF/OBV remain bearish, so I keep a low-conviction BUY rather than flip SELL.
+      Quant's own counter-argument: The strongest argument against is that negative money flow and price well below VWAP/POC make any bounce counter-trend and vulnerable to selling.
+    News agent got: 20 scored headlines + macro data (see market_data)
+      News agent gave: bearish (-45) -- A surprise Fed hike lifts real yields and discount rates while broad risk-off hits high-beta AI leaders; NVDA's already-delivered beat leaves no fresh positive offset, so headline flow points to continuation selling. [catalysts: Fed rate hike plus hawkish forward guidance, NVDA earnings beat already digested with China/succession overhang]
+      Dominant catalyst: Fed raises rates and signals more hikes, triggering broad risk-off pressure on high-multiple tech/AI names including NVDA | direction: down | priced in: partially
+      Noise discarded: Recycled NVDA earnings recaps, analyst target chatter, and old DeepSeek/AI-panic narratives already priced; only the hawkish Fed surprise is fresh
+      Sample headlines fed in:
+        [FedWatch] What to Expect from the Fed’s Decision on Interest Rates Today - Investopedia (sent=0.0)
+        [FedWatch] The Fed - December 8-9, 2026 FOMC Meeting - Federal Reserve (.gov) (sent=0.0)
+        [FedWatch] Bill Ackman is worried the Fed’s rate hike is a recession-sized mistake—and some on Wall Street are inclined to agree - Fortune (sent=0.0)
+        [FedWatch] VIEW Fed unanimously raises rates; Treasury yields pull back - Reuters (sent=0.0)
+        [EconData] November Jobs Report: Low Hire, Low Fire in a Nutshell. But Don’t Expect the Fed to Flinch - Realtor.com (sent=-1.0)
+        [EconData] Remarks on inflation, employment and monetary policy - Federal Reserve Bank of Dallas (sent=0.0)
+      Macro inputs: VIX=25.28 DXY=105.41 F&G=5 (Extreme Fear) funding=None
+    ML witness: score=49.2 agree=False cv_accuracy=48.6
+    Risk notes: Fear&Greed 5/100 — extreme fear; Hurst 0.47 + entropy 0.96 — market statistically indistinguishable from noise right now; CMF -0.21 — strong money outflow; OBV slope falling strongly
+    Would flip if: If NVDA holds above VWAP (~126.5) and buying volume surges despite the Fed news, indicating the catalyst is fully priced and a short squeeze is underway.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:39:52]  SHADOW_DECISION  (XOM)
+--------------------------------------------------------------------------------
+  message: AI-EFFICIENT (shadow) says BUY 40% — trading its own shadow book
+  direction: BUY
+  confidence: 40
+  version: 3
+  price: 152.58999633789062
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:39:52]  TRADE_OPEN  (XOM)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $152.5900
+  Size: $375.00
+  Stop-loss: $154.9332  Take-profit: $145.5603  Trailing: 1.2285087608648142%
+  Source: autotrader_cycle_1
+  Confidence: 40%  PQS: 5/10
+  WHY (autopsy):
+    Judge ruling: Strong negative money flow (CMF -0.21, falling OBV) and price below key moving averages signal persistent selling pressure that outweighs oversold bounce potential.
+    Judge reasoning: The Market Analyst's BUY case rests on oversold technicals, but his own counterargument about strong money outflow (CMF -0.21, falling OBV) and price below VWAP/Ichimoku is more compelling. The Statistical Model is essentially neutral (50.8% up) and the Monte Carlo median aligns with noise, while the Intelligence Chief found no catalyst. I overrule the analyst's low-conviction BUY because persistent distribution and the risk-off regime make a continued decline more likely than a sustained bounce.
+    Agent agreement: partial (volatility: moderate)
+    Ensemble: SELL 2/3 votes (bull/bear/neutral framings) (genuine unanimity: False)
+      [bull-framed vote] -> SELL 56%: No real catalyst plus strong money outflow and falling OBV outweigh an oversold-only bounce setup in a noise regime.
+      [bear-framed vote] -> SELL 19%: Strong negative money flow (CMF -0.21, falling OBV) and price below key moving averages signal persistent selling pressure that outweighs oversold bounce potential.
+      [neutral-framed vote] -> BUY 57%: Extreme oversold technicals and extreme fear create a short-term mean-reversion bounce with no fresh catalyst to override.
+    Quant analyst got: indicators/regime snapshot (see inputs_snapshot) -> gave: BUY 56% (prob_up=56)
+      Quant's reasoning: My initial read was bearish on the volatile regime, negative Kalman trend, and money-out flow, but the tape is extremely oversold. RSI 14, Stoch 2.4, Williams -97.6, BB/Z-score below the lower band, negative autocorrelation, and a doji suggest a short-term relief bounce is more likely than continued immediate downside. Final call: BUY as a low-conviction counter-trend mean-reversion trade.
+      Quant's own counter-argument: Strong negative CMF/OBV and price well below VWAP/Ichimoku cloud mean persistent distribution could overwhelm any oversold bounce.
+    News agent got: 20 scored headlines + macro data (see market_data)
+      News agent gave: neutral (0) -- The Fed's quarter-point hike was widely expected and is already reflected in prices; no XOM-specific surprise exists. Any oil price impact from Middle East tensions is too diffuse to trade over a 2-hour horizon. [catalysts: Fed rate hike (priced in), Iran war oil supply risk (background)]
+      Dominant catalyst: none | direction: none | priced in: yes
+      Noise discarded: Fed rate hike already priced in; stale XOM earnings headlines; irrelevant options report
+      Sample headlines fed in:
+        [FedWatch] Federal Reserve raises key interest rate amid inflation concerns - Fox Business (sent=0.0)
+        [FedWatch] Federal Reserve raises interest rates by a quarter point despite pressure from Trump for cuts - CBS News (sent=0.0)
+        [FedWatch] Federal Reserve likely to raise rates to keep up inflation fight - The Hill (sent=1.0)
+        [FedWatch] What to Expect from the Fed’s Decision on Interest Rates Today - Investopedia (sent=0.0)
+        [FedWatch] The Fed - December 8-9, 2026 FOMC Meeting - Federal Reserve (.gov) (sent=0.0)
+        [FedWatch] Bill Ackman is worried the Fed’s rate hike is a recession-sized mistake—and some on Wall Street are inclined to agree - Fortune (sent=0.0)
+      Macro inputs: VIX=25.18 DXY=105.41 F&G=5 (Extreme Fear) funding=None
+    ML witness: score=50.8 agree=True cv_accuracy=50.0
+    Risk notes: Fear&Greed 5/100 — extreme fear; Hurst 0.49 + entropy 0.94 — market statistically indistinguishable from noise right now; CMF -0.21 — strong money outflow; OBV slope falling strongly
+    Would flip if: A break above 153.5 with strong volume or a positive XOM-specific catalyst would flip this to BUY.
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:39:53]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 1 snapshot
+  snapshot: {"cycle": 1, "equity": 10000.0, "mtm_equity": 10000.4, "unrealized": 0.4, "win_rate_last20": 0, "true_win_rate_last20": 75.0, "all_time": {"closed_trades": 0, "wins": 0, "losses": 0, "flat": 0, "open_winners": 3, "open_losers": 1, "win_rate_closed": null, "win_rate_real": 75.0, "profit_factor": 11.0
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:39:53]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 complete
+  Equity after: $10,000.00
+  Per-asset summary: BTC: HOLD WINNER +0.2% (trailing stop active) | SPY: SELL $450 | NVDA: SELL $450 | XOM: SELL $375
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:45:49]  TRADE_OPEN  (BTC)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $46,326.1797
+  Size: $500.00
+  Stop-loss: $0.0000  Take-profit: $0.0000  Trailing: 0.8%
+  Source: v2dash_hybrid_cycle_1
+  Confidence: 52%  PQS: 0/10
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:46:46]  TRADE_OPEN  (NVDA)
+--------------------------------------------------------------------------------
+  OPENED SELL @ $125.6750
+  Size: $500.00
+  Stop-loss: $0.0000  Take-profit: $0.0000  Trailing: 0.8%
+  Source: v2dash_hybrid_cycle_1
+  Confidence: 52%  PQS: 0/10
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:47:26]  TRADE_OPEN  (XOM)
+--------------------------------------------------------------------------------
+  OPENED BUY @ $153.0200
+  Size: $500.00
+  Stop-loss: $0.0000  Take-profit: $0.0000  Trailing: 0.8%
+  Source: v2dash_hybrid_cycle_1
+  Confidence: 51%  PQS: 0/10
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:48:32]  TRADE_OPEN  (SPY)
+--------------------------------------------------------------------------------
+  OPENED BUY @ $707.0150
+  Size: $500.00
+  Stop-loss: $0.0000  Take-profit: $0.0000  Trailing: 0.8%
+  Source: v2dash_hybrid_cycle_1
+  Confidence: 52%  PQS: 0/10
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:53:41]  SENTRY_TRIGGER  (BTC)
+--------------------------------------------------------------------------------
+  message: BTC moved +1.04% straight-line (directionality 67%) — checking if a real catalyst broke
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:53:43]  SENTRY_WAKE  (*)
+--------------------------------------------------------------------------------
+  message: Bot woken early by sentry: BTC moved +1.04% straight-line (directionality 67%) — checking if a real catalyst broke
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:53:43]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #2 starting
+  Assets to scan: BTC, SPY, NVDA, XOM
+  Interval: every 60 minutes
+  Equity before: $10,000.00
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:53:53]  ERROR  (BTC)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:53:53]  ERROR  (BTC)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:53:54]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 2 snapshot
+  snapshot: {"cycle": 2, "equity": 10000.0, "mtm_equity": 9995.54, "unrealized": -4.46, "win_rate_last20": 0, "true_win_rate_last20": 0.0, "all_time": {"closed_trades": 0, "wins": 0, "losses": 0, "flat": 0, "open_winners": 0, "open_losers": 4, "win_rate_closed": null, "win_rate_real": 0.0, "profit_factor": 0.0,
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:53:54]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #2 complete
+  Equity after: $10,000.00
+  Per-asset summary: BTC: ⚠ AI OFFLINE — no trade (fix API keys)
+
+--------------------------------------------------------------------------------
+[2026-12-11 15:54:00]  TRADE_CLOSE  (BTC)
+--------------------------------------------------------------------------------
+  CLOSED SELL (WRONG)
+  Entry: $46,336.3906  Exit: $46,945.8086
+  P&L: $-4.31  (-1.32%)
+  Reason: stop_loss  Held: 1172s
+  Lesson: SELL was WRONG (-1.32%) -- exit via stop_loss
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:21:26]  SENTRY_TRIGGER  (NVDA)
+--------------------------------------------------------------------------------
+  message: NVDA moved +0.64% straight-line (directionality 65%) — checking if a real catalyst broke
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:21:29]  SENTRY_WAKE  (*)
+--------------------------------------------------------------------------------
+  message: Bot woken early by sentry: NVDA moved +0.64% straight-line (directionality 65%) — checking if a real catalyst broke
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:21:29]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #3 starting
+  Assets to scan: BTC, SPY, NVDA, XOM
+  Interval: every 60 minutes
+  Equity before: $9,995.69
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:21:40]  ERROR  (NVDA)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:21:40]  ERROR  (NVDA)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:21:41]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 3 snapshot
+  snapshot: {"cycle": 3, "equity": 9995.69, "mtm_equity": 9989.82, "unrealized": -5.88, "win_rate_last20": 0.0, "true_win_rate_last20": 25.0, "all_time": {"closed_trades": 1, "wins": 0, "losses": 1, "flat": 0, "open_winners": 1, "open_losers": 2, "win_rate_closed": 0.0, "win_rate_real": 25.0, "profit_factor": 0
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:21:41]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #3 complete
+  Equity after: $9,995.69
+  Per-asset summary: NVDA: ⚠ AI OFFLINE — no trade (fix API keys)
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:31:28]  SENTRY_NEWS  (XOM)
+--------------------------------------------------------------------------------
+  message: XOM: 2 brand-new high-impact headlines — top: Arabica Coffee Prices Hit Record on U.S., Colombia Tariff Spat
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:31:41]  SENTRY_WAKE  (*)
+--------------------------------------------------------------------------------
+  message: Bot woken early by sentry: XOM: 2 brand-new high-impact headlines — top: Arabica Coffee Prices Hit Record on U.S., Colombia Tariff Spat
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:31:41]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #4 starting
+  Assets to scan: BTC, SPY, NVDA, XOM
+  Interval: every 60 minutes
+  Equity before: $9,995.69
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:31:54]  ERROR  (XOM)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:31:54]  ERROR  (XOM)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:31:55]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 4 snapshot
+  snapshot: {"cycle": 4, "equity": 9995.69, "mtm_equity": 9986.2, "unrealized": -9.5, "win_rate_last20": 0.0, "true_win_rate_last20": 25.0, "all_time": {"closed_trades": 1, "wins": 0, "losses": 1, "flat": 0, "open_winners": 1, "open_losers": 2, "win_rate_closed": 0.0, "win_rate_real": 25.0, "profit_factor": 0.0
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:31:55]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #4 complete
+  Equity after: $9,995.69
+  Per-asset summary: XOM: ⚠ AI OFFLINE — no trade (fix API keys)
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:35:45]  MEMORY_RESTORED  (*)
+--------------------------------------------------------------------------------
+  message: Bot memory restored after restart (62 min gap); auto-resume=YES
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:35:55]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 starting
+  Assets to scan: BTC, SPY, NVDA, XOM
+  Interval: every 60 minutes
+  Equity before: $10,000.00
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:06]  ERROR  (BTC)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:06]  ERROR  (BTC)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:16]  ERROR  (SPY)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:16]  ERROR  (SPY)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:25]  ERROR  (NVDA)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:25]  ERROR  (NVDA)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:33]  ERROR  (XOM)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:33]  ERROR  (XOM)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:33]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 1 snapshot
+  snapshot: {"cycle": 1, "equity": 10000.0, "mtm_equity": 10000.0, "unrealized": 0.0, "win_rate_last20": 0, "true_win_rate_last20": 0, "all_time": {"closed_trades": 0, "wins": 0, "losses": 0, "flat": 0, "open_winners": 0, "open_losers": 0, "win_rate_closed": null, "win_rate_real": null, "profit_factor": null, "
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:33]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #1 complete
+  Equity after: $10,000.00
+  Per-asset summary: BTC: ⚠ AI OFFLINE — no trade (fix API keys) | SPY: ⚠ AI OFFLINE — no trade (fix API keys) | NVDA: ⚠ AI OFFLINE — no trade (fix API keys) | XOM: ⚠ AI OFFLINE — no trade (fix API keys)
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:36:54]  MEMORY_RESTORED  (*)
+--------------------------------------------------------------------------------
+  message: Bot memory restored after restart (0 min gap); auto-resume=YES
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:04]  CYCLE_RATE_ALARM  (*)
+--------------------------------------------------------------------------------
+  message: Cycle fired 69s after the previous one (configured interval is 3600s) -- well outside the sentry's own >=600s floor. Investigate: this pattern preceded a real runaway bug before.
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:04]  CYCLE_START  (*)
+--------------------------------------------------------------------------------
+  Cycle #2 starting
+  Assets to scan: BTC, SPY, NVDA, XOM
+  Interval: every 60 minutes
+  Equity before: $10,000.00
+  Trade size: $0 (0=Kelly auto)
+  Mode: paper
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:14]  ERROR  (BTC)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:14]  ERROR  (BTC)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:23]  ERROR  (SPY)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:23]  ERROR  (SPY)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:33]  ERROR  (NVDA)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:33]  ERROR  (NVDA)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:43]  ERROR  (XOM)
+--------------------------------------------------------------------------------
+  ERROR @ shadow_ai_offline
+  V3 shadow: all LLM calls failed — not scored, not traded
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:43]  ERROR  (XOM)
+--------------------------------------------------------------------------------
+  ERROR @ ai_offline
+  ALL LLM calls failed — check API keys / credit in Railway Variables. Refusing to trade blind. Judge said: All agents failed — R1: no key, GPT-4o: also failed
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:43]  DASHBOARD_SNAPSHOT  (*)
+--------------------------------------------------------------------------------
+  message: cycle 2 snapshot
+  snapshot: {"cycle": 2, "equity": 10000.0, "mtm_equity": 10000.0, "unrealized": 0.0, "win_rate_last20": 0, "true_win_rate_last20": 0, "all_time": {"closed_trades": 0, "wins": 0, "losses": 0, "flat": 0, "open_winners": 0, "open_losers": 0, "win_rate_closed": null, "win_rate_real": null, "profit_factor": null, "
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:37:43]  CYCLE_END  (*)
+--------------------------------------------------------------------------------
+  Cycle #2 complete
+  Equity after: $10,000.00
+  Per-asset summary: BTC: ⚠ AI OFFLINE — no trade (fix API keys) | SPY: ⚠ AI OFFLINE — no trade (fix API keys) | NVDA: ⚠ AI OFFLINE — no trade (fix API keys) | XOM: ⚠ AI OFFLINE — no trade (fix API keys)
+
+--------------------------------------------------------------------------------
+[2026-12-11 16:48:13]  MEMORY_RESTORED  (*)
+--------------------------------------------------------------------------------
+  message: Bot memory restored after restart (3 min gap); auto-resume=no (bot was stopped)
+
+================================================================================
+END OF LOG
+================================================================================
