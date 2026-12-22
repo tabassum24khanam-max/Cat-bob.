@@ -154,6 +154,24 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     CONFIDENCE FOR DIPS (round 26): dips far above the 200-day average and dips in wild stocks earned more in both halves of 2005-2020. Skipping weak ones and
       buying the strongest first looked better there, and was worse in 2021-2026 (+11.2 against +13.2%). FAILED. Every dip keeps the same size, wildest first.
 
+16. VOTING POWER OF EVERY V3.5 FEATURE (rounds 17 and 27), the app's own code on old moments: 77,376 for 6 coins, 28,081 for 28 stocks.
+    32 chart signals: NONE is right more often than luck in both halves, after 1, 4 or 24 hours. Stocks 48-53% right. Coins: buy-low signals 53-57%, trend signals
+      46-48% after 1 hour, but they gain 0.01 to 0.03% and the fee is 0.12%.
+    1h / 4h / daily trend, 2 of 3 agree: 32,868 coin moments, 46% right after a day. Quality score 7 or more: 19,563 moments, 48%. ADX and the chop detector: no use either.
+    The AI's own confidence (1,813 real calls): 50-54 was right 53%, 55-59 45%, 60-64 37%, 65-74 38%. Doing the OPPOSITE of the confident calls: +0.66% each after
+      a day, but almost all of it from one week in July (t 1.0). FAILED. A model that learns from the past calls which ones to trust: no better than chance.
+    FOUND BROKEN in V3.5 and fixed on 22 December 2026:
+     - The old voter grades marked the newest opinion against a trade that had already finished, so the grades meant nothing. Removed.
+     - The trend check asked for too few candles, so it never worked for any asset. Now it gets 200.
+     - "OBV slope strongly up/down" was told to the judge in all 165 saved trades, because a raw volume number was compared with 0.15. Removed.
+     - "Setups like this historically failed" was told without any history behind it. Removed.
+     - The crypto fear index was told for stocks too, and US market hours were an hour wrong in winter. Fixed.
+     - The learned trust model picked no better than chance. Removed.
+    THE NEW SYSTEM (backend/votes.py): every voter's opinion is written down with the price of that moment and marked by the market one day later. A voter has no
+      power until 100 marked calls on 20 different days are right after fees and clearly better than luck (t 3.5 counted by day). It loses the power again when it stops.
+      Power moves a bet between half and one and a half times the size that was typed. Nobody has power yet, so every V3.5 bet is exactly the typed size.
+      Test (research/test_votes.py): 9 voters without skill got power in 3 of 60 made-up years; a voter that is right 60% of the time got it in 60 of 60, after about 45 days.
+
 17. THE VOTE MACHINE (rounds 19, 22, 24): a model that learns how much each of 43 facts should count for every index stock, every day.
     Its 20 best stocks made +17.8% a year in 2021-2026 (average stock +12.5%, SPY +13.5%), but bought one day later the edge is gone (+0.7%): all of it sits in the
     first night. Not something a bot can count on. NOT BUILT. Its worst 100 stocks lag 9% a year in both periods; using that to skip dips adds only 0.1 to 0.9% a year.

@@ -23,7 +23,6 @@ from database import (init_db, get_predictions, save_prediction, update_predicti
 from data_fetcher import fetch_candles, fetch_candles_before, fetch_macro, fetch_fear_greed, fetch_onchain, fetch_current_price
 from indicators import compute_indicators, monte_carlo
 from ml_engine import predict_ensemble, train_ensemble, bayesian_confidence, extract_features
-from meta_model import meta_probability, train_meta_model, meta_status
 from agents.quant_agent import run_quant_agent, build_quant_prompt, build_quant_prompt_v3
 from agents.news_agent import fetch_asset_news, filter_headlines_ai, run_news_agent, finbert_active
 from agents.decision_agent import run_decision_agent
@@ -45,6 +44,7 @@ import carry_bot
 import dip_bot
 from us_calendar import closes_at
 import exam
+import votes
 import export_pack
 import trading_engine as _tengine
 from portfolio import scan_portfolio
@@ -721,8 +721,6 @@ def save_bot_state():
             'ghosts': ghost_lab.dump(_pos_asdict),
             'scoreboard': _version_scoreboard,
             'lessons': _trade_lessons,
-            'voter_grades': _voter_grades,
-            'last_voter_calls': _last_voter_calls,
             'forensic': forensic_log.get_events(10000),
         }
         os.makedirs(_STATE_DIR, exist_ok=True)
@@ -829,8 +827,6 @@ def load_bot_state() -> tuple:
             if k in sb and isinstance(sb[k], dict):
                 _version_scoreboard[k].update(sb[k])
         _trade_lessons.update(state.get('lessons', {}))
-        _voter_grades.update(state.get('voter_grades', {}))
-        _last_voter_calls.update(state.get('last_voter_calls', {}))
         try:
             for ev in state.get('forensic', []):
                 forensic_log._events.append(ev)
@@ -943,20 +939,12 @@ def feature_enabled(req_features, name: str) -> bool:
 from typing import Dict
 _trade_lessons: Dict[str, list] = {}
 
-# V6: Last voter calls per asset, for auto-weighting grading
-_last_voter_calls: dict = {}  # {asset: {'quant': 'BUY', 'news': 'BULLISH', 'ml': 'BUY'}}
-
 def record_lesson(asset: str, direction: str, entry: float, exit_price: float,
                    pnl: float, reason: str):
     if asset not in _trade_lessons:
         _trade_lessons[asset] = []
     was_correct = pnl > 0
     pnl_pct = (exit_price - entry) / entry * 100 if direction == 'BUY' else (entry - exit_price) / entry * 100
-    # V6: grade voters on this resolved trade
-    correct_dir = direction if was_correct else ('SELL' if direction == 'BUY' else 'BUY')
-    vc = _last_voter_calls.get(asset, {})
-    if vc:
-        _update_voter_grades(vc.get('quant', ''), vc.get('news', ''), vc.get('ml', ''), correct_dir)
     if was_correct:
         lesson = f"{direction} was correct ({pnl_pct:+.2f}%). Closed via {reason}."
     else:
@@ -1031,37 +1019,6 @@ def _correlation_veto(asset: str, direction: str, engine) -> tuple:
     if opposing >= 3 and aligned == 0:
         return True, f"{opposing} correlated positions oppose {direction}"
     return False, ''
-
-
-# ── V6 UPGRADE: Per-Voter Auto-Weighting ────────────────────────────────────
-_voter_grades: dict = {}
-
-def _update_voter_grades(quant_dir: str, news_sent: str, ml_dir: str, correct_dir: str):
-    for name, called in [('quant', quant_dir), ('news', news_sent), ('ml', ml_dir)]:
-        if not called or called in ('NO_TRADE', 'NEUTRAL', 'neutral', ''):
-            continue
-        if name not in _voter_grades:
-            _voter_grades[name] = {'correct': 0, 'total': 0}
-        _voter_grades[name]['total'] += 1
-        is_right = False
-        if name == 'news':
-            is_right = ((called.upper() == 'BULLISH' and correct_dir == 'BUY') or
-                        (called.upper() == 'BEARISH' and correct_dir == 'SELL'))
-        else:
-            is_right = called.upper() == correct_dir.upper()
-        if is_right:
-            _voter_grades[name]['correct'] += 1
-
-def _get_voter_weights() -> dict:
-    defaults = {'quant': 0.33, 'news': 0.33, 'ml': 0.34}
-    if all(_voter_grades.get(v, {}).get('total', 0) >= 10 for v in defaults):
-        accs = {}
-        for v in defaults:
-            g = _voter_grades[v]
-            accs[v] = g['correct'] / g['total'] if g['total'] > 0 else 0.33
-        t = sum(accs.values()) or 1.0
-        return {v: round(accs[v] / t, 3) for v in defaults}
-    return defaults
 
 
 # ── V6 UPGRADE: Time-Decaying Stop ──────────────────────────────────────────
@@ -1180,6 +1137,7 @@ async def startup():
     asyncio.create_task(carry_bot.loop())
     asyncio.create_task(dip_bot.loop())
     asyncio.create_task(exam.loop(fetch_current_price))
+    asyncio.create_task(votes.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
     asyncio.create_task(_event_sentry_loop())
     # Crash-proof memory: restore the previous run and auto-resume if it was live
@@ -2258,16 +2216,14 @@ async def _autotrader_loop():
 
                 print(f"  {asset_name}: {direction} {confidence}% PQS:{pqs_score} @ {price}")
 
-                # V6: store voter calls for auto-weighting grading
-                _last_voter_calls[asset_name] = {
-                    'quant': result.get('quant', {}).get('direction', ''),
-                    'news': result.get('news', {}).get('sentiment', ''),
-                    'ml': 'BUY' if result.get('ml', {}).get('score', 50) > 55 else 'SELL' if result.get('ml', {}).get('score', 50) < 45 else '',
-                }
+                # VOTING POWER (V3): every opinion is written down with this price, the market marks it a day later (votes.py)
+                said = votes.said(result) if pipe_version >= 3 else {}
+                votes.note(asset_name, price, said)
 
-                # ── ADX Sizing Factor — weak/no trend = smaller position, never skip
+                # ── ADX, chop and PQS size rules: V2 only. On 107,750 old moments a high score was right as often as a low one (47-55%), so in V3
+                # they have no say in the size of a bet.
                 adx = result.get('ind', {}).get('adx', 0)
-                if adx >= 25:
+                if pipe_version >= 3 or adx >= 25:
                     adx_scale = 1.0
                 elif adx >= 15:
                     adx_scale = 0.6
@@ -2279,7 +2235,7 @@ async def _autotrader_loop():
                 # V6: CHOP DETECTOR — shrink to near-zero in choppy markets
                 is_chop, chop_severity = _detect_chop(result.get('ind', {}))
                 chop_scale = 1.0
-                if is_chop:
+                if is_chop and pipe_version < 3:
                     chop_scale = max(0.15, 1.0 - chop_severity)
                     print(f"  {asset_name}: CHOP detected (severity {chop_severity:.2f}) — {chop_scale:.0%} size")
 
@@ -2288,8 +2244,8 @@ async def _autotrader_loop():
                 if market_mode != 'chop':
                     print(f"  {asset_name}: Market mode: {market_mode}")
 
-                # ── PQS Sizing Factor — low quality = smaller position, never skip
-                if pqs_score >= 7:
+                # ── PQS Sizing Factor — low quality = smaller position, never skip (V2)
+                if pipe_version >= 3 or pqs_score >= 7:
                     pqs_scale = 1.0
                 elif pqs_score >= 5:
                     pqs_scale = 0.75
@@ -2371,8 +2327,7 @@ async def _autotrader_loop():
                 if pipe_version >= 3:
                     try:
                         ghost_lab.spawn_decision(asset_name, result, direction, confidence, price, {
-                            'pqs_score': pqs_score, 'pqs_scale': pqs_scale, 'adx_scale': adx_scale,
-                            'chop_scale': chop_scale, 'is_chop': is_chop, 'chop_severity': chop_severity,
+                            'pqs_score': pqs_score, 'is_chop': is_chop, 'chop_severity': chop_severity,
                             'force_trade': _autotrader.get('force_trade', True),
                             'hard_stop_pct': _autotrader.get('hard_stop_pct', 5.0),
                             'time_decay_hours': _autotrader.get('time_decay_hours', 7.0),
@@ -2559,19 +2514,10 @@ async def _autotrader_loop():
                 custom_size = _autotrader.get('trade_size', 0)
                 if custom_size > 0:
                     size = round(min(custom_size, engine._equity * 0.25), 2)
-                    # PQS/ADX/chop scalers were computed every cycle but silently
-                    # discarded on this path (the fixed-trade-size path actually
-                    # used every real run this session) -- the print line even
-                    # showed "PQS=7 ADX=0" implying they mattered when they never
-                    # touched size. V2 must stay byte-for-byte unchanged, so this
-                    # fix is scoped to V3 only.
-                    if pipe_version >= 3:
-                        size = round(min(size * pqs_scale * adx_scale * chop_scale,
-                                          engine._equity * 0.25), 2)
                 else:
                     base_size = max(min(engine._equity * 0.02, 50000), 500)
                     stats = _equity_tracker.get_stats()
-                    if stats.get('n_trades', 0) >= 10:
+                    if stats.get('n_trades', 0) >= 10 and pipe_version < 3:
                         win_rate = 0.5
                         rated = await get_predictions(asset_name, 100)
                         wins = sum(1 for p in rated if p.get('feedback') == 'correct')
@@ -2583,44 +2529,16 @@ async def _autotrader_loop():
                             base_size = kelly
                     if base_size < 10:
                         base_size = max(engine._equity * 0.02, 500)
-                    asset_factor = _get_asset_size_factor(asset_name)
+                    asset_factor = _get_asset_size_factor(asset_name) if pipe_version < 3 else 1.0
                     size = round(base_size * pqs_scale * asset_factor * adx_scale * chop_scale, 2)
 
-                # ── META-LABELING SIZE (V3 only): a second model trained on the
-                # PRIMARY system's own track record, answering "given the machine
-                # just said BUY/SELL under these exact conditions, what's the odds
-                # it's actually right?" That probability scales the bet -- not the
-                # primary's own confidence, which is unreliable, but a model that
-                # has actually been graded against outcomes. Primary stays ~51%;
-                # this finds the slice where IT is trustworthy and starves the rest.
-                # No model yet (<40 rated samples) -> neutral, unchanged sizing.
-                # Captured BEFORE scaling so the unanimity floor below works
-                # whether the user set a fixed trade_size or auto/Kelly sizing --
-                # base_size/asset_factor don't exist on the fixed-size path.
-                _pre_meta_size = size
+                # ── VOTING POWER (V3): every bet has the size Bob typed, until a voter has proven itself. Then voters with power that agree make it
+                # up to half bigger, and voters with power that disagree up to half smaller.
+                push = votes.push(said, direction)
                 if pipe_version >= 3:
-                    _meta_p = meta_probability(
-                        confidence, result.get('ml', {}).get('score'),
-                        result.get('ind', {}), direction, get_asset_type(asset_name),
-                    )
-                    if _meta_p is not None:
-                        if _meta_p < 0.50:
-                            meta_scale = 0.15
-                        elif _meta_p < 0.55:
-                            meta_scale = 0.40
-                        elif _meta_p < 0.58:
-                            meta_scale = 0.70
-                        else:
-                            meta_scale = min(1.75, 1.0 + (_meta_p - 0.58) * 5)
-                        size = round(size * meta_scale, 2)
-                        print(f"  {asset_name}: META-LABEL p={_meta_p:.2f} — size scale {meta_scale:.2f}x")
-                    # Genuine unanimity (bull-framed, bear-framed, AND neutral runs
-                    # all agreed) is the rare real conviction event -- bet it fully,
-                    # a floor on top of whatever the meta-model already set.
-                    if result.get('genuine_unanimity'):
-                        size = round(min(max(size, _pre_meta_size * 1.2), engine._equity * 0.25), 2)
-                        print(f"  {asset_name}: GENUINE UNANIMITY — size floor raised to ${size:.0f}")
-
+                    if push:
+                        size = round(min(size * (1 + push / 2), engine._equity * 0.25), 2)
+                        print(f"  {asset_name}: VOTING POWER {push:+.2f} — size ${size:.0f}")
                     # QUORUM SIZE CUT: the confidence haircut above already
                     # discounts a dead quant agent's ruling; size needs its own
                     # cut too, since a dead agent means the judge traded on 2 of
@@ -2641,7 +2559,11 @@ async def _autotrader_loop():
                 # force_trade ON (default) preserves the old always-trade behavior.
                 if not _autotrader.get('force_trade', True):
                     CONVICTION_FLOOR = 60
-                    if confidence < CONVICTION_FLOOR or (is_chop and chop_severity >= 0.5):
+                    if pipe_version >= 3:      # calls of 60% and up were right only 38% of the time, so V3 waits for a voter with power
+                        if push <= 0:
+                            cycle_summary.append(f"{asset_name}: no voter with power agrees — staying flat")
+                            continue
+                    elif confidence < CONVICTION_FLOOR or (is_chop and chop_severity >= 0.5):
                         reason = (f"confidence {confidence}% < {CONVICTION_FLOOR}%" if confidence < CONVICTION_FLOOR
                                   else f"chop severity {chop_severity:.2f}")
                         cycle_summary.append(f"{asset_name}: no conviction ({reason}) — staying flat")
@@ -2741,7 +2663,7 @@ async def _autotrader_loop():
                         },
                         "market_mode": market_mode,
                         "chop_severity": chop_severity if is_chop else 0,
-                        "voter_weights": result.get('voter_weights'),
+                        "votes": {"said": said, "push": push},
                         "corr_vetoed": corr_vetoed,
                     }
                     forensic_log.log_trade_open(
@@ -3135,15 +3057,9 @@ def build_risk_evidence(asset: str, ind: dict, mtf_data: dict, macro_data: dict,
     BEFORE it rules. These replace the old confidence-subtracting gates."""
     ev = []
     try:
-        from datetime import datetime, timedelta, timezone as _tz
-        riyadh = datetime.now(_tz(timedelta(hours=3)))
-        if get_asset_type(asset) == 'stock':
-            if riyadh.weekday() in (5, 6):
-                ev.append("US stock market is CLOSED (weekend) — any position will freeze until open")
-            else:
-                rh = riyadh.hour + riyadh.minute / 60.0
-                if rh < 16.5 or rh >= 23.0:
-                    ev.append("US regular market hours are CLOSED right now — thinner/no liquidity")
+        is_open, why = _asset_tradeable_now(asset)
+        if not is_open:
+            ev.append(f"This market is CLOSED right now ({why}) — any position will freeze until it opens")
         macro = macro_data or {}
         vix = macro.get('vix', 0) or 0
         dxy = macro.get('dxy', 0) or 0
@@ -3153,7 +3069,7 @@ def build_risk_evidence(asset: str, ind: dict, mtf_data: dict, macro_data: dict,
             ev.append(f"VIX {vix:.1f} — complacent/calm regime")
         if dxy > 107:
             ev.append(f"DXY {dxy:.1f} — very strong dollar (risk-asset headwind)")
-        fg_val = (fg_data or {}).get('value', 50)
+        fg_val = (fg_data or {}).get('value', 50) if is_crypto else 50      # it is a crypto index
         if fg_val < 25:
             ev.append(f"Fear&Greed {fg_val}/100 — extreme fear")
         elif fg_val > 75:
@@ -3162,7 +3078,7 @@ def build_risk_evidence(asset: str, ind: dict, mtf_data: dict, macro_data: dict,
             d = 'BULL' if mtf_data.get('daily_bull') else 'BEAR' if mtf_data.get('daily_bear') else 'NEUTRAL'
             h4 = 'BULL' if mtf_data.get('h4_bull') else 'BEAR' if mtf_data.get('h4_bear') else 'NEUTRAL'
             h1 = 'BULL' if mtf_data.get('h1_bull') else 'BEAR' if mtf_data.get('h1_bear') else 'NEUTRAL'
-            ev.append(f"Higher timeframes: Daily {d}, 4H {h4}, 1H {h1} — trading against 2+ of these has historically failed")
+            ev.append(f"Higher timeframes: Daily {d}, 4H {h4}, 1H {h1}")
         if not ind.get('ich_bull') and not ind.get('ich_bear'):
             ev.append("Price INSIDE the Ichimoku cloud — structurally indecisive zone")
         hurst = ind.get('hurst_exp', 0.5)
@@ -3172,9 +3088,6 @@ def build_risk_evidence(asset: str, ind: dict, mtf_data: dict, macro_data: dict,
         cmf = ind.get('cmf', 0)
         if abs(cmf) > 0.15:
             ev.append(f"CMF {cmf:+.2f} — strong money {'inflow' if cmf > 0 else 'outflow'}")
-        obv = ind.get('obv_slope', 0)
-        if abs(obv) > 0.15:
-            ev.append(f"OBV slope {'rising' if obv > 0 else 'falling'} strongly")
         if is_crypto and onchain_data:
             funding = onchain_data.get('funding_rate', 0) or 0
             if funding > 0.0008:
@@ -3370,10 +3283,12 @@ async def _run_prediction(req, worker, start_time, logs, slog):
 
     # ── MTF: 1H + 4H + Daily context ──────────────────────────────────
     slog("📅 Fetching MTF trend context (1H + 4H + Daily)...")
+    # compute_indicators needs 60 finished candles. 32 and 60 (minus the open one) were too few, so this never said a word. V2 stays as it was.
+    n_d, n_h = (200, 200) if version >= 3 else (32, 60)
     daily_candles, h4_candles, h1_candles = await asyncio.gather(
-        fetch_candles(req.asset, '1d', 32),
-        fetch_candles(req.asset, '4h', 60),
-        fetch_candles(req.asset, '1h', 60),
+        fetch_candles(req.asset, '1d', n_d),
+        fetch_candles(req.asset, '4h', n_h),
+        fetch_candles(req.asset, '1h', n_h),
     )
     mtf_data = {}
     if daily_candles and len(daily_candles) >= 20:
@@ -4060,70 +3975,9 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
                 slog(f"V3 bot mode: judge gave no direction — using analyst's {q_dir_v3} at {decision['confidence']}%")
         if decision.get('decision') in ('BUY', 'SELL'):
             judge_conf = float(decision.get('confidence', 55) or 55)
-            d3 = decision['decision']
-            vw = _get_voter_weights()
-
-            # ── EVIDENCE ADJUSTMENT, not averaging ─────────────────────────
-            # The old code averaged the judge's CONFIDENCE against the ML
-            # score, cluster win-rate and Bayesian confidence, weighted
-            # 50/25/15/10. That is a category error with a hard ceiling.
-            #
-            # ml_conf and cluster_conf are DIRECTIONAL PROBABILITIES: 52 means
-            # "52% chance up", i.e. almost no information. Averaging a
-            # near-50 probability into a conviction estimate cannot raise it
-            # and always drags it toward 50. Measured with realistic voter
-            # values (ML 52, cluster 50, Bayes 52):
-            #     judge  60% -> final 56%
-            #     judge  80% -> final 66%
-            #     judge 100% -> final 76%   <- hard ceiling
-            # Non-judge voters controlled 50% of the output while carrying
-            # ~no directional information, so the system could not express
-            # conviction above ~65% no matter what it actually believed.
-            # That is the "capping out at 65%" symptom, and it also silently
-            # disabled every downstream rule tuned to a 60 threshold (the
-            # Force-Trade conviction gate, the thesis-flip exit).
-            #
-            # Correct construction: the judge's confidence is the estimate.
-            # The numeric voters are EVIDENCE that nudges it up or down based
-            # on whether they AGREE with the chosen direction and how far
-            # from 50 (= how much information they carry). A voter sitting at
-            # exactly 50 now contributes exactly nothing, which is right.
-            def _lean(score):
-                """(+1 bullish .. -1 bearish) signed agreement with d3, scaled
-                by distance from 50. 50 -> 0.0 contribution."""
-                if score is None:
-                    return None
-                strength = max(-1.0, min(1.0, (float(score) - 50.0) / 50.0))
-                return strength if d3 == 'BUY' else -strength
-
-            _adj = 0.0
-            _adj_notes = []
-            # Caps are deliberately modest: these are supporting witnesses,
-            # not the ruling. Max total swing is +/-15 points.
-            for _name, _score, _cap in (
-                ('ml', ml_conf, 8.0 * (vw.get('ml', 0.34) / 0.34)),
-                ('cluster', cluster_conf, 4.0),
-            ):
-                _l = _lean(_score)
-                if _l is None:
-                    continue
-                _contrib = _l * _cap
-                _adj += _contrib
-                if abs(_contrib) >= 0.5:
-                    _adj_notes.append(f"{_name} {'+' if _contrib > 0 else ''}{_contrib:.1f}")
-            # Bayesian confidence is direction-agnostic (it calibrates "how
-            # often is this asset/horizon right", not which way), so it acts
-            # as a mild reliability nudge around the neutral 50 line.
-            if bayes_conf is not None:
-                _b = (float(bayes_conf) - 50.0) / 50.0 * 3.0
-                _adj += _b
-                if abs(_b) >= 0.5:
-                    _adj_notes.append(f"bayes {'+' if _b > 0 else ''}{_b:.1f}")
-
-            _adj = max(-15.0, min(15.0, _adj))
-            final_conf = judge_conf + _adj
-            decision['_evidence_adj'] = round(_adj, 1)
-            decision['_evidence_notes'] = _adj_notes
+            # The numbers that used to push this up or down (model, cluster, Bayes) never proved they can. A say in the size of a bet is earned
+            # in votes.py; this is simply what the judge said.
+            final_conf = judge_conf
             # QUORUM HAIRCUT: quant_dead means the judge ruled on only 2 of 3
             # voices (news + ML), yet was fed the dead quant agent's fallback
             # reading (NO_TRADE at 40%) as if it were a real read. The
@@ -4135,9 +3989,7 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
                 slog(f"⚠ QUORUM HAIRCUT: quant agent dead, judge ruled on 2/3 voices — confidence ×0.85")
             decision['_judge_confidence'] = round(judge_conf)
             decision['confidence'] = int(round(max(40, min(95, final_conf))))
-            decision['_voter_weights'] = vw
-            slog(f"✓ V3 final: judge {judge_conf:.0f}% ({decision.get('_judge_agreement','?')} agree) "
-                 f"{_adj:+.1f} evidence [{', '.join(_adj_notes) or 'voters neutral'}] → {decision['confidence']}%")
+            slog(f"✓ V3 final: judge {judge_conf:.0f}% ({decision.get('_judge_agreement','?')} agree) → {decision['confidence']}%")
 
     # Save predicted price BEFORE nulling target for NO_TRADE
     # Use ML-informed direction for target instead of bland MC median
@@ -4188,7 +4040,6 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         "ensemble": decision.get('_ensemble'),
         "genuine_unanimity": decision.get('_genuine_unanimity', False),
         "quant_dead": quant_dead,
-        "voter_weights": decision.get('_voter_weights'),
         "original_decision": decision.get('_original_decision'),
         "gate_reason": gate_reason,
         "pipeline_version": version,
@@ -4316,6 +4167,9 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         "features_applied": features_applied,
         "features_skipped": features_skipped,
     }
+
+    if version >= 3:
+        response['mtf'] = {k: bool(v) for k, v in mtf_data.items() if k.endswith(('_bull', '_bear'))}      # the trend check is a voter
 
     # Calibration (E3)
     try:
@@ -5980,6 +5834,12 @@ async def exam_report():
     return {"contestants": exam.report(), "recent": exam.ROWS[-60:], "assets": exam.ASSETS}
 
 
+@app.get("/votes")
+async def votes_report():
+    """Who has earned a say in the size of V3.5's bets (votes.py)."""
+    return votes.report()
+
+
 @app.get("/exam/brief")
 async def exam_brief():
     return await exam.brief(fetch_candles)
@@ -6131,8 +5991,7 @@ async def autotrader_status():
         },
         "cycle_log": _autotrader['cycle_log'][-20:],
         "lessons": {asset: lessons[-5:] for asset, lessons in _trade_lessons.items()},
-        "voter_weights": _get_voter_weights(),
-        "voter_grades": {v: g for v, g in _voter_grades.items()},
+        "votes": votes.report(),
         "sentry": {
             "enabled": _autotrader.get('sentry_enabled', True),
             "wakes_this_interval": _autotrader.get('_wake_count', 0),
@@ -6208,8 +6067,6 @@ async def autotrader_reset():
 
     _trade_lessons.clear()
     _asset_accuracy.clear()
-    _voter_grades.clear()
-    _last_voter_calls.clear()
     _session_predictions.clear()
     _ml_cache.clear()
     _gate_stats['trades'] = 0
@@ -6318,19 +6175,6 @@ async def _periodic_retrain_check():
             get_rl_lite().decay_unused()
         except Exception as e:
             print(f"[V5] Retrain check error: {e}")
-        # Meta-labeling model: trains on ALL assets' rated predictions pooled
-        # together (it predicts "is the primary system trustworthy right now,"
-        # not price -- more pooled samples make it more robust, not less).
-        # Heavy sklearn fit -> off the event loop, same lesson as the ML
-        # trainer freeze bug found earlier this session.
-        try:
-            all_rated = await get_predictions(None, 3000)
-            meta_result = await asyncio.to_thread(train_meta_model, all_rated)
-            if meta_result.get('ok'):
-                print(f"[meta] retrained: n={meta_result['n_train']} "
-                      f"cv_accuracy={meta_result.get('cv_accuracy')}%")
-        except Exception as e:
-            print(f"[meta] retrain error: {e}")
         await asyncio.sleep(6 * 3600)  # every 6 hours
 
 
@@ -6394,28 +6238,12 @@ async def ml_train_historical(assets: str = None, horizon_bars: int = 1):
     }
 
 
-@app.get("/meta/status")
-async def meta_model_status():
-    """Status of the meta-labeling model: given the primary system just called
-    BUY/SELL under these conditions, what's the odds it's right? This is what
-    actually drives position sizing now, not the primary's own confidence."""
-    return meta_status()
-
-
-@app.post("/meta/train")
-async def meta_model_train():
-    """Manually trigger a meta-model retrain (normally runs every 6h)."""
-    all_rated = await get_predictions(None, 3000)
-    result = await asyncio.to_thread(train_meta_model, all_rated)
-    return result
-
-
 @app.get("/calibration")
 async def calibration_curve(asset: str = None, min_per_bucket: int = 5):
     """The single most important honesty check in the whole system: when the
     judge says 55% confidence, does that trade actually win ~55% of the time?
     If this curve is flat/wrong, the confidence number is decoration and every
-    downstream decision (sizing, meta-labeling, conviction gates) rests on
+    downstream decision (sizing, conviction gates) rests on
     sand. Buckets every rated prediction by confidence decile and reports the
     REAL win rate in each bucket, plus isotonic-regression-ready raw pairs."""
     preds = await get_predictions(asset, 2000)
