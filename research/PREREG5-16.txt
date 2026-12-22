@@ -1,0 +1,133 @@
+######## PREREG5
+ROUND 5 (written before running). Question from Bob: can we know the direction of the next 30 minutes, or 1-2 hours, or must we hold longer?
+STOCKS  68 US stocks and ETFs, every minute, 28 Mar 2025 - 28 Sep 2026. Decision every 15 minutes, 10:00-15:30 New York.
+COINS   BTC ETH SOL XRP DOGE BNB, 5-minute bars with real buy/sell flow, 2022 - Nov 2026. Decision every 15 minutes.
+What the model sees: all price moves from 1 minute to 20 days back, distance from the day's average price, volume and number of trades against normal
+for that minute, buying against selling pressure, position in the day's range, gap, time and weekday, what SPY/QQQ/IWM (or BTC) are doing, and
+the stock against the market. Nothing after the decision minute. Entry at the next minute's open.
+Model: LightGBM, settings fixed here, no tuning. Trained only on the past, tested on the following months, retrained every 3 months (stocks) or 6 (coins).
+Horizons: 30 min, 1 h, 2 h, to the close, 1 day. Same settings for all.
+Reported: % right overall, % right on the model's most confident 10% / 1%, average gain in the called direction before cost, cost, placebo (shuffled past answers).
+"Works" = most confident 10% earn more than the round-trip cost (stocks 0.05%, coins 0.12%) in the unseen months.
+DAILY   the same question for 1 day / 1 week / 1 month / 3 months / 1 year on all daily files, test years 2013-2026, retrained yearly.
+######## PREREG6
+ROUND 6 (written before looking at any split of the trades, and before touching the fresh stocks). Dip bot: why weaker after 2021, and can it be fixed?
+Base rule: close above 200-day average and RSI2 < 5. Buy next open. Sell the open after the first close above the 5-day average, or 10 days. 0.10% cost (0.20% wild).
+PART A, diagnosis on the 44 known stocks (used-up data, so it can only suggest):
+  where is the bounce earned: the first night (close to next open), or later? Same split 2005-2012, 2013-2020, 2021-2026.
+PART B, candidate changes. Each comes from published work, not from looking at our trades. All judged on 2005-2020 of the 44 stocks only:
+  E  skip the dip when company results came out in the last 5 trading days, or are due before we could sell (news drops keep falling, no-news drops bounce)
+  V  only buy when VIX is above its own 1-year middle value (bounce pays more when fear is high)
+  M  drop is the stock's own: stock's 3-day fall minus SPY's 3-day fall worse than -1 daily range (own drops bounce, market drops less so)
+  B  buy at the same day's close instead of the next open
+  U  SPY itself above its 200-day average
+  D  deeper dip: RSI2 < 2
+  A change is kept only if on 2005-2020 it lifts the average gain per trade in BOTH halves (2005-2012 and 2013-2020) and keeps at least 40% of the trades.
+  At most TWO changes may be combined.
+PART C, one exam, opened once: about 430 S&P 500 stocks the bot has never traded or been tested on, 2021-2026 (and 2005-2020 shown next to it).
+  PASS needs: win rate at least 65%, profit factor at least 1.3, average gain above cost, better than the base rule on the same stocks,
+  and better than random entry days with the same exits in all 10 random sets.
+  Known weakness of this exam: the list is today's S&P 500, so it leaves out companies that were thrown out. Results before a stock joined are flattered.
+  So the same exam is also shown using only trades made AFTER the stock joined the index. That number is the honest one, and it decides.
+PART B RESULT on 2005-2020: V (fear above normal) and B (buy at the close) pass both halves. E, M, U, D fail. Chosen for the exam: B+V. Base rule shown next to it. (E1, results in the last 5 days only, was an extra look and also passes; shown, not chosen.)
+PART C RESULT (opened once). Fresh stocks, 2021-2026, only after joining the index:
+  new rule B+V: 3,985 trades, 66.6% wins, PF 1.49, +0.57% a trade, weekly t 5.3, SPY same days +0.46%   -> PASS on all points
+  old rule    : 8,588 trades, 63.2% wins, PF 1.24, +0.27%
+  random days, same exits (10 sets): +0.03 to +0.20%, 59-61% wins. Random fear days (10 sets): +0.07 to +0.21%. Rule: +0.67% (when also allowed to enter later in a dip). Beats all 20.
+######## PREREG7
+ROUND 7 (written before running). Finding from round 6 part A: since 2021 the dip stocks only bounce as much as SPY does on the same days. So trade the market's dip itself.
+Rule family, long only, daily bars: close above 200-day average, RSI2 below X, buy next open, sell the open after the first close above the 5-day average (or 10 days).
+Choose X from {5,10,15} on US index funds SPY QQQ DIA IWM MDY 2000-2020 only (already-used data), looking at win rate, profit factor and number of trades.
+EXAM, opened once: 14 foreign stock indexes never opened in this project: Germany ^GDAXI, UK ^FTSE, France ^FCHI, Japan ^N225, Hong Kong ^HSI, Australia ^AXJO,
+Canada ^GSPTSE, Brazil ^BVSP, India ^NSEI, Korea ^KS11, Taiwan ^TWII, Switzerland ^SSMI, Netherlands ^AEX, Spain ^IBEX. All years, and 2021-2026 alone.
+  Foreign indexes often have false opens (open = previous close), so the exam is run close-to-close with a one-day delay: buy the close of the day after the signal, sell the close of the day after the exit signal.
+  PASS: average gain above 0.10% cost, win rate at least 65%, profit factor at least 1.3, better than random entry days in at least 9 of 10 sets, both on all years and on 2021-2026.
+Then US index funds 2021-2026 are shown next to it (used once before, so only as a second look).
+CHOICE after dev (2000-2020 US funds): X=10 (best profit factor and t, middle of the grid). Now opening the foreign exam once.
+######## PREREG8
+ROUND 8 (written before any profit was computed). Selling insurance on BTC and ETH with limited loss, on real Deribit trades, 21 Nov 2024 - 21 Dec 2026, every day 08:00-10:00 UTC.
+Sell an option far from the price, buy one further away as protection, hold to the end. Sold only at prices where somebody really sold (hit the bid), bought only at prices where somebody really bought (paid the ask).
+Fees: 0.03% of the coin price per leg (at most 12.5% of the option price), settlement 0.015% for options longer than a day. Settled at Deribit's official price.
+Grid (18): life 1 day / 7 days (6-8) / about a month (25-35); short leg delta .10 or .20; puts, calls, or both sides. Protection leg delta about a quarter of the short leg.
+Choose on 21 Nov 2024 - 30 Nov 2025, exam once on 1 Dec 2025 - 21 Dec 2026.
+Result counted per $ at risk (width minus premium). PASS: at least 70% wins, profit factor at least 1.3, average above zero with t at least 2 on independent periods, on both coins together, in the exam.
+DEV RESULT: every one of the 18 versions has PF 1.02 or less after real bid/ask and fees (win rates 70-94%). Nothing to take to an exam. KILLED.
+######## PREREG9
+ROUND 9 (written before running). Selling insurance through one normal fund: SVXY, which earns when fear (VIX futures) melts. Live price is on Yahoo, no option prices needed.
+Why it should pay: people overpay for crash protection; when the 1-month VIX is below the 3-month VIX the futures lose value every day, and the short side collects it.
+Rule: after each close, if VIX / VIX3M < T hold the fund from the NEXT close, else hold cash. Cost 0.10% each round trip.
+Dev: Sep 2009 - Dec 2020 using the official Cboe short-VIX index at half strength (what SVXY is since 2018). T from {0.90, 0.95, 1.00}.
+Exam: 2021 - 2026 on the real SVXY price, once.
+PASS: grows more than SPY for the same worst drop (return / worst drop better than SPY), at least 65% of trades win, profit factor at least 1.3, and still positive after removing what SPY itself explains (t at least 2).
+DEV RESULT: every setting makes money, 10-24%/yr, extra over SPY t 0.6-2.8. FROZEN: T=0.90 in and out (middle of the grid), next close (stricter). Win rate per trade on dev is only 57%, so the 65% line is already expected to fail; growth and 'extra' decide if it can be a growth engine. Opening 2021-2026 on real SVXY once.
+EXAM RESULT: FAIL. -5.5%/yr, 43% wins, PF 0.87, SPY +13.5%/yr. Every neighbour setting also failed. KILLED.
+######## PREREG10
+ROUND 10 (written before downloading the new coins). Crypto model that trades only when it is very sure.
+Seen so far (dev): BTC ETH SOL XRP DOGE BNB, walk-forward 2024-2026. Best simple version: 1 hour hold, only the most confident 0.5% of moments, 831 trades, 57% wins, PF 1.60.
+At 1 hour the sell calls earned nothing before costs, the buy calls earned everything.
+FROZEN: LightGBM with exactly the settings used so far (learning rate .04, 63 leaves, min 1000 rows, 250 trees, big moves weigh more), 1 hour hold, BUY ONLY,
+  trade when confidence is above the level reached by the top 0.5% of all EARLIER predictions (level fixed from the 6 dev coins), one position per coin, cost 0.12% round trip.
+EXAM 1: 14 coins never opened: ADA AVAX LINK DOT LTC BCH TRX UNI ATOM NEAR FIL ETC SHIB AAVE, 2024-2026. The model is trained on the 6 dev coins only, past data only.
+EXAM 2: old years 2019-2021, never opened, model trained only on 2022-2026 of the 6 dev coins (time turned around): BTC ETH BNB XRP LTC ADA TRX ETC LINK ATOM DOGE.
+PASS for each: average after cost above zero with t of at least 2 counted by day, at least 55% wins after cost, PF at least 1.3, and still above zero with (a) entry 5 minutes later, (b) cost 0.20%.
+Note before running: the coin's own number was an input on dev; it means nothing for new coins, so it is removed and the model refitted. Confidence levels come from the dev coins' earlier folds only, so the exam starts Jul 2024.
+RESULT. EXAM 2 (old years): PASS on every point (2,015 trades, 67.2% wins, PF 1.42, +45bp, t 9.1, 5 min late +40bp, cost .20% +37bp).
+EXAM 1 (14 new coins): 1,816 trades, 58.8% wins, PF 1.33, +20bp, t 2.9, all 14 coins above zero, cost .20% +12bp, BUT 5 minutes late -4bp -> FAIL on that point. 2025 alone -3bp.
+Meaning: the pattern is real, but since 2024 most of the bounce is over within 5 minutes. Next question: how fast must the bot be, and does a longer hold help?
+######## PREREG11
+ROUND 11 (written before looking at 2021-2026 for the whole account). Whole Dip bot account, new rule, all S&P 500 members (only after they joined), 10 slots, 10% each, 0.10% cost.
+When there are more dips than slots, who goes first? On 2005-2012 and 2013-2020: wildest stock first (biggest normal daily range) +7.9 / +10.1% a year, win 70.1 / 66.9, PF 1.61 / 1.55.
+Lowest RSI first +6.0 / +7.1. Biggest drop first +6.7 / +7.6. Calmest first +5.0 / +6.6. FROZEN: wildest first.
+EXAM once on 2021-2026: PASS if it beats "lowest RSI first" and the bot that is live now, on both yearly growth and growth per worst drop, with at least 65% wins and PF 1.3.
+Also (dev 2005-2020 only, then 2021-2026 once): idle money parked in SPY while SPY is above its 200-day average, instead of lying around.
+######## PREREG12
+ROUND 12 (written before running). The same crypto model with a longer hold, so speed and fees matter less.
+Seen on the 6 dev coins, Jul 2024 - Nov 2026, cutoffs from earlier folds only: 5 hold times x 5 cutoffs x (both / buy / sell) = about 75 versions looked at, so the best ones are flattered.
+FROZEN MAIN: hold 1 day, most confident 1%, both ways, one position per coin (dev: 255 trades, 57% wins, PF 1.99, +107bp).
+FROZEN SECOND: hold 4 hours, most confident 2%, both ways (dev: 1464 trades, 52% wins, PF 1.48, +29bp).
+Same LightGBM settings, coin number removed, trained on the 6 dev coins only.
+EXAM A: the 14 other coins, Jul 2024 - Nov 2026. EXAM B: 2019-2021, 11 coins, model trained on 2022-2026.
+PASS for each: average after 0.12% cost above zero with t >= 2 by day, PF >= 1.3, still above zero 15 minutes late and at 0.20% cost, and positive in at least 2 of 3 years. Win rate is reported, not required (this is a "win more than you lose" bot).
+Shown too: all at once on an account with at most 6 positions of 15%.
+RESULT 1 day hold. EXAM A (14 coins, both ways): PASS on every point: 659 trades, 58.9% wins, PF 2.10, +139bp, t 3.1, 15 min late +125bp, cost .20% +131bp, all 3 years up.
+EXAM B (2018-21, both ways): 765 trades, 64.6% wins, PF 1.38, +108bp but t 1.5 -> FAIL (needed 2). The sell side lost there (PF 0.65). Buy only: 562 trades, 67.6%, PF 1.91, +208bp, t 4.8.
+Buy only is up in 10 of 10 coin-group/years. Changing to buy only is a choice made AFTER seeing this, so it needs one more clean exam:
+EXAM C (written before opening): buy only, hold 1 day, most confident 1% cutoff, same models. Coins = the 60 most traded USDT coins on Binance in Dec 2023, dead or alive today, minus the 20 already used and minus stablecoins/wrapped/leveraged.
+PASS: above zero after 0.20% cost with t >= 2 by day, PF >= 1.3, at least 55% wins, up in at least 2 of 3 years, and better than buying the same coins at random times in 10 of 10 sets.
+4h RESULT: new coins PF 1.10, t 1.3 -> FAIL. Killed. Only the 1 day hold goes on.
+EXAM C RESULT (buy only, 40 coins of Dec 2023 dead or alive): 1598 trades, 58.7% wins, PF 1.51, +108bp, 15 min late +155bp, cost .20% +100bp, all 3 years up, beats random times 10 of 10 (-16 to -61bp).
+But t by day only 0.9 -> FAIL (needed 2), and a whole account on these small coins dropped 44%. All 40 coins bought at the same moments did as well as the picked ones: the model finds MOMENTS for the whole market, not coins.
+######## PREREG13
+ROUND 13 (written before running the combined account). One Dip bot with two kinds of dips, all bought at the close, sold at the open after a close above the 5-day average (or 10 days), never more than 100% invested, no borrowing.
+  I  index dips: SPY QQQ IWM DIA MDY, above 200-day average, RSI2 < 10, any fear level.
+  S  stock dips: S&P 500 members, above 200-day average, RSI2 < 5, only when VIX is above its 1-year middle, wildest first, 10% each.
+  P  parking: money not in dips sits in SPY while SPY is above its 200-day average.
+Choices to make on 2005-2020 only: index size 10% or 20% each; who goes first when money runs out (index or stocks).
+Then 2021-2026 is shown. It is NOT a clean exam any more for I and S (each was opened once already); it only checks that the pieces fit together.
+DEV CHOICE (2005-2020): index size 20%, stocks go first (best in both halves). Parking: worse 2005-12 (7.5 v 10.0), better 2013-20 (16.0 v 10.5) -> not clearly better, shown only.
+2021-26 with today's members (after joining): +12.1%/yr, 65.3% wins, PF 1.41, drop 16.8%, every year up. Double cost +9.8%. All neighbours up (7.5 to 13.4).
+HONEST VERSION, real members of each year incl. 53 stocks thrown out later: +10.3%/yr, 63.9% wins, PF 1.34, drop 17.8% (SPY 13.7%, drop 24.5%). 66 names have no prices any more (mostly takeovers).
+With idle money in SPY above its 200-day: +15.2%/yr, drop 18.2%. That extra is just owning the market, not skill, so it is NOT built in.
+######## PREREG14
+ROUND 14 (written before running). Can the stock dips win 70% honestly? Only 2005-2020 may be used to decide.
+ X  other sell rules (sell at the open after): close above 5-day average [now]; first close above the buy price; close above 5-day average AND above the buy price;
+    RSI2 above 50 / 70; fixed 3 / 5 days; always 10 days at most. Kept only if win rate goes up AND average gain and money per day held do not go down, in both halves.
+ M  an AI that picks which dips to buy: LightGBM, small (15 leaves, 150 trees, rate .03, min 300 rows), learns from all S&P 500 dips of earlier years, tested on the next year, 2010-2020.
+    It sees only what is known at the close: RSI2, size of the drop, normal daily range, distance above the 200-day, volume, days since results, VIX level and against normal, SPY's own dip, how many stocks dip together, sector's drop, month.
+    Target: gain after cost > 0. Kept only if its better half wins at least 3 points more than the rest AND earns more per trade in at least 8 of 11 years.
+    If kept: one exam on 2021-2026, year by year, always trained on the past only.
+X RESULT: every rule that wins more (73-75%) earns less per trade in both halves; 'above buy price' made nothing at all in 2013-2020 (PF 1.00). Sell rule stays.
+M RESULT: better half 70.5% wins v 66.1%, but better in only 6 of 11 years (needed 8). It mostly learned which market days were good, too few separate cases. NOT USED.
+######## PREREG15
+ROUND 15 (written before any profit was computed). Selling insurance on SPY with limited loss, real end-of-day bid/ask (DoltHub), one entry day a week, 2020 - 2026. Held to the end, settled at SPY's close on the last day.
+Sell a put at the bid, buy a lower put at the ask. $0.65 per contract per leg in fees. Result per $ at risk (width minus premium).
+Grid (12): life about 2 weeks (10-18 days) or about a month (22-38); short leg delta .10 / .16 / .30; protection about a quarter of that delta, or a third... fixed at a quarter; with or without "only when VIX is above its 1-year middle".
+Choose on 2020-2022, exam once on 2023-2026. PASS: at least 80% wins, PF at least 1.3, average above zero, t at least 2 on independent periods.
+DEV CHOICE: 10-18 days, delta .10, always (96.4% wins, PF 1.91 but t only 0.5). Opening 2023-2026 once.
+EXAM: 185 trades, 97.3% wins, PF 2.08, +1.3% of risk, t 1.0 -> FAIL on t. At 1% risk per trade it grows an account +0.6% a year. Also no free live option quotes for the bot. NOT BUILT.
+######## PREREG16
+ROUND 16: a stop-loss for the new Dip rule? (written before looking at 2005-2020)
+Seen already on 2021-26: no stop +9.1%/yr drop 20.0%, 8% +6.2/21.9, 12% +9.5/17.6, 20% +8.3/21.6. So 2021-26 cannot decide alone.
+Rule: a stop goes in only if on 2005-2012 AND 2013-2020 it costs at most 0.5%/yr and the worst drop is not bigger, and the neighbours (10%, 15%) say the same.
+RESULT: no stop +9.9%/yr drop 16.3% (2005-12), +12.5 / 17.1 (2013-20). 8%: +7.7/17.2, +10.4/21.0. 10%: +8.8/16.6, +10.2/22.4. 12%: +8.8/17.8, +10.6/21.5. 15%: +9.2/15.1, +11.0/21.1. 20%: +10.0/16.0, +11.6/17.9.
+Stops of 8-15% cost 0.7 to 2.3% a year and mostly made the worst drop bigger. NO STOP. (The good 12% result of 2021-26 was luck.)

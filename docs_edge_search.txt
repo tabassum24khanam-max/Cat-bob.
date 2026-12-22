@@ -89,3 +89,45 @@ EDGE SEARCH AND AUDIT, Dec 22 2026. Paper money. Scripts in research/. Every num
    WHOLE ACCOUNT, both lists, the bot's own code with 10 slots (research/dip_account.py):
    2005-2012: 67.6% wins, PF 1.60, +7.7%/yr, worst drop -10.9%.  2013-2020: 66.0%, 1.44, +6.9%/yr, -17.5%.
    2021-2026: 58.8% wins, PF 1.05, +1.2%/yr, worst drop -11.9%. Recent years are close to break-even. Watch the live record.
+
+Sections 10 to 14 are from 22 December 2026. Plans written beforehand and full results: research/PREREG5-16.txt.
+
+10. ROUND 5: CAN THE NEXT 30 MINUTES BE PREDICTED? A model that sees every price move, volume, buying and selling pressure, time of day and
+    the rest of the market up to that minute, trained on the past, marked on the months after it.
+                       30 min   1 hour   2 hours   to the close / 4 h   1 day
+    68 US stocks       49.9%    49.9%    50.2%     50.1%                50.3%     (most confident 10%: 49 to 52%)
+    6 coins            51.6%    51.4%    51.5%     51.3%                50.9%     (most confident 1%: 59, 59, 59, 58, 55%)
+    6 coins, gain of the most confident 1% before fees: 0.12, 0.23, 0.31, 0.42, 0.68%. The fee is 0.12%.
+    So: stocks are a coin flip at every length. Coins are a little predictable, but short moves are too small to pay the fee.
+    Longer is easier only because the market itself goes up. SPY since 1993 was higher after 1 day 54%, 1 week 59%, 1 month 65%, 3 months 72%,
+    1 year 82% of the time. The 29 volatile stocks since 2010: 48, 49, 49, 51, 52%.
+
+11. ROUNDS 6, 7, 11, 13, 16: WHY THE DIP BOT GOT WEAK, AND THE NEW RULE.
+    Dip stocks minus SPY on the same days, per trade: +0.34% (2005-12), +0.19% (2013-20), -0.07% (2021-26). Only the market's own bounce was left.
+    Two changes passed on 2005-2020: buy only when the market is scared (VIX above its 1-year middle), and buy at the close, not the next morning.
+    Skipping results days, only own drops, SPY above its 200-day average, deeper dips: failed.
+    EXAM on about 444 index stocks never used before, 2021-2026:   new rule 3985 trades, 66.6% wins, PF 1.49, +0.57% each.   old rule 8588, 63.2%, 1.24, +0.27%.
+    Random days +0.03 to +0.20%. Checked with real minute prices: deciding at 15:50 and buying at 15:51 gives the same result as the close.
+    Index funds (RSI2 under 10, any mood): 2000-10 72.9% wins PF 2.35, 2010-21 71.4% 1.45, 2021-26 72.9% 2.25. 14 foreign indexes: FAILED (54.8%, 1.16).
+    WHOLE ACCOUNT as built (backend/dip_bot.py; research/dip_v2.py is the separate check, both give the same 1267 trades and the same money):
+                                        a year   wins    PF     worst drop
+      2005-2012                         +9.9%    70.7%   1.61   16.3%
+      2013-2020                         +12.5%   67.1%   1.66   17.1%
+      2021-2026, real members each year +9.1%    63.9%   1.24   20.0%     by year +20 +2 +7 +17 +5 +3
+      same, double costs                +6.8%    62.8%   1.17   21.0%
+      the old bot 2021-2026             +1.8%    59.2%   1.06   10.5%
+      just holding SPY 2021-2026        +13.7%                  24.5%
+    Weak spots: 66 companies that left the index have no prices any more. The 18 volatile stocks outside the index won before 2021 and lost a little after.
+    Stop-loss: 8 to 15% stops cost 1 to 2% a year on 2005-2020 and did not make the worst drop smaller. None used.
+
+12. "90% WINS" THAT LOSE OR EARN NOTHING, on real option prices.
+    BTC and ETH, 1.7 million real Deribit trades: selling 1-day insurance won 92.9% of the time and lost money (PF 0.58). None of 18 versions made money.
+    SPY put spreads 2020-2026: 97% wins, +1.3% of the money at risk per trade, too close to zero to call. At 1% risk per trade: +0.6% a year.
+    A 90% win rate can be bought any day by taking tiny wins and rare huge losses. It is not a sign of a good bot.
+
+13. OTHER IDEAS KILLED: a fund that earns from calm markets (SVXY: +17.7% a year on old years, -5.5% a year in the exam). Selling dips as soon as they are in
+    profit (73-75% wins, earns less). An AI that picks the dips (better in only 6 of 11 years).
+
+14. CRYPTO AI, buy and hold one day, only when very sure (rounds 10 and 12). 14 new coins 2024-26: 390 trades, 63.6% wins, PF 2.32. Old years 2018-21:
+    562 trades, 67.6%, 1.91. Last exam, 40 small and dead coins: 1598 trades, 58.7%, 1.51, but it all came from a few market-wide crash days (t 0.9)
+    and an account would have dropped 44%. FAILED, not built. It finds moments when all coins bounce, not the right coin.

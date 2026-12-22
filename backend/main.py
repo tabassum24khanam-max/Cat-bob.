@@ -43,6 +43,7 @@ from dataclasses import asdict as _pos_asdict
 import ghost_lab
 import carry_bot
 import dip_bot
+from us_calendar import closes_at
 import exam
 import export_pack
 import trading_engine as _tengine
@@ -176,20 +177,20 @@ def _asset_tradeable_now(asset: str) -> tuple:
     if asset.endswith('=F'):
         if now_et.weekday() >= 5:
             return False, 'futures weekend'
-        if now_et.strftime('%Y-%m-%d') in _US_MARKET_HOLIDAYS:
+        if closes_at(now_et.strftime('%Y-%m-%d')) is None:
             return False, 'US market holiday'
         return True, ''
     if now_et.weekday() >= 5:
         return False, 'weekend'
-    if now_et.strftime('%Y-%m-%d') in _US_MARKET_HOLIDAYS:
+    shut = closes_at(now_et.strftime('%Y-%m-%d'))      # 13:00 on half days like Christmas Eve
+    if shut is None:
         return False, 'US market holiday'
     minutes = now_et.hour * 60 + now_et.minute
-    if not (9 * 60 + 30 <= minutes < 16 * 60):
+    if not (9 * 60 + 30 <= minutes < shut):
         return False, 'market closed'
     return True, ''
 
 
-dip_bot.MARKET_OPEN = lambda: _asset_tradeable_now('TSLA')[0]
 _tengine.MARKET_OPEN = lambda a: _asset_tradeable_now(a)[0]   # stops can only fill while the market is open
 
 
@@ -202,14 +203,6 @@ async def _predict_as(mode: str, book: str, req, worker, start_time, logs, slog)
 
 
 _news_reuse = {}   # asset -> {sig, ts, articles, result}  (EFFICIENT mode only)
-
-_US_MARKET_HOLIDAYS = {
-    # NYSE full-day closures (observed dates)
-    '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19',
-    '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
-    '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18',
-    '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
-}
 
 
 async def _efficient_skip_reason(asset: str, engine, pipe_version: int):
@@ -5944,6 +5937,21 @@ async def dip_start():
 async def dip_stop():
     dip_bot.stop()
     return {"ok": True}
+
+
+_dip_look = {'t': 0, 'job': None}
+
+
+@app.get("/dip/look")
+async def dip_look():
+    """What the Dip bot sees right now (last market day when the market is shut). Buys nothing. Read at most once in 10 minutes."""
+    if not _dip_look['job'] or time.time() - _dip_look['t'] > 600:
+        _dip_look.update(t=time.time(), job=asyncio.create_task(dip_bot.scan(trade=False)))
+    try:
+        return await asyncio.shield(_dip_look['job'])
+    except Exception as e:
+        _dip_look['job'] = None
+        return {"error": str(e)[:200]}
 
 
 @app.get("/carry/status")
