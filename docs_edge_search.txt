@@ -90,7 +90,7 @@ EDGE SEARCH AND AUDIT, Dec 22 2026. Paper money. Scripts in research/. Every num
    2005-2012: 67.6% wins, PF 1.60, +7.7%/yr, worst drop -10.9%.  2013-2020: 66.0%, 1.44, +6.9%/yr, -17.5%.
    2021-2026: 58.8% wins, PF 1.05, +1.2%/yr, worst drop -11.9%. Recent years are close to break-even. Watch the live record.
 
-Sections 10 to 14 are from 22 December 2026. Plans written beforehand and full results: research/PREREG5-16.txt.
+Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full results: research/PREREG5-16.txt and research/PREREG17-27.txt.
 
 10. ROUND 5: CAN THE NEXT 30 MINUTES BE PREDICTED? A model that sees every price move, volume, buying and selling pressure, time of day and
     the rest of the market up to that minute, trained on the past, marked on the months after it.
@@ -111,14 +111,16 @@ Sections 10 to 14 are from 22 December 2026. Plans written beforehand and full r
     Index funds (RSI2 under 10, any mood): 2000-10 72.9% wins PF 2.35, 2010-21 71.4% 1.45, 2021-26 72.9% 2.25. 14 foreign indexes: FAILED (54.8%, 1.16).
     WHOLE ACCOUNT as built (backend/dip_bot.py; research/dip_v2.py is the separate check, both give the same 1267 trades and the same money):
                                         a year   wins    PF     worst drop
-      2005-2012                         +9.9%    70.7%   1.61   16.3%
-      2013-2020                         +12.5%   67.1%   1.66   17.1%
+      2005-2012, today's index list     +9.9%    70.7%   1.61   16.3%     flattered: the list is today's winners
+      2013-2020, today's index list     +12.5%   67.1%   1.66   17.1%     same
+      2005-2012, real members (2008 on) +7.7%    69.1%   1.37   16.4%     the fair numbers, found later the same day (section 15)
+      2013-2020, real members           +10.2%   65.6%   1.50   22.9%
       2021-2026, real members each year +9.1%    63.9%   1.24   20.0%     by year +20 +2 +7 +17 +5 +3
       same, double costs                +6.8%    62.8%   1.17   21.0%
       the old bot 2021-2026             +1.8%    59.2%   1.06   10.5%
       just holding SPY 2021-2026        +13.7%                  24.5%
     Weak spots: 66 companies that left the index have no prices any more. The 18 volatile stocks outside the index won before 2021 and lost a little after.
-    Stop-loss: 8 to 15% stops cost 1 to 2% a year on 2005-2020 and did not make the worst drop smaller. None used.
+    Stop-loss: 8 to 15% stops cost 0.7 to 2.3% a year on 2005-2020 and mostly made the worst drop bigger. None used.
 
 12. "90% WINS" THAT LOSE OR EARN NOTHING, on real option prices.
     BTC and ETH, 1.7 million real Deribit trades: selling 1-day insurance won 92.9% of the time and lost money (PF 0.58). None of 18 versions made money.
@@ -131,3 +133,36 @@ Sections 10 to 14 are from 22 December 2026. Plans written beforehand and full r
 14. CRYPTO AI, buy and hold one day, only when very sure (rounds 10 and 12). 14 new coins 2024-26: 390 trades, 63.6% wins, PF 2.32. Old years 2018-21:
     562 trades, 67.6%, 1.91. Last exam, 40 small and dead coins: 1598 trades, 58.7%, 1.51, but it all came from a few market-wide crash days (t 0.9)
     and an account would have dropped 44%. FAILED, not built. It finds moments when all coins bounce, not the right coin.
+
+15. THE TWO MOODS BOT (rounds 18, 20, 21, 23, 25, 26). Live as backend/dip_bot.py. A scared market pays for buying dips, a calm market pays for owning it.
+    New part 1, SECTOR FUND DIPS, the index-fund rule unchanged on 23 sector funds:
+      2005-2020: 2376 trades, 69.9% wins, PF 1.67.   EXAM 2021-2026: 1082 trades, 65.5% wins, PF 1.48, +0.37% each (t 2.3). Random days +0.09 to +0.23%. PASSED.
+    New part 2, THE WAITING MONEY owns SPY only while VIX is at or under its 1-year middle AND SPY is above its 200-day average. Chosen on 2005-2020.
+      EXAM on years never used for anything before, 1999-2004, funds only, dot-com crash inside: +6.0% a year, worst drop 14.4%, 444 trades, 67.3% wins,
+      PF 1.85. SPY +1.1% a year, worst drop 47.5%. PASSED. (Cash instead of SPY did as well in those years: +6.2%, drop 6.9%.)
+    WHOLE ACCOUNT after costs, real members of each year (research/dip_v2.py; the bot's own code gives the same 1637 trades and the same money every day):
+                       a year   worst drop   wins    PF      double costs     the bot before     SPY held
+      2005-2012         +9.4%     19.0%      68.9%   1.41    +6.9%            +7.7%, 16.4%       +4.2%, 55.2%
+      2013-2020        +14.0%     19.4%      65.7%   1.47    +10.9%           +10.2%, 22.9%      +14.7%, 33.7%
+      2021-2026        +13.1%     17.8%      63.6%   1.23    +10.3%           +9.1%, 20.0%       +13.7%, 24.5%
+      all 22 years     +12.3%     19.4%      66.0%   1.37                                        +10.6%, 55.2%       18 of 22 years up
+    By year from 2005: 14 11 19 -6 18 11 5 6 38 11 -3 12 21 -11 16 39 24 2 18 30 16 and 2026 about -5% (SPY +8.5%).
+    2026 was bad twice: hard dips kept falling in March to May and in November, and fear jumped up overnight while the bot owned SPY (about -5% from that alone).
+    LUCK: leaving out one dip in ten at random, 40 times: 2021-2026 between +11.6 and +15.3% a year, 2026 between -9 and +2%.
+    Not hanging on one number: VIX middle over 6, 12 or 24 months and the line at 0.9, 1.0 or 1.1 give 11.7 to 14.5% a year in 2021-2026, drops 16 to 22%.
+    Stops of 8 / 12 / 20% in 2021-2026: +9.6 / +12.8 / +12.7% a year. None used.
+    CONFIDENCE FOR DIPS (round 26): dips far above the 200-day average and dips in wild stocks earned more in both halves of 2005-2020. Skipping weak ones and
+      buying the strongest first looked better there, and was worse in 2021-2026 (+11.2 against +13.2%). FAILED. Every dip keeps the same size, wildest first.
+
+17. THE VOTE MACHINE (rounds 19, 22, 24): a model that learns how much each of 43 facts should count for every index stock, every day.
+    Its 20 best stocks made +17.8% a year in 2021-2026 (average stock +12.5%, SPY +13.5%), but bought one day later the edge is gone (+0.7%): all of it sits in the
+    first night. Not something a bot can count on. NOT BUILT. Its worst 100 stocks lag 9% a year in both periods; using that to skip dips adds only 0.1 to 0.9% a year.
+    Three earlier versions looked far better and were wrong: old ticker names now used by penny stocks, and sector facts that were blank for companies that got
+    thrown out later. Both leaks were found because the results were too good.
+
+18. ALSO KILLED TODAY: riding last year's strongest stocks while calm (fine 1990-2020, +2.0% a year with a 31% drop in 2021-2026). Dips in coins (t 1.5, worst trade
+    -58%). The turn of the month (t 1.5). Buying after good results (the gain was hindsight in the stock list).
+
+19. OTHER PEOPLE'S BOTS. AI models with real money (nof1 Alpha Arena, 18 October to 3 November 2025, $10,000 each): two of six made money, the others lost 42 to 59%.
+    StockBench, 13 AI models on US stocks: -2.8 to +2.5% against +0.4% for just holding. A long-run test of published AI traders (FINSABER): the edge goes away
+    over more years and more stocks. A big crypto bot seller's own numbers for 2026: 35 to 58% wins, middle result between 0.01 and 1.8%.

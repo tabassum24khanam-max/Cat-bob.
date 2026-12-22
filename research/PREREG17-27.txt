@@ -1,0 +1,157 @@
+ROUND 17 (written before running). VOTING POWER of every feature in the V3.5 confidence system.
+Each vote comes from the app's own code, on finished 15-minute candles plus its own 1 h, 4 h and daily views, exactly as V3.5 sees them.
+COINS   BTC ETH SOL XRP DOGE BNB, every 3 hours, Jul 2022 - Nov 2026.   STOCKS  30 names, three times a trading day, May 2025 - Sep 2026.
+Marked by the real market after 1 h, 4 h, 24 h: % right, average move in the voted direction before fees, t counted by day.
+A feature gets voting power only if it is right more than half the time with t of at least 2 in BOTH halves of the data, same horizon.
+(About 35 votes x 3 horizons: by luck alone about 0.05 of them would pass both halves.) A feature that is wrong with t under -2 in both halves gets NEGATIVE power (its vote is turned around).
+Then the whole vote: weights learned on the first half only, marked on the second half, next to "every feature counts the same" and the app's own quality score (PQS).
+RESULT (77,376 coin moments over 1,612 days; 28,081 stock moments over 346 days):
+ No vote passes with t >= 2 in both halves at any of the three lengths, for coins or for stocks. One is wrong in both halves (coins, obv slope after 1 h, -1.3 bp against a 12 bp fee: worthless either way).
+ Stocks: every vote is right 48-53% of the time. Coins: "buy low" votes are right 53-57% after 1 h, trend votes 46-48%, but the average gain is 1-3 bp and the fee is 12 bp.
+ The 1h/4h/daily trend votes did not speak at all: the app asks for 32/60/60 candles and compute_indicators needs 60 after the last one is dropped. With enough candles they are worth nothing either (coins: t -2.2/+0.3, -0.9/-0.9, +0.3/+1.8).
+
+------------------------------------------------------------
+ROUND 18, "TWO MOODS" (Claude's own idea, written before looking at any result).
+Idea: the market has two moods and each one pays a different kind of trade.
+  SCARED (VIX above its 1-year middle): people are forced to sell, so hard dips bounce. That is the Dip bot. (proven in rounds 6, 7, 13)
+  CALM: nobody is forced to sell, so dips do not bounce, but good news spreads slowly and last year's strongest stocks keep going up.
+        In scared markets the same strong stocks crash. So: ride the strongest stocks when calm, buy dips when scared.
+PART A, does it exist at all? Kenneth French's library: every US stock since 1926, dead ones included, value weighted, daily to 30 Oct 2026.
+  WIN = top 10% of stocks by return over the last 12 months without the last one. DIP = bottom 10% by return over the last month. MKT = whole market.
+  Mood known at the close of day t, return of day t+1. VIX exists since 1990. Choose on 1990-2020, look at 2021-2026 once.
+  A1  WIN minus MKT per day, calm against scared.   A2  DIP minus MKT per day, calm against scared.
+  The idea lives only if on 1990-2020 WIN-MKT is above zero when calm with t of at least 2, and better when calm than when scared.
+  A3  holding rules for WIN (cash otherwise): always | market above its 200-day average | calm | calm and above the 200-day average.
+      calm measured two ways: today's VIX, or its 5-day average (fewer switches). 0.10% per switch in or out, plus 0.6% a year for the monthly reshuffle.
+  Chosen: best yearly growth divided by worst drop on 1990-2020, and it must also be better than MKT with the same on/off rule in both halves (1990-2004, 2005-2020).
+  PASS in 2021-2026: grows more than MKT with the same on/off rule, and growth/worst drop better than just holding MKT.
+PART B, only if A passes: the real thing, on S&P 500 members with real prices and costs, inside the Dip bot's account (dips first, idle money in the strongest stocks).
+  Choices (number of stocks 10/20/50, weekly or monthly reshuffle) on 2005-2020 only, then one look at 2021-2026 with the real members of each year.
+  PASS: beats the Dip bot alone and SPY on growth, worst drop not bigger than SPY's, better than the Dip bot with idle money in plain SPY.
+A1 RESULT 1990-2020: WIN-MKT calm +2.97bp a day (t 2.8), scared +1.37 (t 0.9) -> the idea lives. (2005-2020 alone: calm +1.73, t 1.2: weaker.) A2: DIP-MKT calm +5.1, scared +11.2.
+A3 CHOICE on 1990-2020: market above its 200-day average AND calm by the 5-day average: 9.2%/yr, drop 22.1% (MKT with the same rule 5.8%/yr, 19.1%). Better than MKT in both halves. Opening 2021-2026 once.
+A EXAM 2021 - Oct 2026: strongest stocks, above + calm: +2.0%/yr, drop 30.9%; market with the same rule +6.5%, 11.4%. WIN-MKT when on -1.9bp a day. FAIL. Part B is not run. KILLED.
+
+------------------------------------------------------------
+ROUND 19, "VOTE MACHINE" (Claude's own idea; the owner's wish for feature confidence, done with real voting power). Written before running.
+Every S&P 500 stock, every day at the close. About 35 facts (short falls, long trend, wildness, volume, night against day moves, results days, own move against its sector)
+plus the market's mood (VIX against its middle, SPY's own dip, how many stocks are falling together). Facts are ranked against the other stocks of that day.
+A LightGBM model learns how much each fact should count, in which mood. Target: return over the next 5 days minus the average stock's.
+Settings fixed here, no tuning: 300 trees, rate .03, 31 leaves, at least 2000 cases per leaf, half of the facts and half of the cases per tree, l2 10. Trained on all earlier years, marked on the next two years, from 2009.
+2009-2020 = dev (today's members after they joined). 2021-2026 = exam, opened once, with the real members of each year and the thrown-out companies.
+Trading rule: 20 stocks, 5% each, bought at the close. A stock is replaced when it is no longer in the best 20% of that day's list. 0.05% per buy and per sell.
+GOES TO THE EXAM only if on 2009-2020 it beats the average stock (same universe, no costs for it) by at least 3% a year after costs, with t of at least 2, and in at least 8 of 12 years.
+PASS in the exam: beats the average stock after costs by at least 3% a year AND beats SPY, in at least 4 of 6 years.
+DEV RESULT 2009-2020: best 20 after costs +40.5%/yr, average stock +17.7%, edge +19.9%/yr (t 3.8), better in 9 of 12 years. The gate is passed, BUT worst drop 64%: it picks wild stocks, and dead companies are missing before 2013.
+ROUND 19b, added BEFORE the exam is opened: same facts, model, folds and trading rule, but the target is risk-fair: (5-day return - beta x average stock) / the stock's own wildness, clipped at 4.
+ On 2009-2020 the version with the better result after taking out beta (alpha against the average stock, t) goes to the exam; only that one is judged, the other is shown as information.
+CORRECTION: the first dev result was partly fake. Seven old tickers now belong to other companies (CPWR and EP are penny stocks that moved 300% in a day); PARA is broken from 2023. Removed, retrained, all numbers again:
+ raw target     2009-2020 after costs: beta 1.12, alpha +7.5%/yr (t 1.7), 8 of 12 years, drop 62%
+ 19b risk-fair  2009-2020 after costs: beta 0.96, alpha +9.8%/yr (t 2.8), 11 of 12 years, drop 48%; +27.4%/yr against 17.0% for the average stock and 14.9% for SPY. One day late: +6.2% (t 1.8).
+ -> 19b is the one for the exam.
+FINAL VERSION FOR THE EXAM, fixed before opening 2021-2026: "19c" = 19b without the two results-day facts (so a bot can compute everything from daily prices), average of 3 seeds.
+ 2009-2020 after costs: alpha +9.7%/yr (t 2.7), 11 of 12 years, beta 0.99, drop 46%; one day late +6.7% (t 1.8). Seeds one by one: +8.5, +10.5, +9.5. First Republic (went to zero in 2023) is in the exam data; SIVB and SBNY are not (no prices): 10% is taken off as a check.
+ROUND 22, THE WHOLE ACCOUNT (written before the exam is opened): "two moods" again, this time with the vote machine.
+ 1 stock dips when scared   2 index and sector dips   3 sleeping money: the vote machine's 20 best stocks, ONLY WHILE CALM (VIX at or under its 1-year middle), cash when scared.
+ Chosen on 2009-2020 by growth/drop in three 4-year pieces, worst piece: calm .70, SPY above its 200-day average .58, always .52, vote machine alone with that average .67, idle money in SPY .30, no idle money .39.
+   whole 2009-2020: +15.2%/yr, drop 20.1%, against SPY +14.9%, 33.7%, and the bot of today +8.8%, 22.9%.
+ PASS on 2021-2026: grows more than SPY and more than the bot of today, worst drop smaller than SPY's. Checks: double costs, one day late, minus 10% for the two missing banks.
+EXAM of 19c, 2021-2026: +17.5%/yr after costs, drop 17%, average stock +12.5%, SPY +13.5%, 4 of 6 years; worst-20 list -27%/yr against the average (t -4.3), behind in 6 of 6 years. Too good, so checked for leaks:
+ LEAK FOUND: the two sector facts (sec5, sec21) are blank for every company that is NOT in the index today, because the sector table is today's. A blank therefore means "will be thrown out later". The model could read the future.
+ Also a small one: "size" used dividend-adjusted prices, which know future dividends.
+ THE 19, 19b, 19c AND ROUND 22 RESULTS ARE THEREFORE INVALID.
+ROUND 19d: the same thing again without since, react, sec5, sec21 and size (43 facts), same settings, 3 seeds. Nothing else changes. Same pass marks.
+
+------------------------------------------------------------
+ROUND 20 (written before running). Four small engines for the Dip bot's idle money. Same exam for all: 2005-2020 decides, 2021-2026 opened once.
+ S  SECTOR DIPS   the index-fund rule unchanged (above 200-day average, RSI2 < 10, buy the close, sell the open after a close above the 5-day average or 10 days) on the US sector and industry funds:
+    XLK XLF XLE XLV XLI XLY XLP XLU XLB XLRE XLC SMH XBI IBB KRE ITB XHB XRT XOP OIH XME IYR IYT. Cost 0.06%.
+ C  COIN DIPS     the same rule on coins (BTC ETH and the 18 others), daily closes at 00:00 UTC. Cost 0.12%.
+ E  RESULTS DAY   a stock that jumps at least 2 normal daily ranges above the market on its results day: buy that day's close, hold 40 trading days, against SPY. Cost 0.10%. (Good news travels slowly.)
+ M  MONTH TURN    SPY from the close of the 2nd last trading day of a month to the close of the 3rd trading day of the next. Cost 0.02%.
+GOES TO THE EXAM: on 2005-2020 average after cost above zero with t of at least 2 by day/week, and above zero in both halves; S and C also need PF 1.3 and 65% wins.
+PASS: the same direction in 2021-2026 with PF at least 1.3 (S, C) or average at least half of the old one (E, M).
+DEV RESULTS 2005-2020 (coins 2015-2020):
+ S 2376 trades 69.9% PF 1.67 +0.44% t 6.2 (halves 1.67 / 1.68)  -> EXAM.
+ C 300 trades 67.0% PF 1.50 +1.30% t 1.5, worst -58%            -> t under 2, KILLED, not opened.
+ M 192 trades 56.8% PF 1.33 +0.22% t 1.5                        -> KILLED, not opened.
+ E 4206 trades 54.9% PF 1.40 +1.07% t 4.0: but the list is today's members, which beat SPY anyway. Compared with the average stock of the same list on the same days first.
+ E, second look at dev: compared with the average stock of the same list on the same days the difference is +0.21% (t 0.9), and -0.33% (t -1.3) once only real members count. It was hindsight in the list. KILLED, not opened.
+EXAM RESULT S (sector and industry funds, 2021-2026, opened once): 1082 trades, 65.5% wins, PF 1.48, +0.37% each, t 2.3. Double cost PF 1.39. Random days 59-62% wins, +0.09 to +0.23%. PASS.
+
+------------------------------------------------------------
+ROUND 21, "ONE ACCOUNT, THREE JOBS" (written before running). Claude's own design from everything that survived.
+Every evening, in this order:  1. stock dips, only when the market is scared (live rule, unchanged)   2. dips in index funds and now also sector funds, any mood
+                               3. money that would sleep owns the market while the market is above its 200-day average, and is sold first when a dip needs the money.
+Why: the Dip bot has about two thirds of its money asleep. Fear pays the dips; calm pays only for owning the market.
+To choose on 2005-2020 only (two halves, 2005-12 and 2013-20):
+   sector fund size: none / 5% / 10% / 20%.      sleeping money: cash / SPY / QQQ / half SPY half QQQ, each only above its own 200-day average.
+   Costs: stocks .10%, volatile .20%, index .06%, sectors .06%, moving the sleeping money .01% of what is moved (SPY and QQQ trade at a cent), and doubled as a check.
+   Chosen: the best yearly growth divided by worst drop, worse half counts. A choice that is best in only one half is not taken; then the simpler one wins.
+PASS on 2005-2012 and 2013-2020, and in the look at 2021-2026 with the real members of each year: grows more than SPY held all the time AND a smaller worst drop, and grows more than the Dip bot of today.
+2021-2026 was already used to judge the parts, so the final proof is the live paper record.
+DEV RESULT (real members of each year since 2008, 60 more thrown-out companies found; the bot of today is a little weaker on this fairer list: 2005-12 +8.0%/yr drop 16.4%, 2013-20 +10.2% drop 22.9%)
+ growth/drop, worse half: sectors none+cash .44 | 5% .43 | 10% cash .46 (best) | 20% .40 | with idle money in SPY .23-.32, QQQ .24-.43, half .25-.37.
+ Owning the market with sleeping money helped in 2013-20 (+4 to +9% a year) and HURT in 2005-12 (-2 to -3% a year): the 200-day average whipsawed. By the rule written above: choose sectors at 10%, idle money stays cash.
+ Sectors 10%, cash: 2005-12 +9.8%/yr drop 16.4%, 2013-20 +10.9%, drop 23.7%. Beats the bot of today in both halves, but not SPY's growth in 2013-20 (15.1%). So the "grows more than SPY" goal is NOT met on dev; only the sector part goes on.
+
+------------------------------------------------------------
+ROUND 23, "TWO MOODS" with one switch (written after looking at 2005-2020 only, before the final look at 2021-2026 for the parts marked *).
+ Calm (VIX at or under its 1-year middle): sleeping money owns the market (SPY). Scared: SPY is sold, the money waits for dips and buys them. Index and sector dips in any mood come first.
+ 2005-2020, real yearly members, after costs (SPY moves cost .02%):
+   idle money        2005-12 yr / drop    2013-20 yr / drop   growth/drop, worse half
+   cash               9.2 / 16.4          11.0 / 23.7          .46
+   SPY always         5.0 / 54.1          18.0 / 31.9          .09
+   above 200 days     6.0 / 19.0          14.7 / 23.1          .32
+   CALM               9.8 / 21.6          14.3 / 19.4          .45
+   calm, 5-day VIX   10.0 / 19.9          13.3 / 19.4          .50
+   200 days and calm  9.4 / 18.9          14.1 / 19.4          .49
+   SPY held           4.2 / 55.2          15.1 / 33.7          .08
+ The calm switch beats the 200-day switch in both halves. The three calm versions are the same thing within luck; take the simplest that is already in the bot: today's VIX against its 1-year middle.
+ (Seen already by accident as a "look" line in round 22: 2021-2026 calm +13.5%/yr, drop 17.6%.)
+ROUND 24, VOTES FOR DIPS. Does the clean vote machine (19d) help the Dip bot choose? 2009-2020, all 8,112 possible stock dips by score: worst fifth +0.10% each (PF 1.08), best fifth +0.58% (PF 1.66), rising in between.
+ To test on 2009-2014 and 2015-2020 with the whole account: (a) skip the worst fifth, (b) skip the worst two fifths, (c) buy the best score first instead of the wildest first, (a)+(c).
+ Chosen only if growth/drop is better than the live order in BOTH halves. Then * one look at 2021-2026: it must be better there too, else no votes in the Dip bot.
+ROUND 24 DEV RESULT (19d, 3 seeds; growth/drop 2009-14 and 2015-20; with idle cash | with two moods):
+ live order .63 .39 | .91 .58    (a) skip worst fifth .66 .48 | .98 .63    (b) two fifths .60 .53 | .93 .66    (c) best first .54 .48 | .85 .61    (a)+(c) .66 .51 | .98 .60
+ (a) is better in both halves both ways, and the simplest. It adds +0.2 to +0.9% a year. CHOSEN: (a). One look at 2021-2026 now: must be better than the live order, else dropped.
+ROUND 24 LOOK 2021-2026: skip the worst fifth: +14.4%/yr drop 17.0% against 13.8%, 17.4% (two moods), and +10.5%, 16.8% against 10.4%, 16.7% (idle cash). Better, by a hair. In all three periods the same small sign (+0.1 to +0.9% a year).
+ROUND 19d EXAM (clean votes, 3 seeds): best 20 after costs +17.8%/yr, drop 18%, average stock +12.5%, SPY +13.5%, 4 of 6 years: passes the marks written down, BUT decided one day late only +0.7% alpha is left. All of it is earned in the first night and day. Not proven tradable.
+ROUND 25 (written before running): TWO MOODS needs a slow-bear guard. In 1990-2004 the whole market held only while calm fell 36.5% (2000-2002 was a slow, calm slide); calm AND above the 200-day average fell 18.4%.
+ On 2005-2020 "both" has the better worse-half (.49 against .45). So the final switch: own SPY only while calm AND SPY is above its 200-day average.
+ FRESH EXAM, years never used for any choice in this project: 1999-2004, funds only (SPY QQQ DIA MDY IWM and the sector funds that existed), no stocks because the member lists do not go back that far: no survivor problem at all.
+ PASS: grows more than SPY held, and a worst drop under half of SPY's.
+ Also shown, not judged: 2021-2026 with the final switch; other VIX windows (126, 504 days) and lines (0.9, 1.1), to see that nothing hangs on the exact number.
+ROUND 25 RESULT, FRESH YEARS 1999-2004 (funds only, dot-com crash inside): final switch +6.0%/yr, worst drop 14.4%, 444 trades, 67.3% wins, PF 1.85. SPY held +1.1%/yr, drop 47.5%. PASS.
+ The guard was needed: calm alone +2.5%/yr, drop 33.9%. Idle cash did as well in those years: +6.2%, drop 6.9%.
+ With stocks and real members: 2005-12 +9.4%/yr drop 18.9 (SPY 4.2, 55.2) | 2013-20 +14.1, 19.4 (15.1, 33.7) | 2021-26 +13.2, 17.4 (13.5, 24.5) | all 22 years +12.2%/yr, drop 19.4 (SPY 10.5, 55.2). 18 of 22 years up. 2026 so far -7%.
+ VIX windows 126/252/504 days and lines .9/1.0/1.1: growth 7.5-10.1 | 11.1-15.2 | 11.7-14.5, drops 16-22%: nothing hangs on the exact number.
+
+------------------------------------------------------------
+ROUND 26, CONFIDENCE FOR DIPS (written after the dev table of 2005-2020, before any whole-account run and before 2021-2026 is touched).
+ Average gain of all 10,455 possible stock dips 2005-2020, after costs (first half | second half):
+   above its 200-day average by   0-3%: +.18% (+.23 | +.15)   3-8%: +.45 (.56 | .39)   8-15%: +.57 (.67 | .51)   15-30%: +.85 (1.08 | .69)   over 30%: +1.11 (-.07 | 1.89)
+   daily range of the stock     under 1.8%: +.32   1.8-2.5%: +.31   2.5-3.5%: +.56   3.5-5%: +1.29   over 5%: +2.63      (the bot already buys these first)
+   size of the fear, depth of the fall (RSI2), how many fall together: no steady pattern -> no voting power.
+ Funds show the same two patterns.
+ Whole-account candidates, for stocks and funds alike:
+   (a) skip a dip that is less than 3% above its 200-day average     (b) strongest trend first instead of wildest first     (c) order by both ranks added
+   (d) size by confidence: half size under 3%, normal 3-15%, one and a half over 15%      (a)+(b)   (a)+(c)
+ Each on 2005-12 and 2013-20, with idle cash and with the two-moods switch. Chosen only if growth/drop is better than the live order in BOTH halves in BOTH set-ups; the best worse-half wins; then ONE look at 2021-2026, where it must again be better than the live order.
+DEV RESULT growth/drop (idle cash 2005-12, 2013-20 | two moods 2005-12, 2013-20):
+ live .56 .46 | .49 .72    (a) .51 .48 | .48 .82    (b) .61 .52 | .56 .76    (c) .57 .45 | .54 .72    (d) .50 .46 | .49 .71    (a)+(b) .57 .65 | .53 .92    (a)+(c) .55 .54 | .55 .88
+ Better than live in all four: (b) and (a)+(b). Best worst case: (a)+(b) .53, (b) .52. CHOSEN: (a)+(b) = leave out dips less than 3% above the 200-day average, strongest long rise first.
+ Two moods with it: 2005-12 +11.0%/yr, drop 20.7% | 2013-20 +14.9%, 16.3%.  Opening 2021-2026 once.
+LOOK AT 2021-2026: CHOSEN with idle cash +6.9%/yr drop 22.0 against the live order +10.4, 16.7; with two moods +11.2, 19.2 against +13.2, 17.4. WORSE. FAIL. The live order (wildest first, no skipping) stays. (a) alone happened to be a hair better (+13.7, 16.8) but was not the one chosen, so it does not count.
+
+------------------------------------------------------------
+ROUND 27, THE AI'S OWN CONFIDENCE (1,813 real calls, 45 days, Apr-Dec 2026). Seen before: more confident = more often wrong (whole sample).
+ Question 1: do the opposite of confident calls (60 and up): would that have made money? Needs, after fees (coins .12%, stocks .05%), a plus in BOTH halves of the days and day-t >= 2 over all, at 4 h or 24 h.
+ Question 2: learned voting power. A model learns from the past calls only (confidence, side, asset kind, month-to-date hit rate of that asset) when a call will be right, as the app's meta model does. Walk forward: learn on everything before a day, score that day. Does the better half of its scores beat the worse half? Needs day-t >= 2.
+ Anything that fails gets no say in the size of a bet.
+RESULT 1: opposite of the 60+ calls, 24 h: +0.66% each, but day-t 1.0, first half of the days -0.07%, second half +1.00% (66 of 250 calls are one day, 23 July). 4 h: day-t 0.5. FAIL: luck of a few days.
+RESULT 2: the learned "trusted half" was right 45% after 4 h (the other half 56%, day-t -1.5) and 51% v 48% after 24 h (day-t 0.8). FAIL.
+ALSO (PREREG17, open point): the app's quality score, ADX and chop, which set the size of every V3.5 bet, on 51,588 coin and 56,162 stock moment-directions with finished daily candles only:
+  coins, right after 1/4/24 h: 0-2 points 55/55/54%, 3-4 51/52/52, 5-6 48/48/49, 7+ 47/46/47%.  stocks: 49/50/48, 50/50/51, 50/50/50, 7+ 51/51/50%.  day-t of the 7+ group between -0.3 and 1.3.
+  High ADX (full size) is not better than low ADX (40% size); choppy moments (cut) were not worse than calm ones.  -> no say in the size of a bet.
+  (First run had today's unfinished daily candle in it and showed 55% / +63 bp with t 9: a leak in my script, fixed, gone.)

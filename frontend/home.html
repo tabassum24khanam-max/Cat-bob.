@@ -138,11 +138,12 @@ const on = {};
 async function loadDip() {
   const d = await get('/dip/status'); on.dip = d.enabled;
   const k = d.scan, when = t => new Date(t * 1000).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'});
-  const saw = !k ? '' : `Last check ${when(k.t)}: ` + (k.bought.length ? 'bought ' + k.bought.map(esc).join(', ') : k.left_alone.length ? `${k.left_alone.length} dip${k.left_alone.length > 1 ? 's' : ''}, but the market is calm and calm dips don't bounce. Nothing bought.` : k.dips.length ? 'nothing new to buy.' : 'no hard dip.');
-  card('dip', 'Dip bot', d.enabled, money(d.equity), [`Checks ${d.watching} stocks and ${d.funds} index funds just before the US close. Buys hard dips, sells after the bounce. No AI.`,
-    d.open.length ? opens(d.open.map(o => ({a:o.asset, d:'BUY', p:o.pct}))) : '', saw, d.enabled && d.next_check ? 'Next check: ' + when(d.next_check) : '',
+  const saw = !k ? '' : `Last check ${when(k.t)}: ` + (k.bought.length ? 'bought ' + k.bought.map(esc).join(', ') : k.left_alone.length ? `${k.left_alone.length} stock dip${k.left_alone.length > 1 ? 's' : ''} left alone, because stock dips don't bounce in a calm market.` : k.dips.length ? 'nothing new to buy.' : 'no hard dip.');
+  card('dip', 'Dip bot', d.enabled, money(d.equity), [`Checks ${d.watching} stocks and ${d.funds} funds just before the US close. Buys hard dips, sells after the bounce. No AI.`,
+    k && k.vix ? `Mood: <b>${k.scared ? 'scared' : 'calm'}</b>. ${k.scared ? 'It hunts dips, waiting money stays cash.' : k.rest ? 'Money no dip needs owns SPY.' : 'But SPY is weak, so waiting money stays cash.'}` : '',
+    d.open.length ? opens(d.open.map(o => ({a:o.asset, d:'BUY', p:o.pct}))) : '', d.resting ? `Waiting in SPY: ${money(d.resting.usd)} ${pct(d.resting.pct)}` : '', saw, d.enabled && d.next_check ? 'Next check: ' + when(d.next_check) : '',
     d.killed ? '<b>Stopped buying: down 25% from its best. Press START to allow it again.</b>' : '', d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
-  if (d.open.length) $('dip').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
+  if (d.open.length || d.resting) $('dip').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
 }
 async function loadCarry() {
   const d = await get('/carry/status'); on.carry = d.enabled;
