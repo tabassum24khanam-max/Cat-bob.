@@ -64,3 +64,9 @@ EDGE SEARCH AND AUDIT, Dec 22 2026. Paper money. Scripts in research/. Every num
  still loses. Never judge a bot by its win rate alone, and never "improve" it this way.
 
  Not read: May 1-2 2026 (files over the 10 MB download limit). Data: test_data/bob_drive/.
+
+7. HOLDING THE MARKET, Nov 2004 - Dec 21 2026 (description of the past, not a new strategy test; dividends included, no costs)
+   60% US stocks (SPY), 20% gold (GLD), 20% government bonds (IEF), evened out monthly. Mix picked once, not tuned.
+   per year 9.4% | worst drop 33% | up after 1 day 56%, 1 month 66%, 1 year 88%, 3 years 97% of the time (overlapping periods)
+   Bad stretches: 2022 -13.8%; Apr 28 - Dec 21 2026 -2.7%.
+   SPY alone: 10.6% a year, worst drop 55%, 84% of one-year periods up.
