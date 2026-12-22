@@ -25,7 +25,7 @@ _pos_id_counter = itertools.count()
 # number vs reality — with ~0.2-1% typical moves on $10k positions, a 5-12bps
 # round trip is a material share of the edge and must be in the baseline.
 ROUND_TRIP_COST_BPS = {'crypto': 12, 'stock': 5, 'macro': 6}
-_NEW_VOLATILE = set(config.TRADEABLE) - set(config.ALL_ASSETS)
+_NEW_VOLATILE = set(config.VOLATILE) - set(config.ALL_ASSETS)
 
 
 def cost_bps(asset: str) -> float:

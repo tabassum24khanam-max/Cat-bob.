@@ -6,7 +6,7 @@ t = tempfile.mkdtemp(); L.LEDGER_DIR = t + '/trades'; L.STORAGE_DIR = t
 import dip_bot as B
 B.STATE_FILE = t + '/s.json'; B.SLOTS = 99; B.S['enabled'] = True
 rec = []; B.trade_ledger = type('X', (), {'record': staticmethod(rec.append), 'STORAGE_DIR': t})
-D = {a: [(r['t'][:10], float(r['o']), float(r['c'])) for r in csv.DictReader(open(f'{sys.argv[1]}/{a}.csv'))] for a in ('TSLA', 'GME', 'MARA', 'PLTR')}
+D = {a: [(r['t'][:10], float(r['o']), float(r['c'])) for r in csv.DictReader(open(f'{sys.argv[1]}/{a}.csv'))] for a in ('TSLA', 'GME', 'MARA', 'PLTR', 'JPM', 'KO')}
 ts = lambda d: B.datetime.strptime(d + ' 09:40', '%Y-%m-%d %H:%M').replace(tzinfo=B.NY).timestamp()
 ix = {a: {d: i for i, (d, _, _) in enumerate(v)} for a, v in D.items()}
 for d in sorted({x[0] for v in D.values() for x in v if '2021-01-05' <= x[0]}):
@@ -18,7 +18,7 @@ for d in sorted({x[0] for v in D.values() for x in v if '2021-01-05' <= x[0]}):
 import lib, pandas as pd
 os.chdir(os.path.dirname(os.path.abspath(sys.argv[1]))); want = set()
 for a in D:
-    lib.RT[a] = .002; d = lib.load(a, None); r = lib.trades(a, d, (d.c > d.s200) & (d.r2 < 5) & (d.index >= '2021-01-04'), d.c > d.s5, 99, 1, False, 10)
+    lib.RT[a] = B.cost(a); d = lib.load(a, None); r = lib.trades(a, d, (d.c > d.s200) & (d.r2 < 5) & (d.index >= '2021-01-04'), d.c > d.s5, 99, 1, False, 10)
     want |= {(a, str(x.t0)[:10], str(x.t1)[:10], round(x.ret * 100, 2)) for x in r.itertuples() if x.why != 'end'}
 day = lambda x: time.strftime('%Y-%m-%d', time.gmtime(x)); got = {(r['asset'], day(r['entry_time']), day(r['exit_time']), round(r['pnl_pct_net'], 2)) for r in rec}
 hit = {x[:3] for x in got} & {x[:3] for x in want}; near = sum(any(g[:3] == w[:3] and abs(g[3] - w[3]) < .02 for w in want) for g in got)

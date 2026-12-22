@@ -1,0 +1,6 @@
+ROUND 4, written before running. Does the frozen Dip rule carry over to ordinary stocks it was never fitted on?
+Rule unchanged: RSI2 < 5, close > 200-day average, buy next open, out after close > 5-day average or 10 days, no stop.
+44 large US stocks, about 4 from every sector, winners and laggards, listed in general4.py. Cost 0.10% round trip. No variations, no tuning.
+Periods: 2005-2020 and 2021-2026. Compared with 10 sets of random days (same filter, same exits).
+PASS = in BOTH periods: average above every random set AND profit factor >= 1.2. Otherwise it does not go on ordinary stocks.
+Weakness: list chosen today (survivors), and the 2021-2026 market as a whole was already seen in rounds 1 and 3.

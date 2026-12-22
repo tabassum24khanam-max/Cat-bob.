@@ -90,7 +90,8 @@
     <summary>Settings and extras</summary>
     <div class="more">
       <div><h3>Coins and stocks for the AI bots</h3><div class="chips" id="chips" style="margin-top:8px"></div></div>
-      <div><h3>New: volatile stocks</h3><p class="note">For V3.5. V2 is frozen and only knows the old list. The Dip bot always watches all of these, plus TSLA and NVDA.</p><div class="chips" id="hot" style="margin-top:8px"></div></div>
+      <div><h3>New: stocks from every kind of business</h3><div class="chips" id="more" style="margin-top:8px"></div></div>
+      <div><h3>New: volatile stocks</h3><p class="note">New stocks work with V3.5 only. V2 is frozen and knows just the old list. The Dip bot always watches every stock here on its own.</p><div class="chips" id="hot" style="margin-top:8px"></div></div>
       <div class="row">
         <label>Check every <select id="iv"><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>
         <label>Money $ <input type="number" id="eq" min="100" step="1000" value="1000000"></label>
@@ -107,14 +108,15 @@
 <script>
 const $ = id => document.getElementById(id);
 const COINS = ['BTC','ETH','SOL','BNB','XRP','DOGE','AAPL','TSLA','NVDA','MSFT','GOOGL','SPY','XOM','LMT','RTX'];
+const MORE = ['INTC', 'CSCO', 'ORCL', 'CRM', 'QCOM', 'AMZN', 'HD', 'NKE', 'MCD', 'WMT', 'COST', 'PG', 'KO', 'JPM', 'BAC', 'GS', 'V', 'UNH', 'JNJ', 'PFE', 'LLY', 'CAT', 'BA', 'GE', 'UPS', 'CVX', 'SLB', 'LIN', 'FCX', 'NEM', 'NEE', 'DUK', 'AMT', 'PLD', 'T', 'VZ', 'DIS', 'CMCSA'];
 const HOT = ['AMD', 'PLTR', 'COIN', 'MSTR', 'SMCI', 'HOOD', 'MARA', 'RIOT', 'SOFI', 'RIVN', 'LCID', 'NIO', 'GME', 'AMC', 'PLUG', 'SNAP', 'CVNA', 'UPST', 'AFRM', 'PTON', 'BYND', 'SPCE', 'SHOP', 'NFLX', 'META', 'MU', 'ENPH'];
 let sel = new Set(['BTC','SPY','NVDA','XOM']);
-try { const s = JSON.parse(localStorage.getItem('um_home') || '{}'); if (s.sel && s.sel.length) sel = new Set(s.sel.filter(c => COINS.includes(c) || HOT.includes(c)));
+try { const s = JSON.parse(localStorage.getItem('um_home') || '{}'); if (s.sel && s.sel.length) sel = new Set(s.sel.filter(c => COINS.includes(c) || MORE.includes(c) || HOT.includes(c)));
   if (s.iv) $('iv').value = s.iv; if (+s.eq >= 100) $('eq').value = s.eq; } catch (e) {}
 const save = () => { try { localStorage.setItem('um_home', JSON.stringify({sel:[...sel], iv:+$('iv').value, eq:$('eq').value})); } catch (e) {} };
 let newMoney = false;   // true only when the Money box was changed: otherwise a bot keeps the balance it has
 $('iv').onchange = save; $('eq').onchange = () => { newMoney = true; save(); };
-function chips() { for (const [id, list] of [['chips', COINS], ['hot', HOT]]) { $(id).innerHTML = ''; list.forEach(c => { const b = document.createElement('button'); b.className = 'chip' + (sel.has(c) ? ' sel' : ''); b.textContent = c;
+function chips() { for (const [id, list] of [['chips', COINS], ['more', MORE], ['hot', HOT]]) { $(id).innerHTML = ''; list.forEach(c => { const b = document.createElement('button'); b.className = 'chip' + (sel.has(c) ? ' sel' : ''); b.textContent = c;
   b.onclick = () => { sel.has(c) ? sel.delete(c) : sel.add(c); if (!sel.size) sel.add(c); save(); chips(); }; $(id).appendChild(b); }); } }
 const get = async u => { const r = await fetch(u, {signal: AbortSignal.timeout(25000)}); if (!r.ok) throw new Error(r.status); return r.json(); };
 const post = async (u, b) => { try { return (await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b || {})})).ok; } catch (e) { return false; } };
@@ -136,7 +138,7 @@ const on = {};
 async function loadDip() {
   const d = await get('/dip/status'); on.dip = d.enabled;
   const w = d.open.length ? opens(d.open.map(o => ({a:o.asset, d:'BUY', p:o.pct}))) : !d.enabled ? '' : d.last_tick ? 'No hard dip to buy right now. Buys in the first hour of the US market.' : d.market_open ? 'Reading the market…' : 'Starts when the US market opens.';
-  card('dip', 'Dip bot', d.enabled, money(d.equity), [`Buys hard dips in ${d.watching} volatile stocks. No AI.`, w, d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
+  card('dip', 'Dip bot', d.enabled, money(d.equity), [`Buys hard dips in ${d.watching} stocks. No AI.`, w, d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
   if (d.open.length) $('dip').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
 }
 async function loadCarry() {
