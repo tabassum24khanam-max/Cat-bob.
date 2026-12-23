@@ -14,14 +14,19 @@ async def main():
     T.MARKET_OPEN=lambda a:True
     for _ in range(3): await e.check_all_positions(px)
     ok('stop fills once open',len(e.get_positions('open'))==0); ok('all-time returns from ledger',len(L.returns('v35'))==1 and L.stats()['v35']['avg_loss_pct']<-9)
-    # carry: 12%/yr fees for 10 days with price doubling, then negative
+    # carry: 18%/yr fees for 10 days with price doubling, then negative
     now=time.time(); D=86400; ev=lambda t,r:[(int((t-i*D/3)*1000),r) for i in range(40)]
-    C.S.update(enabled=True,equity=100000.); r=.12/365/3
+    C.S.update(enabled=True,equity=100000.); r=.18/365/3
     n=C.step({'BTC':{'spot':100.,'perp':100.,'events':ev(now,r)}},now); p=C.S['positions']['BTC']; size=p['size']; ok('carry opens',n and abs(size-6666.67)<.01)
     C.step({'BTC':{'spot':200.,'perp':200.,'events':ev(now+10*D,r)}},now+10*D); ok('carry collects 30 fees exactly once, price move cancels',abs(p['fees']-30*r*size)<1e-6 and abs(C.value(p)-(30*r*size-size*.002))<1e-6)
     C.step({'BTC':{'spot':200.,'perp':200.,'events':ev(now+10*D,r)}},now+10*D); ok('no double counting',abs(p['fees']-30*r*size)<1e-6)
     C.step({'BTC':{'spot':200.,'perp':200.,'events':ev(now+20*D,-r)}},now+20*D); exp=30*r*size-30*r*size-size*.004
     ok('carry closes when fee <0, pnl exact',not C.S['positions'] and abs(C.S['equity']-100000-exp)<.01 and L.returns('carry')); 
+    many={f'K{i}':{'spot':1.,'perp':1.,'events':ev(now,(.10+.01*i)/365/3)} for i in range(20)}; n=C.step(many,now); got=set(C.S['positions'])
+    ok('carry: ten best payers only, none under 15% a year',got=={f'K{i}' for i in range(10,20)} and len(n)==10)
+    C.step({'NEW':{'spot':1.,'perp':1.,'events':ev(now,.9/365/3)[:9]}},now); ok('carry: full means full','NEW' not in C.S['positions'])
+    C.S['positions'].clear(); C.step({'NEW':{'spot':1.,'perp':1.,'events':ev(now,.9/365/3)[:9]}},now); ok('carry: a coin with less than 7 days of fees must wait',not C.S['positions'])
+    C.step({'K19':many['K19']},now); e0=C.S['equity']; C.step({},now+2*D); a=len(C.S['positions']); C.step({},now+4*D); ok('carry: a coin taken off the exchange is closed after 3 days',a==1 and not C.S['positions'] and abs(C.S['equity']-e0+C.ROUND_TRIP*e0/15)<1)
     C.S['enabled']=False; ok('stopped carry opens nothing',not C.step({'ETH':{'spot':1.,'perp':1.,'events':ev(now,1.)}},now))
     C.save(); C.S['equity']=1; C.load(); ok('carry memory survives restart',C.S['equity']>9e4)
     P={'v':100.}

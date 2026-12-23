@@ -27,7 +27,8 @@ Read this first. The owner wants short, simple answers and real tests before any
 |---|---|
 | V3.5 (`/bot`) | Live code; experiments go here. Every bet is the typed size unless a voter has earned voting power (`backend/votes.py`, `/votes`, Home page). |
 | Dip bot (home page) | `backend/dip_bot.py`: buys dips when the market is scared, owns SPY when it is calm. No AI, no AI cost. Results: `docs_edge_search.txt` sections 11 and 15 |
-| Safe bot (home page) | Crypto funding fee with price moves cancelled out. No AI |
+| Coin bot (home page) | `backend/coin_bot.py`: once a day buys the best fifth of all OKX coin futures and bets against the worst fifth; the market cancels out. No AI. Status `/coins/status`. STOP lets the book run off within 7 days. Results: sections 20-23 |
+| Safe bot (home page) | `backend/carry_bot.py`: crypto funding fee with price moves cancelled out, every OKX coin that trades enough. No AI. Section 23 |
 | V2 FROZEN (`/v2o/bot`) | Exact copy of the original V3 (commit 622fdd2), separate process + book. `python frozen_v2/verify_frozen.py` proves it is untouched. Its trades reach the ledger via a poller in `backend/frozen_box.py`. |
 | BOT/HYBRID (`/bot2`) | Separate bot: BOT (no AI), HYBRID (1 AI call), AI (classic pipeline) |
 
@@ -58,6 +59,8 @@ Read this first. The owner wants short, simple answers and real tests before any
 ## Tests (all offline, no AI calls)
 - `research/test_v35_offline.py`: the real V3.5 loop with a fake AI and fake prices.
 - `research/test_votes.py`: voting power rules and a luck simulation.
+- `research/test_coin.py`: Coin bot rules, money, fees, jump stop, STOP, restart.
+- `research/coin_replay.py <market.pkl>`: replays the live Coin bot code on saved exchange history.
 - `research/test_core.py`, `test_stale_memory.py`, `test_close_survives_restart.py`, `test_dip.py <folder with old prices>`.
 - `research/test_home_buttons.js`: clicks the home page on a local server.
 - `python frozen_v2/verify_frozen.py` must print OK.

@@ -10,6 +10,7 @@ Ten minutes before the US market closes it reads the whole S&P 500, the volatile
   sell        the morning after a close back above the 5-day average, or after 10 trading days.
   waiting     money no dip needs owns SPY, but only while the market is calm (VIX at or under its 1-year middle) and SPY is above
               its 200-day average. Otherwise it is cash. A dip always comes first: SPY is sold to pay for it.
+  cash        what is left over earns bank interest, as at a real broker: the 3-month rate (^IRX) minus half a percent.
 Never more than 100% of the money, nothing borrowed. No stop-loss: stops of 8 to 20% earned less in the tests (a sold-off stock is
 sold just before it bounces). Worst single trades: -30% to -53%, at most a tenth of the money each.
 
@@ -41,6 +42,7 @@ INDEX = ['SPY', 'QQQ', 'IWM', 'DIA', 'MDY']
 SECTORS = 'XLK XLF XLE XLV XLI XLY XLP XLU XLB XLRE XLC SMH XBI IBB KRE ITB XHB XRT XOP OIH XME IYR IYT'.split()
 FUNDS = INDEX + SECTORS
 MEMBERS, FEAR, REST = set(SP500), '^VIX', 'SPY'           # REST: what the waiting money owns while the market is calm
+RATE, RATE_CUT = '^IRX', .5                              # interest on cash nobody uses: 3-month rate minus this, % a year
 STOCKS = SP500 + [a for a in VOLATILE if a not in MEMBERS]
 
 RSI_STOCK, RSI_FUND, MAX_DAYS = 5.0, 10.0, 10
@@ -50,7 +52,7 @@ STATE_FILE = os.path.join(trade_ledger.STORAGE_DIR, 'dip_state.json')
 TICK_S = 300
 NY = ZoneInfo('America/New_York')
 
-S = {'enabled': False, 'start_equity': 100000.0, 'equity': 100000.0, 'positions': {}, 'park': None, 'peak': 0.0, 'killed': False,
+S = {'enabled': False, 'start_equity': 100000.0, 'equity': 100000.0, 'positions': {}, 'park': None, 'peak': 0.0, 'killed': False, 'bank': 0.0, 'bank_t': 0,
      'scan_day': '', 'scan': None, 'last_tick': 0, 'last_error': ''}
 _wake = None
 
@@ -124,7 +126,7 @@ def pick(mk: dict, scared: bool) -> tuple:
     """Every dip right now: (what to buy, in order; the stock dips left alone because the market is calm)."""
     stocks, funds = [], []
     for a, m in mk.items():
-        if not m['price'] or len(m['c']) < 200 or a == FEAR:
+        if not m['price'] or len(m['c']) < 200 or a in (FEAR, RATE):
             continue
         c = m['c'][-251:] + [m['price']]
         if not m['price'] > sum(c[-200:]) / 200:
@@ -189,6 +191,17 @@ def rest(mk: dict, calm, now: float) -> list:
                              'entry_price': p['entry'], 'exit_price': price, 'size_usd': round(size, 2), 'pnl_usd': round(pnl, 2),
                              'pnl_pct_net': round(pnl / size * 100, 4), 'ai_mode': 'none', 'exit_reason': 'needed' if goal else 'not_calm'})
     return [f'REST {REST} {move:+.0f}']
+
+
+def bank(m, now: float) -> float:
+    """Interest since the last check on the cash nobody used. A long break (bot off) pays for one day only."""
+    days, rate = (now - S['bank_t']) / 86400, ((m or {}).get('price') or ((m or {}).get('c') or [0])[-1])
+    idle = S['equity'] - sum(p['size'] for p in S['positions'].values()) - (S['park']['size'] if S['park'] else 0)
+    x = max(0.0, idle) * max(0.0, rate - RATE_CUT) / 100 * (days if days <= 5 else 1) / 365 if S['bank_t'] and 0 < rate < 25 else 0.0
+    S['bank_t'] = int(now)
+    S['bank'] += x
+    S['equity'] += x
+    return x
 
 
 def refresh(p: dict, m: dict):
@@ -268,7 +281,7 @@ async def scan(trade: bool = True) -> dict:
     """The daily check. trade=False only looks: it uses the last market day when the market is shut, and changes nothing."""
     now = time.time()
     today = datetime.fromtimestamp(now, NY).strftime('%Y-%m-%d') if trade else ''
-    everything = list(dict.fromkeys(STOCKS + FUNDS + [FEAR] + list(S['positions'])))
+    everything = list(dict.fromkeys(STOCKS + FUNDS + [FEAR, RATE] + list(S['positions'])))
     mk = await market(everything, today)
     n = sum(bool(x['price']) for x in mk.values())
     if n < len(everything) / 2 or not (mk.get(REST) or {}).get('price'):
@@ -278,6 +291,7 @@ async def scan(trade: bool = True) -> dict:
     out = {'t': int(now), 'read': n, 'of': len(everything), **m,
            'dips': [a for a, _ in order], 'left_alone': [a for a, _ in calm], 'bought': []}
     if trade:
+        bank(mk.get(RATE), now)                           # before today's buys: the cash that waited since the last check
         notes = update(mk, now)
         try:                                              # the prices it really buys at: read again now
             mk.update({a: x for a, x in (await market(list(dict.fromkeys([a for a, _ in order[:40]] + [REST])), today)).items() if x['price']})
@@ -344,6 +358,8 @@ async def loop():
 
 
 def start():
+    if not S['enabled']:
+        S['bank_t'] = int(time.time())                    # no interest for the time it was off
     S['enabled'] = True
     if S['killed']:
         S['killed'], S['peak'] = False, 0.0
@@ -366,4 +382,4 @@ def status() -> dict:
             'open': [{'asset': a, 'pct': round((p['now'] / p['entry'] - 1) * 100, 2), 'size': p['size'], 'since': p['day']} for a, p in P.items()],
             'resting': {'asset': REST, 'usd': round(k['size'] + value(k), 2), 'pct': round((k['now'] / k['entry'] - 1) * 100, 2), 'since': k['day']} if k else None,
             'watching': len(STOCKS), 'funds': len(FUNDS), 'next_check': next_check(now), 'scan': S['scan'],
-            'killed': S['killed'], 'last_tick': S['last_tick'] or None, 'last_error': S['last_error'] or None}
+            'killed': S['killed'], 'bank': round(S['bank'], 2), 'last_tick': S['last_tick'] or None, 'last_error': S['last_error'] or None}

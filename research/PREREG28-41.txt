@@ -1,0 +1,134 @@
+ROUND 28 (written before any of the new minute data was tested). THE DAY SHIFT, part 1: ride the big move of the day on index funds, flat every evening.
+Idea: the Dip bot works at night (buys fear at the close). In the daytime the same money lies still. On crash days the market keeps going in one direction all day: that is exactly
+when dips hurt. A day trader that goes with the move should earn when the Dip bot suffers, and it needs no money overnight.
+Rule, taken unchanged from a published paper (Zarattini, Aziz, Barbon 2024, SPY, their years May 2007 - April 2024):
+  noise band: for every minute of the day, the average absolute move from the day's open over the last 14 days. Upper line = max(open, yesterday's close) x (1 + band),
+  lower line = min(open, yesterday's close) x (1 - band). Look only at 10:00, 10:30, ... 15:30. Above the upper line: be long. Below the lower line: be short.
+  Get out of a long when the price at such a look is under max(upper line, day's average price VWAP), of a short when it is over min(lower line, VWAP). Everything sold at 15:59.
+My stricter trading: the order is filled at the open of the minute AFTER the look. Cost 0.01% each way (SPY 1 cent on $100-700), double costs shown too.
+Funds: SPY and QQQ (same rule), IWM and DIA shown. No leverage first.
+EXAM = years the paper never saw: Jan 2003 - April 2007 and May 2024 - Sep 2026, for SPY; for QQQ all years are outside the paper.
+PASS: after costs, SPY and QQQ half and half: positive in both exam windows, sharpe of at least 0.7 over the two exam windows together, and t of at least 2 over all years 2003-2026.
+Then, only if passed: choose the size of the day shift next to the Dip bot on 2005-2020 and look at 2021-2026 once.
+RESULT. Half SPY half QQQ, 0.01% each way: exam 1 (2003 - Apr 2007) -2.4% a year, paper years +3.7% (sharpe 0.53), exam 2 (May 2024 - Sep 2026) +0.3%, both exams together sharpe -0.20. FAIL.
+All its money comes from wild years: 2001 +13, 2002 +13, 2008 +30, 2018 +24, 2022 +9; quiet years lose 2 to 9% each. Those wild years are the Dip bot's worst years.
+
+ROUND 32 (written before running). Two small changes to the live Dip bot.
+ X  sell at the same close at which the sell signal appears (price above the 5-day average at 15:50), not at the next morning's open. Money is free for new dips the same evening.
+    Kept only if growth and growth per worst drop are not worse in BOTH 2005-2012 and 2013-2020, and better in at least one by 0.5% a year. Then 2021-2026 is looked at once.
+ I  waiting cash earns the 3-month government bill rate minus 0.25% a year (what a broker or a cash fund pays), counted on real nights. This is not a trading idea, so it needs no exam;
+    it only has to be counted right. 2005-2026 shown.
+
+ROUND 33 (written before running). WHO SOLD? Splitting every dip into the part that happened at night (news comes out while the market is closed) and in the daytime (somebody had to sell).
+Published: daytime drops bounce, overnight news drops do not (Barclay/Hendershott, Lou/Polk/Skouras, Da/Liu/Schaumburg on "liquidity" against "news" reversals).
+Dips = the live stock rule (index members, above 200-day, RSI2 under 5, scared market), real members, bought at the close, sold at the open after a close above the 5-day average or 10 days.
+Facts, all known at the buying moment:
+  F1 share of the last 3 days' fall that happened in the daytime: sum of open-to-close moves of days 1-3 minus sum of the overnight moves (in daily ranges). More daytime selling = better?
+  F2 night habit: average overnight move of the last 60 days minus the average daytime move. Stocks that rise at night = better?
+  F3 where today's close sits between today's low and high (0 = at the low). Lower = better?
+  F4 today's own gap: open against yesterday's close, in daily ranges. Big gap down today = worse?
+Judge: split the dips of each period at the middle of the fact; difference in average gain between the better and the worse half, t counted by day.
+A fact is kept only if the sign is the one written above and t is at least 1.5 in BOTH 2005-2012 and 2013-2020 (joint luck about 1 in 200). At most two facts are combined (sum of ranks).
+Then one look at 2021-2026: used in the account as the order in which dips are bought (instead of wildest first) and as a filter (leave out the worst third).
+DEV RESULT: F1 +0.13%/+0.20% same day (t 0.9/1.6), F2 +0.06/+0.25 (t 0.4/2.4), F4 0.00/+0.10; pooled signs change between halves. F3 needs highs and lows (not in this file). None reaches t 1.5 in both halves. KILLED, 2021-2026 not opened. The bounce belongs to the whole market, not to the kind of dip.
+
+ROUND 34 (written before the coin data was downloaded). RIDING CRYPTO TRENDS, published rule (Zarattini, Pagani, Barbon 2025, their years 2015 - March 2025).
+Coins: every month the 20 coins with the most dollars traded (middle day of the last 90) of ALL Binance USDT pairs, dead ones too, at least a year old. No stable coins, no leveraged tokens.
+Signal: nine channels (5, 10, 20, 30, 60, 90, 150, 250, 360 days). In when the close is the highest close of the n days. Out when the close falls under the middle of the channel (that line only moves up).
+A coin's signal is the share of the nine that are in. Size: signal x 25% / (coin's yearly swing over 90 days) / 20 of the account. Never borrowed. Trade at the next day's open.
+Only traded when the wanted size differs by more than a fifth. Cost 0.15% each way (0.30% shown too).
+Dev 2018-2022, exam 2023 - Nov 2026, of which April 2025 on is outside the paper.
+PASS in the exam: sharpe at least 0.8, up in at least 3 of 4 years, not below zero from April 2025 on, and better per unit of risk than simply holding the same 20 coins with the same swing.
+Also shown: BTC and ETH alone, and how it moves together with the Dip bot.
+RESULT. Dev 2018-22: +7.6% a year, sharpe 1.05, worst drop 10.2%, only 6% of the money used on average. EXAM 2023 - Nov 2026: +5.6% a year, sharpe 0.78 (needed 0.8), drop 9.5%, 10% of the money used.
+Years +12 +14 -2 -0 (needed 3 of 4 up). From April 2025: +0.4% a year (holding the coins: -5.4%). Better than holding (0.56). => FAIL by a little: sharpe 0.78 < 0.80 and only 2 of 4 years up. NOT BUILT on its own.
+
+ROUND 35 (written before any of these files was opened). THE SAFE BOT ON ALL COINS. Hold the coin, sell its perpetual future short, collect the funding fee. Until now only 10 big coins.
+Coins: every Binance USDT perpetual that also has a spot market, dead ones too, with at least $20 million a day traded in the future and $5 million in the coin (20-day middle).
+Rule (same shape as the live Safe bot): each day at 00:00 look at the average funding of the last 3 / 7 days as a yearly rate. Enter above IN, leave under OUT.
+Grid IN {15, 30, 50}% x OUT {0, 10}% x days {3, 7} = 12. Slots 10 or 20, biggest funding first. Capital 1.5 x position. Costs 0.40% of the position per round trip (4 fills), real spot and future prices, so the gap between them counts.
+Dev 2020-2023, exam 2024 - Nov 2026. PASS: beats the live 10-coin rule in the exam by at least 2% a year with a worst drop under 5%, at least 70% wins, and positive every year.
+DEV RESULT 2020-23: live rule (10 big coins) +9.3% a year, 69% wins. All coins: every one of the 24 versions +9.5 to +13.0% a year, 71 to 98% wins, worst drop under 1%.
+FROZEN before opening 2024-26: MAIN = 10 slots, 7-day average, in above 15%, out under 0 (best growth on dev, +13.0%, 85% wins). SECOND, shown = same with in above 30% (+12.1%, 93% wins).
+EXAM 2024 - Nov 2026 (opened once): MAIN +5.1% a year, 75% wins, PF 16.7, worst drop 1.1%, up every year (+10.7, +2.0, +2.3). Live rule with 10 coins: +3.1%, 82% wins (+7.9, +1.2, +0.2). Double costs +4.6%.
+SECOND (above 30%) +4.2%, 75% wins. => the extra is 1.93% a year, a hair under the 2.0 line written before; all other points pass. One loss (FTM -7.8%) is a data error: its future had stopped trading on 7 January 2025 and only the coin kept moving. Without it 2.1%. It stays a small, steady earner: about what a bank pays in 2025-26, but it earned 11 to 33% in hot years.
+
+ROUND 36 (written after round 28, before splitting its days by fear). THE DAY SHIFT ONLY WORKS ON SCARED DAYS.
+Reason, known from published work (Gao/Han/Li/Zhou 2018, Baltussen/Da/Lammers/Martens 2021): the market keeps going in the same direction during the day when swings are big,
+because funds and option sellers must hedge late. Not a new number: the switch is the one the Dip bot already uses, VIX at yesterday's close above its own 1-year middle.
+Also shown (not chosen): VIX above 20, and the band width of the day itself.
+Same rule, same costs (0.01% each way, filled one minute late). Dev 1999-2014, exam 2015 - Sep 2026.
+Honest note: the yearly results of round 28 are known, so the exam is not fully clean.
+PASS: exam sharpe over all days at least 0.6, exam t at least 1.8, positive at 0.02% each way, and it lifts the Dip bot's growth per worst drop in both 2005-2014 and 2015-2026.
+RESULT: scared days only: dev +1.5% a year (sharpe 0.27), exam +2.8% (sharpe 0.50, t 1.7), almost all of it from 2008 (+22) and 2018 (+23). At double costs about zero. FAIL. Index day trading is dead: about 2 cents of edge per $100 traded, the same size as the costs.
+
+ROUND 37. THE NIGHT SHIFT (started from round 30; written after the first look at 2005-2014 index members, before any look at 2015-2026).
+Seen on dev 2005-2014, index members, official open and close: the 20 stocks with the best night habit (average overnight move minus average daytime move, last 60 or 250 days)
+make +19 to +20bp per night (t 7), the average stock +3.6bp, and lose 8 to 10bp in the next daytime. 10 of 10 years up after 4bp costs.
+The danger: a wrongly recorded opening price would create exactly this picture (too high at night, too low in the day, every day again). So before anything else:
+CHECK 1: with minute prices, what is the same top 20 worth at 9:31, 9:35, 9:45 and 10:00 instead of the official open?
+CHECK 2: how far is the official open from the first minute's average trading price?
+Frozen before the exam: rank = average overnight move minus average daytime move over the last 250 days (known at yesterday's close, so no peeking and no bounce of the last price), top 20, equal parts,
+buy in the closing auction, sell in the opening auction. Cost 0.04% per night (2bp each side), 0.08% shown too.
+EXAM 2015-2026, index members of each year. PASS: net above zero with t of at least 3, at least 9 of 12 years up, and still above zero when sold at 9:31 instead of the open.
+CHECK RESULT (dev months loaded so far: 2003-05, 2008-09, 2014, 577 nights): top 20 over the average stock +28bp at the official open, +28 at the first print, +24 at the middle of the first minute,
++19 at 9:31, +10 at 9:35, +13 at 9:45, +11 at 10:00. So about a third is a real night drift that stays, two thirds is a morning spike that is gone in 5 minutes. Only an order that takes part in the
+opening auction gets the spike.
+EXAM 2015-2026 (opened once), index members: net +3.1bp per night after 4bp, t 1.3, +5.9% a year with a 39% drop, 8 of 12 years up; at 8bp negative. Over the average stock +3.4bp (t 2.5), it was +16.4 before 2015. => FAIL.
+The effect was huge until about 2010 (2009: +332%) and has been traded away in big stocks.
+
+ROUND 38 (written before looking at any of these sorts). COIN AGAINST COIN. Long the better coins, short the worse ones, same amount of dollars on both sides, so the market itself cancels out.
+Data: all 918 Binance USDT perpetuals 2020 - Nov 2026, dead ones too, with real funding fees. Tradable that day: at least $20 million a day (middle of the last 20 days), at least 30 days old.
+Every day at 00:00 UTC. Costs 0.08% of every dollar traded (0.05% fee, 0.03% slippage), 0.15% shown too. Funding paid or received every day.
+Facts per coin, all known at 00:00: gains of 1, 3, 7, 14, 30, 60, 90 days; daily swing 20 days; size of the largest day in 20 days; funding of 1, 7, 30 days; dollars traded and their change;
+share of buyers who hit the market; distance to the 90-day high; how it moves with BTC; age since listing.
+STEP 1 single facts on dev (Jul 2020 - Dec 2023): long the best fifth, short the worst fifth, hold 1 day or 7 days.
+STEP 2 one model (LightGBM, settings fixed now: 200 trees, 15 leaves, rate .03, 200 rows per leaf, facts as ranks inside the day, target = next 3 days against the average coin as rank),
+trained only on the past, refitted every quarter; long the top fifth, short the bottom fifth, held about 3 days (a third is renewed each day).
+Choose between the best simple mix (equal vote of the facts that work in BOTH halves of dev) and the model on dev. EXAM January 2024 - November 2026, once.
+PASS: after costs and funding sharpe at least 1.0, t at least 1.7, up in all three years, still above zero at 0.15% cost, worst drop under 25% at 10% yearly swing.
+DEV RESULT (Jul 2021 - Dec 2023, two halves): model +28 / +5% a year (sharpe 1.5 / 0.2). Mix of the four facts that worked in both halves (low funding 7d, high buyers' share 20d, few dollars traded, small trade size),
+held 7 days: +22 / +23% a year, sharpe 1.25 / 1.89, at 0.15% cost 1.10 / 1.67. FROZEN: the mix, equal vote, best fifth against worst fifth, held 7 days. Opening 2024 - Nov 2026 once.
+EXAM RESULT 2024 - Nov 2026 (opened once): MIX: 2024 +19.0% (sharpe 1.30), 2025 +32.8% (1.71), 2026 +22.1% (0.71). Whole exam +24.7% a year, swing 22%, sharpe 1.10, t 1.9, worst drop 22%. At 0.15% cost 1.11 / 1.57 / 0.62.
+=> PASS on every point. Signals one day older: almost the same. Coins that OKX lists today: sharpe 2.36 / 1.50 / 2.12 / 1.88 / 0.97 in the five periods.
+BREAK TESTS: 13 of the 14 biggest coin-days were in our favour, but they matter: with every move cut at 30% a day 2025 is +10% and 2026 is negative (-45% all coins, -14% OKX coins). Without the 5 best coins of each period
+OKX coins still +38, +8, +28, +11, -11%. So: real until 2025, and in 2026 it lives from a few squeezes. Size it so that a year like that without the lucky days does not hurt.
+STEP 3 (dev only, Jul 2020 - Dec 2023, coins on OKX today, no stocks): equal parts or by swing, fifth or third, held 3 / 7 / 14 / 21 days, BTC exposure cancelled or not. Taken only if better in both halves of dev.
+
+ROUND 39 (written before running). MORE FACTS FOR THE COIN BOOK. All coins without stock futures (no hindsight list), equal parts, fifth against fifth, held 7 days, signals one day old, cost 0.08%.
+Candidates, each with the direction written beforehand:
+  A  buyers' share on the SPOT market, 20 days (real buying): higher better          B  dollars traded in the future against the spot market, 20 days (hot money): lower better
+  C  funding of the last day minus the 30-day average (crowd arriving): lower better  D  buyers' share of the last 3 days: higher better
+  E  daily swing 20 days: lower better                                                F  days since listing: older better
+A fact joins the four only if, on dev (Jul 2020 - Mar 2022 and Apr 2022 - Dec 2023), it earns a sharpe of at least 0.5 alone in BOTH halves and the mix with it is better in BOTH halves.
+Then the new mix is shown on 2024-2026 (these years were used once for round 38, so this is a second look, not a clean exam).
+RESULT (dev): only D (buyers' share of the last 3 days) meets both lines: alone 1.82 / 0.89, mix 2.39 -> 2.59 and 1.40 -> 1.55. A, B, C, E, F fail at least one half. => the mix gets five facts.
+SECOND LOOK 2024-26 (not a clean exam any more): five facts, all coins, 1 day late: 2024 +22.0% (1.47), 2025 +47.7% (2.59), 2026 +46.2% (1.27, drop 26%). At 0.15%: +18.7 / +44.4 / +42.8. Two days late: about the same.
+Without "trade size" (OKX does not publish it): dev 2.75 / 1.30, then 1.32 / 3.00 / 1.42, drop 2026 only 16%. => the live rule uses FOUR facts OKX has: funding 7d, buyers 20d, buyers 3d, dollars traded 20d.
+
+ROUND 40 (written before running). FEAR INSURANCE. People pay too much for protection against a crash (VIX futures fall towards the VIX when things are calm). Data: Cboe short VIX futures index (^SHORTVOL, Yahoo, 2005-12 - Dec 2026; the fund SVIX follows it, SVXY half of it).
+Rule: at the close, if VIX / VIX3M is under X (calm curve): hold the short-fear fund until the next close, otherwise cash. X = 0.90, 0.95, 1.00. Decision with yesterday's close (one full day late) so nothing depends on the last minute. Costs 0.10% per change + 1.5% a year fee.
+Size: money share = 15% a year / the fund's own swing of the last 60 days, never above 30% of the money.
+Dev: Aug 2006 - 2015. Exam: 2016 - Dec 2026 (contains Feb 2018, Mar 2020, Aug 2024, Apr 2025).
+PASS: exam sharpe >= 0.6, worst drop under 20%, and adding it to the Dip bot must raise the Dip bot's own sharpe in the exam years by at least 0.05.
+NOTE: my first print "same close" (sharpe 3.8) used today's fear to decide about today: a leak, thrown away. Correct: decided at yesterday's close = lag 1, a full day late = lag 2.
+EXAM 2016 - Dec 2026: +2.4% a year (sharpe 0.25, drop 27%) a day late, +3.3% (0.32, drop 22%) decided at the close. FAIL, killed. Moves together with the Dip bot (0.44) anyway.
+
+ROUND 41 (written before running). SIZE AND SAFETY OF THE COIN BOOK (live rule of round 39, all coins without stock futures, 1 day late, 0.08%). Dev only: Jul 2020 - Mar 2022, Apr 2022 - Dec 2023.
+ a) swing target: the book is made smaller when its own last 30 days swing more than T a year (T = 15, 20, 25%), never bigger than 100%.
+ b) stop on every short: bought back when the price passes +25 / +40 / +60% over yesterday's close (filled 1% worse than the stop), then not shorted for 7 days.
+ c) no short in a coin that rose more than 50 / 100% in the last 3 days (squeeze running), and no coin (long or short) with a swing above 15 / 25% a day.
+A safety rule is taken if the worst drop or the worst day gets clearly better on dev and the sharpe does not fall by more than 0.1 in either half. The strongest simple one wins; no stacking of more than two.
+RESULT (dev): base sharpe 2.75 / 1.28, drop 14.7 / 9.9. Swing target 15%: 3.08 / 1.35, drop 7.7 / 9.5; 20%: 3.04 / 1.31, 10.1 / 9.6; 25%: 2.96 / 1.31. Stops, squeeze filter, wild-coin filter: no gain. => swing target taken (20%, between the two that pass).
+A short stop at +40% costs 0.03 / 0.05 of sharpe on dev; it is kept anyway because of the owner's rule "max 1% of the account at risk per trade" (a coin weighs at most about 2.5%).
+Shown for 2024 / 2025 / 2026 (target 20 + stop 40): +22.0 / +45.8 / +33.5% a year, sharpe 1.36 / 2.77 / 1.43, worst drop 9.6 / 8.4 / 11.9%. At 0.15% cost: +18.6 / +42.0 / +30.2. Two days late: +19.2 / +44.3 / +27.5.
+Whole Jul 2020 - Nov 2026: +40.8% a year, worst drop 12.3%, 70% of months up, every year up (52, 50, 23, 27, 23, 56, 33).
+MORE ATTACKS (all years shown, nothing chosen on them): any volume line from $5M to $100M a day works (sharpe in the five periods 3.9/1.2/1.8/2.4/1.5 at $5M, 2.4/1.0/1.7/0.6/1.5 at $100M); each of the four facts can be taken out and it still works in every period; 8 random books: -1.4 to +0.25.
+Swing guess from today's coins and their last 30 days (no own history needed): dev 2.85 / 1.30, same as the realised one => used live. With the short stop: 2.77 / 1.25, then 1.27 / 2.68 / 1.48.
+Single positions: 8,336, 47% win, profit factor 1.24, every year above 1.1, held 19 days on average. Months up 70%. It wins as a book, not coin by coin.
+LIVE CODE REPLAY (backend/coin_bot.py, written fresh with its own accounts, every trade paid, drift trades included), all Binance coins 2020-07 - 2026-11: +40.6% a year, sharpe 2.08, worst drop 11.1%, 71% of months up, years +47 +57 +24 +28 +23 +48 +34. Signals one day older: +36.3%, 1.92, 13.5%.
+The research sum says 41.0% / 11.6% and 36.2% / 12.3%: two separate programs, same answer. 8,453 positions, 46% won, 202 jump stops.
+OKX REPLAY (the live code on OKX's own prices, dollars and buyers' flow; fees of OKX from Sep 2026, Binance's before; only coins OKX still lists) 15 Mar 2024 - 22 Dec 2026, checked at midnight / a day late:
+  over $2M a day +25.3% (sharpe 1.62, drop 9.9) / +23.0;  over $5M +20.8% (1.26, 10.9) / +20.9;  over $10M +27.9% (1.46, 15.6) / +27.3. Every year up in all six. Binance's flow instead of OKX's: the same (+22 to +28%). Same dates with all Binance coins: +41.7%.
+So one source (OKX) is enough. Line taken: $3M a day on OKX = about $8M on Binance, where the old years (2020-23) were best (sharpe 3.5-3.9 / 1.2).
+
