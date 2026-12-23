@@ -262,3 +262,9 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     The AI sees how old each story is, how many papers told it and how far the price already went since. One AI call less per reading. Claude's daily brief shows the same news, and Claude's
     daily call is a voter in backend/votes.py that has to earn its power like the others.
     NOT PROVEN YET that this makes better trades: the old news desk was right in 58% of 103 calls, too few to count. The new one is marked from zero. Test: research/test_news.py.
+
+31. AUTO AND CLAUDE TRADING NEXT TO V3.5 (23 December 2026). backend/auto.py: one switch; V3.5 and Claude start at the US open, sell everything 5 minutes before the close and switch off, every trading day
+    until STOP ALL. Night & Day and Dip stay on and sleep. backend/claude_bot.py: Claude's own $100,000 paper account, same assets as V3.5, one look every half hour (scheduled chat, GET /claude/brief,
+    POST /claude/trade), $10,000 a trade, 2% stop, nothing new after -2% in a day. The once-a-day UP/DOWN exam is paused: Bob found it useless. What Claude holds is the voter 'claude' in votes.py.
+    FOUND ON THE WAY: Yahoo leaves the newest daily candle empty until the next open, so V3.5's day trend missed the last market day (NVDA "+0.2%", really -4.6%). Now built from hourly candles
+    (data_fetcher.fill_days). Tests: research/test_auto.py. NOT PROVEN that Claude or V3.5 makes money: compare them in the ledger, boxes 'claude' and 'v35'.

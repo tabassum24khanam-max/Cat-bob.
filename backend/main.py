@@ -46,6 +46,8 @@ import dip_bot
 import night_bot
 from us_calendar import closes_at
 import exam
+import claude_bot
+import auto
 import votes
 import export_pack
 import trading_engine as _tengine
@@ -1141,6 +1143,8 @@ async def startup():
     asyncio.create_task(dip_bot.loop())
     asyncio.create_task(night_bot.loop())
     asyncio.create_task(exam.loop(fetch_current_price))
+    asyncio.create_task(claude_bot.loop(fetch_current_price))
+    asyncio.create_task(auto.loop(_Hands))
     asyncio.create_task(votes.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
     asyncio.create_task(_event_sentry_loop())
@@ -2222,8 +2226,8 @@ async def _autotrader_loop():
 
                 # VOTING POWER (V3): every opinion is written down with this price, the market marks it a day later (votes.py)
                 said = votes.said(result) if pipe_version >= 3 else {}
-                if said and exam.claude_says(asset_name):
-                    said['claude'] = exam.claude_says(asset_name)      # Claude's own call of today sits at the same table and has to earn its power too
+                if said and claude_bot.view(asset_name):
+                    said['claude'] = claude_bot.view(asset_name)      # what Claude holds right now sits at the same table and has to earn its power too
                 votes.note(asset_name, price, said)
 
                 # ── ADX, chop and PQS size rules: V2 only. On 107,750 old moments a high score was right as often as a low one (47-55%), so in V3
@@ -5504,6 +5508,13 @@ async def stop_all_bots():
     Open paper positions stay protected by their stops. The AI mode is not changed."""
     out = {}
     try:
+        auto.S['on'] = False      # first, so nothing is switched on again
+        auto.save()
+        claude_bot.stop()
+        out['auto'] = out['claude'] = True
+    except Exception as e:
+        out['auto'] = f'error {e}'
+    try:
         out['v35'] = (await autotrader_stop()) is not None
     except Exception as e:
         out['v35'] = f'error {e}'
@@ -5925,6 +5936,84 @@ async def exam_calls(request: Request):
             or not all(isinstance(c, dict) for c in body['calls']):
         raise HTTPException(400, 'expected {"who":"claude","calls":[...]}')
     return await exam.submit(body['calls'], fetch_current_price, fetch_candles)
+
+
+# ── AUTO: one switch for the whole trading day, and Claude trading next to V3.5 ──
+
+class _Hands:
+    """What auto.py may do."""
+    @staticmethod
+    async def money():
+        engine, v35 = get_trading_engine(), 0.0
+        for p in [p for p in engine.positions.values() if p.status == 'open']:
+            px = float((await fetch_current_price(p.asset))['price'])
+            v35 += p.size * ((px / p.entry_price - 1) * (1 if p.direction == 'BUY' else -1) - _tengine.cost_bps(p.asset) / 1e4)
+        return {'v35': engine._equity + v35, 'claude': claude_bot.worth(), 'night': night_bot.status()['cash_out_now'], 'dip': dip_bot.status()['cash_out_now']}
+
+    @staticmethod
+    async def open_day(day):
+        for b in (night_bot, dip_bot):
+            if not b.S['enabled'] and not b.S['killed']:      # a bot that stopped itself after a big loss waits for Bob
+                b.start()
+        claude_bot.start(day)
+        if not _autotrader['enabled']:
+            r = await autotrader_start(AutotraderStartRequest(
+                assets=_autotrader['assets'] or ['BTC', 'SPY', 'NVDA', 'XOM'], interval_minutes=30, trade_size=_autotrader['trade_size'] or 10000, starting_equity=get_trading_engine()._equity,
+                hard_stop_pct=5, pipeline_version=3, force_trade=True, ai_mode='efficient'))
+            if not r.get('ok'):
+                raise RuntimeError(r.get('error'))
+
+    @staticmethod
+    async def close_day():
+        await autotrader_cashout()
+        claude_bot.stop()
+        return await claude_bot.sell_all(fetch_current_price) + sum(p.status == 'open' for p in get_trading_engine().positions.values())
+
+    @staticmethod
+    async def switch_off():
+        await autotrader_stop()
+        claude_bot.stop()
+
+
+@app.get("/auto/status")
+async def auto_status():
+    return auto.status()
+
+
+@app.post("/auto/start")
+async def auto_start():
+    """Every trading day: start at the open, sell and switch off before the close. STOP ALL ends it."""
+    auto.S['on'] = True
+    auto.S['opened'] = '' if not _autotrader['enabled'] and not claude_bot.S['enabled'] else auto.S['opened']
+    auto.save()
+    did = await auto.step(time.time(), _Hands)
+    return {"ok": True, "did": did or 'waiting for the market to open', **auto.status()}
+
+
+@app.get("/claude/status")
+async def claude_status():
+    return claude_bot.status()
+
+
+@app.get("/claude/brief")
+async def claude_brief():
+    if not claude_bot.S['enabled']:
+        return {"enabled": False, "say": "Switched off or market closed. Do nothing."}
+    assets = list(dict.fromkeys([*_autotrader['assets'], *claude_bot.S['positions']]))[:12]
+    return await claude_bot.brief(assets, await exam.brief(fetch_candles, fetch_asset_news, assets), fetch_candles)
+
+
+@app.post("/claude/trade")
+async def claude_trade(request: Request):
+    key = os.environ.get('EXAM_KEY', '')
+    if key and request.headers.get('x-exam-key') != key:
+        raise HTTPException(403, 'wrong key')
+    if int(request.headers.get('content-length') or 0) > 20000:
+        raise HTTPException(413, 'too large')
+    body = await request.json()
+    if not isinstance(body, dict) or not isinstance(body.get('orders'), list) or not all(isinstance(c, dict) for c in body['orders']):
+        raise HTTPException(400, 'expected {"note":"...","orders":[...]}')
+    return await claude_bot.trade(body['orders'], _autotrader['assets'], fetch_current_price, body.get('note', ''))
 
 
 @app.get("/export/summary.txt")

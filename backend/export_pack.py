@@ -31,7 +31,7 @@ def summary_text() -> str:
     L += ['', 'VOTING POWER IN V3.5 (calls marked one day later)', 'voter | marked calls | days | right % | avg per call % | power']
     L += [f"{v['name']} | {v['calls']} | {v['days']} | {v['right_pct']} | {v['avg_pct']} | {v['power']}" for v in votes.report()['voters']]
     L += ['', 'DIP BOT', json.dumps(dip_bot.status()), '', 'SAFE BOT', json.dumps(carry_bot.status()), '', 'COIN BOT', json.dumps(coin_bot.status()), '', 'NIGHT & DAY BOT', json.dumps(night_bot.status()), '', 'LAST 60 CLOSED TRADES OF THE MAIN BOTS']
-    rows = [r for r in trade_ledger.read_all() if r.get('box') in ('v35', 'v2_frozen', 'carry', 'botv2', 'dip', 'coins', 'night', 'day')]
+    rows = [r for r in trade_ledger.read_all() if r.get('box') in ('v35', 'v2_frozen', 'carry', 'botv2', 'dip', 'coins', 'night', 'day', 'claude')]
     for r in sorted(rows, key=lambda r: r.get('exit_time') or 0)[-60:]:
         L.append(f"{t(r.get('exit_time'))} {r.get('box')} {r.get('asset')} {r.get('side')} in {r.get('entry_price')} out {r.get('exit_price')} {r.get('pnl_pct_net')}% {r.get('exit_reason')}")
     return '\n'.join(L) + '\n'

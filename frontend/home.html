@@ -57,6 +57,8 @@
     <div class="state" id="state">Loading…</div>
     <div class="note" id="sub"></div>
     <div class="cash" id="all" hidden></div>
+    <div class="btns"><button class="go" id="auto" hidden>AUTO</button></div>
+    <div class="cash" id="autoline" hidden></div>
     <div class="btns"><button class="go" id="start">START</button><button class="halt" id="stop">STOP ALL</button></div>
     <p id="msg" style="margin-top:10px"></p>
   </div>
@@ -84,9 +86,9 @@
   </details>
 
   <div class="card">
-    <h2>Claude against the bot</h2>
-    <p class="note" style="margin:4px 0 8px">Same asset, same moment, UP or DOWN. The real market marks it one day later. To be good, you must beat the coin flip and "always up".</p>
-    <div class="scroll" id="exam">Loading…</div>
+    <h2>Claude's trades and why</h2>
+    <p class="note" style="margin:4px 0 8px">Results after fees. $10,000 a trade, with a 2% stop.</p>
+    <div class="scroll" id="why">Loading…</div>
   </div>
 
   <div class="card">
@@ -198,15 +200,22 @@ async function loadV2() {
   card('v2', 'V2 (original)', false, last.saved_at ? money((last.heartbeat || {}).equity) : 'Off', ['The old bot, untouched. Costs AI credit.', last.saved_at ? `When it was stopped (${new Date(last.saved_at * 1000).toLocaleString()}): ` + opens(lp.map(h => ({a:h.asset, d:h.direction, p:h.unrealized_pnl_pct}))) : '']);
   $('v2').insertAdjacentHTML('beforeend', (last.saved_at ? cashNow(last).replace('If you cash out now', 'If cashed out at that moment') : '') + sw('v2', false));
 }
-async function loadExam() {
-  const d = await get('/exam'), c = d.contestants, order = ['claude','bot','trend','up','coin'];
-  const last = d.recent.filter(r => r.who === 'claude').slice(-10), day = last.length ? new Date(last[last.length - 1].t * 1000) : null;
-  const active = day && Date.now() - day < 4 * 86400e3;
-  card('claude', 'Claude', active, c.claude.marked ? plain(c.claude.right_pct) + ' right' : 'No marks yet', ['Calls UP or DOWN on ten assets a day, next to the bot.', last.length ? 'Last calls: ' + last.map(r => `${esc(r.asset)} ${r.side === 'UP' ? '↑' : '↓'}`).join('  ') : 'First calls come on the next trading day.'], ['ACTIVE', 'WAITING']);
-  $('exam').innerHTML = '<table><tr><th>Who</th><th>Calls marked</th><th>Right</th><th>Avg per call</th></tr>' + order.map(k => `<tr><td>${k === 'claude' || k === 'bot' ? '<b>' + c[k].label + '</b>' : c[k].label}</td><td>${c[k].marked}<span class="note"> of ${c[k].calls}</span></td><td>${plain(c[k].right_pct)}</td><td>${pct(c[k].avg_pct)}</td></tr>`).join('') + '</table>';
+async function loadClaude() {
+  const d = await get('/claude/status'), at = t => new Date(t * 1000).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}); on.claude = d.enabled;
+  card('claude', 'Claude', d.enabled, money(d.equity), ['Trades the same coins and stocks as V3.5, every half hour, with its own paper money.', opens(d.open.map(o => ({a:o.asset, d:o.side, p:o.pct}))),
+    d.of ? `Won ${d.wins} of its last ${d.of} trades` : '', d.last_seen ? 'Last looked: ' + at(d.last_seen) : '', d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
+  if (d.open.length) $('claude').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
+  const rows = [...d.open.map(o => [o.asset, o.side, o.usd, o.why, 'open']), ...d.closed.slice().reverse().map(r => [r.asset, r.side === 'LONG' ? 'UP' : 'DOWN', r.pnl_usd, r.why, at(r.exit_time)])];
+  $('why').innerHTML = rows.length ? '<table><tr><th>Trade</th><th>Result</th><th>Why</th></tr>' + rows.map(r => `<tr><td><b>${esc(r[0])}</b> ${r[1]}<div class="note">${r[4]}</div></td><td>${usd(r[2])}</td><td class="note">${esc(r[3])}</td></tr>`).join('') + '</table>' : 'No trades yet.';
+}
+async function loadAuto() {
+  const d = await get('/auto/status'), at = t => new Date(t * 1000).toLocaleString([], {weekday:'long', hour:'numeric', minute:'2-digit'}), L = d.days[d.days.length - 1]; on.auto = d.on;
+  $('auto').hidden = d.on; $('autoline').hidden = false;
+  $('autoline').innerHTML = (d.on ? `<b>AUTO is on.</b> ${d.next_what === 'open' ? 'Starts' : 'Sells and stops'} by itself: ${at(d.next)}` : 'AUTO starts your AI bot and Claude when the US market opens, and sells and stops them before it closes. Every trading day.')
+    + (L ? `<br>Last day (${esc(L.day)}): V3.5 ${usd(L.v35)}, Claude ${usd(L.claude)}` : '') + (d.last_error ? `<br>Problem: ${esc(d.last_error)}` : '');
 }
 async function loadScore() {
-  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Night side','night'],['Day side','day'],['Dip bot','dip'],['Coin bot','coins'],['Safe bot','carry'],['V3.5 AI','v35'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
+  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Night side','night'],['Day side','day'],['Dip bot','dip'],['Coin bot','coins'],['Safe bot','carry'],['V3.5 AI','v35'],['Claude','claude'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
   $('score').innerHTML = '<table><tr><th>Bot</th><th>Trades</th><th>Wins</th><th>Avg per trade</th></tr>' + rows.filter(([, k]) => b[k] || k !== 'botv2').map(([n, k]) => { const x = b[k] || {n:0};
     return `<tr><td><b>${n}</b></td><td>${x.n}${x.n < 30 ? ' <span class="note">of 30</span>' : ''}<div class="track"><div class="fill" style="width:${Math.min(100, x.n / 30 * 100)}%"></div></div></td><td>${plain(x.win_rate)}</td><td><b>${pct(x.avg_return_pct)}</b>${x.n ? `<div class="note" style="font-size:12px">win ${pct(x.avg_win_pct, 1)}<br>loss ${pct(x.avg_loss_pct, 1)}</div>` : ''}</td></tr>`; }).join('') + '</table>';
 }
@@ -224,11 +233,11 @@ async function loadVotes() {
       (v.before_calls ? v.before_right + '%' : '—') + (v.calls ? `<div class="note">new: ${plain(v.right_pct)}</div>` : ''), v.power ? Math.round(v.power * 100) + '%' : '0', v.power ? 'on' : '')).join('')
     + d.useless.map(x => row(esc(x.name), x.checked.toLocaleString(), x.right + '%', '0', '')).join('') + '</table>';
 }
-const LOADERS = {votes:loadVotes, night:loadNight, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
+const LOADERS = {votes:loadVotes, night:loadNight, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadClaude, autoline:loadAuto, score:loadScore};
 async function refresh() {
   await Promise.all(Object.entries(LOADERS).map(async ([k, f]) => { try { await f(); } catch (e) { if ($(k) && !$(k).innerHTML.includes('money')) $(k).innerHTML = '<div class="note">Could not load, trying again…</div>'; } }));
-  const names = {night:'Night & Day bot', dip:'Dip bot', coins:'Coin bot', carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
-  $('state').textContent = r.length ? 'Running' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Night & Day bot, the Dip bot, the Coin bot and the Safe bot. All four are free. V3.5 and V2 have their own switch below.';
+  const names = {night:'Night & Day bot', dip:'Dip bot', coins:'Coin bot', carry:'Safe bot', v35:'V3.5', claude:'Claude', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
+  $('state').textContent = r.length ? 'Running' : on.auto ? 'Waiting for the market' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Night & Day bot, the Dip bot, the Coin bot and the Safe bot. All four are free. V3.5 and V2 have their own switch below.';
   const f = Object.values(free), now = f.reduce((a, x) => a + x[0], 0), first = f.reduce((a, x) => a + x[1], 0);
   if (f.length === 4) { $('all').hidden = false; $('all').innerHTML = `The four free bots together: <b>${money(now)}</b> ${pct((now / first - 1) * 100)}`; }
   try { await loadExtras(); } catch (e) {}
@@ -236,6 +245,10 @@ async function refresh() {
 $('start').onclick = async () => {
   $('start').disabled = true; $('msg').textContent = 'Starting…';
   $('msg').textContent = (await Promise.all(['night', 'dip', 'coins', 'carry'].map(k => post(`/${k}/start`)))).every(Boolean) ? 'Started.' : 'Something did not start. Press START again.'; $('start').disabled = false; refresh();
+};
+$('auto').onclick = async () => {
+  if (!confirm('Turn AUTO on?\n\nEvery trading day V3.5 and Claude start when the US market opens. Before it closes they sell everything and stop. V3.5 uses a little AI credit.\nPaper money only.')) return;
+  $('auto').disabled = true; $('msg').textContent = 'Turning AUTO on…'; $('msg').textContent = await post('/auto/start') ? 'AUTO is on.' : 'That did not work. Press it again.'; $('auto').disabled = false; refresh();
 };
 let busy = false;
 document.addEventListener('click', async e => {

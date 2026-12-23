@@ -3,6 +3,8 @@ ULTRAMAX Data Fetcher — Consolidated data fetching from all sources
 Binance, Yahoo, Worker proxy, FRED, CoinGecko
 """
 import asyncio
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import httpx
 from config import BINANCE_SYMBOLS, YAHOO_SYMBOLS, WORKER_URL, FRED_API_KEY, is_configured
 
@@ -92,7 +94,25 @@ async def fetch_candles(asset: str, interval: str = '1h', limit: int = 300,
         return []
 
     symbol = YAHOO_SYMBOLS.get(asset, asset)
-    return await fetch_yahoo_candles(symbol, interval, limit, worker_url)
+    if interval != '1d':
+        return await fetch_yahoo_candles(symbol, interval, limit, worker_url)
+    days, hours = await asyncio.gather(fetch_yahoo_candles(symbol, '1d', limit, worker_url), fetch_yahoo_candles(symbol, '1h', 60, worker_url))
+    return fill_days(days, hours)[-limit:]
+
+
+def fill_days(days: list, hours: list) -> list:
+    """Yahoo leaves the newest daily candle empty until the next open, so the last market day was missing: on 23 Dec 2026
+    NVDA looked +0.2% while it had fallen 4.6%. Missing days are put together from the hourly candles."""
+    if not days or not hours:
+        return days
+    ny = lambda c: datetime.fromtimestamp(c['time'], ZoneInfo('America/New_York')).strftime('%Y-%m-%d')
+    have, first, new = {ny(c) for c in days}, ny(hours[0]), {}
+    for c in hours:
+        if ny(c) not in have and ny(c) > max(first, ny(days[-6] if len(days) > 5 else days[0])):       # the first hourly day may be cut in half
+            new.setdefault(ny(c), []).append(c)
+    made = [{'time': h[0]['time'], 'open': h[0]['open'], 'high': max(x['high'] for x in h), 'low': min(x['low'] for x in h), 'close': h[-1]['close'],
+             'volume': sum(x.get('volume') or 0 for x in h)} for h in new.values()]
+    return sorted(days + made, key=lambda c: c['time'])
 
 
 async def fetch_candles_before(asset: str, end_time_sec: int, interval: str = '1h',

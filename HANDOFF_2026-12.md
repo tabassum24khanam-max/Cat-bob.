@@ -61,6 +61,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 - `research/test_v35_offline.py`: the real V3.5 loop with a fake AI and fake prices.
 - `research/test_votes.py`: voting power rules and a luck simulation.
 - `research/test_news.py`: the news desk on made-up feeds.
+- `research/test_auto.py`: AUTO (open, close, half days, restarts) and Claude's own account.
 - `research/test_night.py`: Night & Day bot on a made-up market: the clock, prices, money, splits, halts, STOP, restart, half days, daily loss limit.
 - `research/night_model/`: how its model was made.
 - `research/test_coin.py`: Coin bot rules, money, fees, jump stop, STOP, restart.

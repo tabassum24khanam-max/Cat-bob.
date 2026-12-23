@@ -63,17 +63,9 @@ def can_call(asset, now) -> bool:
     return not any(r['who'] == 'claude' and r['asset'] == asset and now - r['t'] < GAP_S for r in ROWS[-400:])
 
 
-def claude_says(asset) -> int:
-    """1 up, -1 down, 0 no call of Claude in the last 24 hours."""
-    for r in reversed(ROWS[-400:]):
-        if r['who'] == 'claude' and r['asset'] == asset:
-            return (1 if r['side'] == 'UP' else -1) if time.time() - r['t'] < HORIZON_S else 0
-    return 0
-
-
-async def brief(fetch_candles, fetch_news=None) -> dict:
+async def brief(fetch_candles, fetch_news=None, assets=None) -> dict:
     """What Claude (or anyone) may look at before answering. Free: prices and dated headlines, no AI."""
-    out, news = [], {}
+    out, news, assets = [], {}, assets or ASSETS
     if fetch_news:
         async def one(a):
             try:
@@ -82,8 +74,8 @@ async def brief(fetch_candles, fetch_news=None) -> dict:
                            for x in (await asyncio.wait_for(fetch_news(a, ASSET_NAMES.get(a, a), kind), 25))[:8]]
             except Exception as e:
                 news[a] = f'no news: {str(e)[:60] or type(e).__name__}'
-        await asyncio.gather(*(one(a) for a in ASSETS))
-    for a in ASSETS:
+        await asyncio.gather(*(one(a) for a in assets))
+    for a in assets:
         row = {'asset': a, 'open_now': open_now(a), 'can_call': can_call(a, time.time()), 'news': news.get(a, [])}
         try:
             c = [float(x['close']) for x in (await fetch_candles(a, '1d', 220)) if x.get('close')]
