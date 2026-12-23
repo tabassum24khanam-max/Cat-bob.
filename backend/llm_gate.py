@@ -72,6 +72,8 @@ def label_of(payload):
         return "quant"
     if "financial news analyst" in sysm:
         return "news"
+    if "news check of a trading desk" in sysm:
+        return "picks"
     if "Head of an autonomous trading desk" in user:
         return "judge"
     if "final decision agent" in user:

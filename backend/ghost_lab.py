@@ -499,7 +499,7 @@ async def book_report(b: TradingEngine, fetch_price) -> dict:
     # all-time, from the saved ledger: a restart or a new START no longer sets the count to zero
     closed = trade_ledger.returns(b.box) if b.box else [_trade_pct(t) for t in b._trade_log]
     open_pct = []
-    for p in [p for p in b.positions.values() if p.status == 'open']:
+    for p in [p for p in b.positions.values() if p.status == 'open' and p.kind != 'pick']:
         try:
             pr = (await fetch_price(p.asset)).get('price', 0)
         except Exception:

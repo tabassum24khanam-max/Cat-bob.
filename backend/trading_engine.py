@@ -91,6 +91,9 @@ class Position:
     # PEAK gain reaches this % (+ fees), the stop moves to entry + fees, checked
     # every 30 s here instead of once per cycle in the loop.
     fast_lock_pct: float = 0.0
+    # 'pick' = chosen by V3.5's line of all funds and stocks (picker.py). Picks are closed by their own rules there, never by check_all_positions.
+    kind: str = ''
+    fee_bps: float = 0.0        # its own cost of buying and selling, in 0.01%. 0 = the usual one from cost_bps()
 
 class TradingEngine:
     def __init__(self, box: str = ''):
@@ -193,15 +196,16 @@ class TradingEngine:
     # D2: Open position
     async def open_position(self, asset: str, direction: str, price: float,
                            size_usd: float, stop_loss_pct: float = 2.0,
-                           take_profit_pct: float = 4.0, trailing: float = 1.5) -> dict:
+                           take_profit_pct: float = 4.0, trailing: float = 1.5,
+                           kind: str = '', fee_bps: float = 0.0) -> dict:
         """Open a new position (paper or live)."""
         # MAX_POSITIONS was only ever enforced by can_trade(), which nothing in
         # the autotrader loop calls -- naturally bounded to one position per
         # selected asset today, but selecting 11+ assets that all signal in the
         # same cycle would silently exceed it. Enforced here so it holds on
         # every path (main engine, shadow book, V2 dashboard bot) instead of
-        # being a safety control that only exists on paper.
-        open_count = len([p for p in self.positions.values() if p.status == 'open'])
+        # being a safety control that only exists on paper. Picks and AI trades have their own ten places.
+        open_count = len([p for p in self.positions.values() if p.status == 'open' and p.kind == kind])
         if open_count >= MAX_POSITIONS:
             return {'ok': False, 'error': f'Max positions reached ({MAX_POSITIONS})'}
 
@@ -217,7 +221,7 @@ class TradingEngine:
             stop_loss=sl, take_profit=tp,
             trailing_stop_pct=trailing,
             highest_price=price, lowest_price=price,
-            paper=self.paper_mode,
+            paper=self.paper_mode, kind=kind, fee_bps=fee_bps,
         )
 
         # D3/D4: Execute on exchange if live mode
@@ -326,7 +330,8 @@ class TradingEngine:
         else:
             pnl = (pos.entry_price - current_price) / pos.entry_price * pos.size
 
-        fee = pos.size * cost_bps(pos.asset) / 10000.0
+        cost = pos.fee_bps or cost_bps(pos.asset)
+        fee = pos.size * cost / 10000.0
         pnl -= fee
 
         pos.status = 'closed'
@@ -355,7 +360,7 @@ class TradingEngine:
             import trade_ledger
             _d = 1 if pos.direction == 'BUY' else -1
             _pct = (current_price - pos.entry_price) / pos.entry_price * 100 * _d \
-                   - cost_bps(pos.asset) / 100.0
+                   - cost / 100.0
             _gap = ((pos.check_price - pos.analysis_price) / pos.analysis_price * 100) if (pos.check_price and pos.analysis_price) else None
             trade_ledger.record({
                 'id': pos_id, 'box': self.box or 'unknown', 'asset': pos.asset, 'side': pos.direction,
@@ -365,7 +370,7 @@ class TradingEngine:
                 'confidence': pos.entry_confidence, 'regime': pos.regime, 'ai_mode': pos.ai_mode,
                 'analysis_price': pos.analysis_price or None, 'check_price': pos.check_price or None,
                 'check_gap_pct': round(_gap, 4) if _gap is not None else None,
-                'open_delay_s': pos.open_delay_s or None,
+                'open_delay_s': pos.open_delay_s or None, 'kind': pos.kind or None,
             })
         except Exception as _le:
             print(f"ledger: {_le}")
@@ -446,7 +451,7 @@ class TradingEngine:
         """Check all open positions against current prices."""
         actions = []
         for pos in list(self.positions.values()):
-            if pos.status != 'open' or not market_open(pos.asset):
+            if pos.status != 'open' or pos.kind == 'pick' or not market_open(pos.asset):
                 continue
             try:
                 result = await fetch_price_fn(pos.asset)

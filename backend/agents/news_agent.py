@@ -197,13 +197,13 @@ def merge_same(articles: list) -> list:
     return out
 
 
-async def fetch_asset_news(asset: str, asset_name: str, asset_type: str) -> list:
-    """The news of the last 48 hours: first the stories about this asset itself, then a few about the whole market. No AI, free."""
+async def fetch_asset_news(asset: str, asset_name: str, asset_type: str, market: bool = True) -> list:
+    """The news of the last 48 hours: first the stories about this asset itself, then a few about the whole market (market=False: without them). No AI, free."""
     yahoo = asset if asset_type != 'crypto' else f'{asset}-USD'
     own = [{'url': f'https://feeds.finance.yahoo.com/rss/2.0/headline?s={quote_plus(yahoo)}&region=US&lang=en-US', 'tier': 0.7, 'name': 'Yahoo Finance'},
            {'url': _google(SEARCH.get(asset, f'"{asset_name}"' + (' stock' if asset_type == 'stock' else '')), 1 if asset_type == 'crypto' else 2), 'tier': 0.6, 'name': 'Google News'}]
     async with httpx.AsyncClient(headers={'User-Agent': 'Mozilla/5.0'}) as client:
-        got = await asyncio.gather(*[fetch_feed(client, f) for f in own + FEEDS.get(asset_type, []) + FEEDS['universal']], return_exceptions=True)
+        got = await asyncio.gather(*[fetch_feed(client, f) for f in own + (FEEDS.get(asset_type, []) + FEEDS['universal'] if market else [])], return_exceptions=True)
     now, stories = time.time(), merge_same([a for g in got if isinstance(g, list) for a in g])
     for a in stories:
         a['own'] = about(a['headline'], asset, asset_name)

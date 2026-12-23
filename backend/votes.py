@@ -35,6 +35,7 @@ VOTERS = {
     'analyst': ('AI chart analyst', 118, 47),
     'news': ('AI news desk (real, dated news since 23 Dec)', 103, 58),
     'claude': ('Claude, every half hour', 0, None),
+    'picks_news': ('AI news check of the picks (marked the same evening)', 0, None),
     'money': ('Smart money score', 121, 58),
     'model': ('Price model (no AI)', 0, None),
     'trend': ('1 hour, 4 hour and daily trend', 32868, 46),
@@ -89,6 +90,13 @@ def note(asset: str, price: float, calls: dict):
     if new:
         S['open'].update(new)
         save()
+
+
+def mark(voter: str, day: str, move: float, fee: float):
+    """A call that somebody else has marked already (picker.py, at the end of the same day). move: % in the direction of the call, fee: its cost in %."""
+    d = S['days'].setdefault(voter, {}).setdefault(day, [0, 0, 0.0])
+    d[0] += 1; d[1] += move > 0; d[2] = round(d[2] + move - fee, 4)
+    save()
 
 
 async def mark_due(fetch_price) -> int:

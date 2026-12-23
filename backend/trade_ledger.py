@@ -136,15 +136,15 @@ def read_all() -> list:
 
 
 def returns(box: str) -> list:
-    """Net % of every closed trade this box ever made, oldest first."""
-    return [r['pnl_pct_net'] for r in read_all() if r.get('box') == box and r.get('pnl_pct_net') is not None]
+    """Net % of every closed trade this box ever made, oldest first. V3.5's picks (picker.py) are not in it: they are no AI trades."""
+    return [r['pnl_pct_net'] for r in read_all() if r.get('box') == box and r.get('kind') != 'pick' and r.get('pnl_pct_net') is not None]
 
 
 def stats() -> dict:
-    """All-time closed-trade stats per box, from the ledger (win = net pnl > 0)."""
+    """All-time closed-trade stats per box, from the ledger (win = net pnl > 0). V3.5's picks have their own line: v35_picks."""
     boxes = {}
     for r in read_all():
-        b = boxes.setdefault(r.get('box', '?'), {'n': 0, 'wins': 0, 'losses': 0, 'flat': 0,
+        b = boxes.setdefault(r.get('box', '?') + ('_picks' if r.get('kind') == 'pick' else ''), {'n': 0, 'wins': 0, 'losses': 0, 'flat': 0,
                                                  'sum_pct': 0.0, 'wp': [], 'lp': [], 'pnl_usd': 0.0, 'gw': 0.0, 'gl': 0.0,
                                                  'first': None, 'last': None,
                                                  'gap_n': 0, 'gap_abs': 0.0, 'gap_max': 0.0, 'delay_sum': 0.0})

@@ -44,6 +44,8 @@ import carry_bot
 import coin_bot
 import dip_bot
 import night_bot
+import pick_news
+import picker
 from us_calendar import closes_at
 import exam
 import claude_bot
@@ -110,6 +112,7 @@ _autotrader = {
     'ai_mode': 'efficient',  # 'efficient' (thinking off + skips; the default since Dec 2026) | 'full' (thinking on) | 'off' (no AI calls)
     'compare_mode': False,   # run BOTH pipelines each cycle; trade active one, score the other as shadow
     'time_decay_hours': 7.0, # force-close losers held longer than this
+    'picks': True,           # US stocks and funds are chosen by the line of picker.py; the AI path below only trades the coins that were selected
     'sentry_enabled': True,  # cheap always-awake watcher can wake the bot early on a real break
     '_wake_signal': False,   # set by sentry, consumed by the loop to break its sleep early
     '_wake_count': 0,        # early wakes used this interval (hard cap 2)
@@ -196,6 +199,20 @@ def _asset_tradeable_now(asset: str) -> tuple:
     return True, ''
 
 
+def _picks_on() -> bool:
+    return bool(_autotrader['enabled'] and _autotrader.get('picks', True) and int(_autotrader.get('pipeline_version', 3) or 3) >= 3)
+
+
+def _ai_trades(engine) -> list:
+    """Open V3.5 trades the AI path looks after. The picks have their own rules and prices (picker.py)."""
+    return [p for p in engine.positions.values() if p.status == 'open' and p.kind != 'pick']
+
+
+async def _price_of(p) -> float:
+    """The newest price of an open V3.5 trade. picker.py refreshes the prices of the picks every 30 seconds."""
+    return picker.price_of(p) if p.kind == 'pick' else float((await fetch_current_price(p.asset)).get('price') or 0)
+
+
 trade_ledger.on_close.append(rounds.closed)
 _tengine.MARKET_OPEN = lambda a: _asset_tradeable_now(a)[0]   # stops can only fill while the market is open
 
@@ -217,7 +234,7 @@ async def _efficient_skip_reason(asset: str, engine, pipe_version: int):
       - no position yet and the daily loss limit is hit / all slots are full:
         the loop would refuse to open anything."""
     import trading_engine as _te
-    open_all = [p for p in engine.positions.values() if p.status == 'open']
+    open_all = _ai_trades(engine)
     mine = [p for p in open_all if p.asset == asset]
     if mine:
         return None          # the AI decides again at every check, also on a winner (Bob's rule, rounds.py)
@@ -999,8 +1016,8 @@ def _correlation_veto(asset: str, direction: str, engine) -> tuple:
     if not related:
         return False, ''
     opposing = aligned = 0
-    for pos in engine.positions.values():
-        if pos.status != 'open' or pos.asset not in related:
+    for pos in _ai_trades(engine):
+        if pos.asset not in related:
             continue
         if pos.direction == direction:
             aligned += 1
@@ -1128,8 +1145,9 @@ async def startup():
     asyncio.create_task(coin_bot.loop())
     asyncio.create_task(dip_bot.loop())
     asyncio.create_task(night_bot.loop())
+    asyncio.create_task(picker.loop(_PickHands))
     asyncio.create_task(exam.loop(fetch_current_price))
-    asyncio.create_task(claude_bot.loop(fetch_current_price))
+    asyncio.create_task(claude_bot.loop(_claude_price))
     asyncio.create_task(auto.loop(_Hands))
     asyncio.create_task(votes.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
@@ -1592,7 +1610,7 @@ async def _event_sentry_loop():
                     and int(_autotrader.get('pipeline_version', 3)) >= 3
                     and _autotrader.get('status') == 'sleeping'
                     and _sentry_can_wake(now)):
-                open_assets = list({p.asset for p in engine.positions.values() if p.status == 'open'})
+                open_assets = list({p.asset for p in _ai_trades(engine)})
 
                 # ── 1. PRICE VELOCITY — real straight-line break, once per move ──
                 for asset in open_assets:
@@ -1718,7 +1736,7 @@ async def _event_sentry_loop():
                     # Fetch all positions' news in parallel -- was sequential (30-60s)
                     # blocking the 10s price watcher; now completes in the slowest
                     # single-asset time.
-                    open_positions_here = [p for p in list(engine.positions.values()) if p.status == 'open']
+                    open_positions_here = _ai_trades(engine)
                     async def _fetch_pos_news(pos):
                         atype = ('crypto' if pos.asset in BINANCE_SYMBOLS else
                                   'macro' if pos.asset in ['GC=F', 'CL=F', 'SI=F'] else 'stock')
@@ -1894,7 +1912,7 @@ async def _autotrader_loop():
         if my_gen != _autotrader['_run_generation']:
             print(f"AUTOTRADER: loop gen {my_gen} superseded by {_autotrader['_run_generation']} -- exiting")
             return
-        if not _autotrader['enabled'] or not _autotrader['assets']:
+        if not _autotrader['enabled'] or not (_autotrader['assets'] or _picks_on()):
             _autotrader['_loop_running'] = False
             return
 
@@ -1993,7 +2011,7 @@ async def _autotrader_loop():
                 else:
                     _unreal = 0.0
                     for _p in [p for p in engine.positions.values() if p.status == 'open']:
-                        _pr = (await fetch_current_price(_p.asset)).get('price', 0)
+                        _pr = await _price_of(_p)
                         if _pr:
                             _unreal += ((_pr - _p.entry_price) / _p.entry_price
                                         * (1 if _p.direction == 'BUY' else -1) * _p.size)
@@ -2004,12 +2022,15 @@ async def _autotrader_loop():
                     if _mdd >= MTM_DD_LIMIT_PCT:
                         _closed_n, _closed_pnl = 0, 0.0
                         for _p in [p for p in engine.positions.values() if p.status == 'open' and _tengine.market_open(p.asset)]:
-                            _pr = (await fetch_current_price(_p.asset)).get('price', 0) or _p.entry_price
-                            _r = await engine.close_position(_p.id, _pr, 'mtm_breaker')
+                            _pr = await _price_of(_p) or _p.entry_price
+                            if _p.kind == 'pick':
+                                _r = await picker.close(_PickHands, _p, _pr, 'mtm_breaker')
+                            else:
+                                _r = await engine.close_position(_p.id, _pr, 'mtm_breaker')
+                                forensic_log.log_trade_close(_p.asset, _p.direction, _p.entry_price, _pr,
+                                    _r.get('pnl', 0), 'mtm_breaker',
+                                    hold_seconds=_now - _p.entry_time, was_correct=_r.get('pnl', 0) > 0)
                             _closed_n += 1; _closed_pnl += _r.get('pnl', 0)
-                            forensic_log.log_trade_close(_p.asset, _p.direction, _p.entry_price, _pr,
-                                _r.get('pnl', 0), 'mtm_breaker',
-                                hold_seconds=_now - _p.entry_time, was_correct=_r.get('pnl', 0) > 0)
                         _autotrader['_mtm_pause_until'] = _now + int(MTM_PAUSE_HOURS * 3600)
                         # reset the peak to post-flatten equity so the next run
                         # is measured from where we actually stand
@@ -2026,9 +2047,13 @@ async def _autotrader_loop():
             except Exception as _be:
                 forensic_log.log_error('*', 'mtm_breaker', str(_be)[:150])
 
+        if _picks_on() and not is_partial:
+            cycle_summary.append(picker.summary(engine))
         for asset_name in (_autotrader['assets'] if not _mtm_paused else []):
             if only_assets is not None and asset_name not in only_assets:
                 continue   # partial cycle: only the woken coin
+            if _picks_on() and asset_name in picker.LISTED:
+                continue   # stands in the line of picker.py: no AI analysis of its own
             try:
                 if my_gen != _autotrader['_run_generation']:
                     break  # superseded by a newer START -- abandon this cycle
@@ -2079,8 +2104,7 @@ async def _autotrader_loop():
                 # 3-agent analysis entirely this cycle — there's nothing to have
                 # conviction ABOUT. Existing positions are still fully managed.
                 if not _autotrader.get('force_trade', True):
-                    _open_now = any(p.status == 'open' and p.asset == asset_name
-                                     for p in engine.positions.values())
+                    _open_now = any(p.asset == asset_name for p in _ai_trades(engine))
                     if not _open_now:
                         try:
                             _pre_iv = '15m' if bot_horizon <= 1 else '1h' if bot_horizon <= 8 else '4h'
@@ -2333,8 +2357,7 @@ async def _autotrader_loop():
                         forensic_log.log_error(asset_name, 'ghost_lab', str(_ge)[:150])
 
                 # ── Cash-out Cycles (V6): breakeven stop, thesis-flip, time-decaying stop
-                open_for_asset = [p for p in engine.positions.values()
-                                  if p.status == 'open' and p.asset == asset_name]
+                open_for_asset = [p for p in _ai_trades(engine) if p.asset == asset_name]
 
                 if open_for_asset:
                     current_pos = open_for_asset[0]
@@ -2813,7 +2836,7 @@ async def _trading_position_monitor():
                         await _sh.check_all_positions(fetch_current_price)
                 except Exception as _she:
                     print(f"shadow monitor: {_she}")
-            open_positions = [p for p in engine.positions.values() if p.status == 'open']
+            open_positions = _ai_trades(engine)
             if open_positions:
                 actions = await engine.check_all_positions(fetch_current_price)
                 for act in actions:
@@ -5009,12 +5032,14 @@ class AutotraderStartRequest(BaseModel):
     compare_mode: bool = False   # run both brains, shadow-score the inactive one
     time_decay_hours: float = 7.0
     ai_mode: str = 'efficient'   # efficient (default) | full | off
+    picks: bool = True           # V3.5 chooses its US stocks and funds from the whole line (picker.py). False = the old way, one AI analysis per selected stock
 
 
 @app.post("/autotrader/start")
 async def autotrader_start(req: AutotraderStartRequest):
-    valid_assets = [a for a in req.assets if a in TRADEABLE]
-    if not valid_assets:
+    picks = bool(req.picks) and req.pipeline_version >= 3
+    valid_assets = [a for a in req.assets if a in TRADEABLE and not (picks and a in picker.LISTED)]      # the stocks all stand in the line already
+    if not valid_assets and not picks:
         return {"ok": False, "error": f"No valid assets. Choose from: {TRADEABLE}"}
     # Supersede any existing loop(s): bump the generation so stale loops self-exit.
     # (The old 1-second wait raced against multi-minute cycles -> twin loops.)
@@ -5032,6 +5057,7 @@ async def autotrader_start(req: AutotraderStartRequest):
     _autotrader['_wake_signal'] = False
     _autotrader['_wake_count'] = 0
     _autotrader['enabled'] = True
+    _autotrader['picks'] = picks
     _autotrader['assets'] = valid_assets
     _autotrader['interval_minutes'] = max(10, req.interval_minutes)
     _autotrader['trade_size'] = max(0, req.trade_size)
@@ -5063,8 +5089,8 @@ async def autotrader_start(req: AutotraderStartRequest):
     _autotrader['_mtm_peak'] = engine._equity
     _autotrader['_mtm_pause_until'] = 0
     # Orphan cleanup: close any carried-over positions for assets no longer selected
-    for _p in list(engine.positions.values()):
-        if _p.status == 'open' and _p.asset not in valid_assets:
+    for _p in _ai_trades(engine):
+        if _p.asset not in valid_assets:
             try:
                 _r = await fetch_current_price(_p.asset)
                 await engine.close_position(_p.id, _r.get('price', 0) or _p.entry_price, 'orphan_cleanup')
@@ -5074,16 +5100,18 @@ async def autotrader_start(req: AutotraderStartRequest):
                 pass
     save_bot_state()  # checkpoint the fresh run immediately
     asyncio.create_task(_autotrader_loop())
+    picker.wake()
     from telegram_bot import send_message
     size_label = f"${_autotrader['trade_size']:.0f}/trade" if _autotrader['trade_size'] > 0 else "Auto (Kelly)"
     asyncio.create_task(send_message(
-        f"AUTOTRADER STARTED\nAssets: {', '.join(valid_assets)}\n"
+        f"AUTOTRADER STARTED\n" + ("Picks: up to 5 up and 5 down out of about 480 funds and stocks\n" if picks else '')
+        + (f"Assets: {', '.join(valid_assets)}\nTrade size: {size_label}\n" if valid_assets else '') +
         f"Interval: every {_autotrader['interval_minutes']} min\n"
         f"Mode: {'PAPER' if engine.paper_mode else 'LIVE'}\n"
-        f"Starting equity: ${engine._equity:,.2f}\nTrade size: {size_label}"
+        f"Starting equity: ${engine._equity:,.2f}"
     ))
     return {
-        "ok": True, "assets": valid_assets,
+        "ok": True, "assets": valid_assets, "picks": picks,
         "interval_minutes": _autotrader['interval_minutes'],
         "trade_size": _autotrader['trade_size'],
         "starting_equity": _autotrader['starting_equity'],
@@ -5112,6 +5140,10 @@ async def autotrader_stop():
             "total_cycles": _autotrader['total_cycles']}
 
 
+async def _sell_v35(pos, price: float, why: str) -> dict:
+    return await picker.close(_PickHands, pos, price, why) if pos.kind == 'pick' else await get_trading_engine().close_position(pos.id, price, why)
+
+
 @app.post("/autotrader/cashout")
 async def autotrader_cashout():
     _autotrader['enabled'] = False
@@ -5123,10 +5155,9 @@ async def autotrader_cashout():
         if pos.status != 'open':
             continue
         try:
-            result = await fetch_current_price(pos.asset)
-            price = result.get('price', 0)
+            price = await _price_of(pos)
             if price:
-                close_result = await engine.close_position(pos.id, price, 'cashout')
+                close_result = await _sell_v35(pos, price, 'cashout')
                 pnl = close_result.get('pnl', 0)
                 total_pnl += pnl
                 closed.append({'asset': pos.asset, 'direction': pos.direction,
@@ -5151,8 +5182,7 @@ async def autotrader_cashout_winners():
         if pos.status != 'open':
             continue
         try:
-            result = await fetch_current_price(pos.asset)
-            price = result.get('price', 0)
+            price = await _price_of(pos)
             if not price:
                 continue
             if pos.direction == 'BUY':
@@ -5160,7 +5190,7 @@ async def autotrader_cashout_winners():
             else:
                 pnl_pct = (pos.entry_price - price) / pos.entry_price * 100
             if pnl_pct > 0:
-                close_result = await engine.close_position(pos.id, price, 'cashout_winners')
+                close_result = await _sell_v35(pos, price, 'cashout_winners')
                 pnl = close_result.get('pnl', 0)
                 total_pnl += pnl
                 closed.append({'asset': pos.asset, 'direction': pos.direction,
@@ -5906,19 +5936,37 @@ async def night_stop():
     return {"ok": True, "open": len(night_bot.S['night']) + len(night_bot.S['day'])}
 
 
-_night_look = {'t': 0, 'job': None}
+_dry_looks = {}      # name -> (time, job)
+
+
+async def _dry_look(name: str, read):
+    """A look without trading, at most once in 10 minutes."""
+    t, job = _dry_looks.get(name, (0, None))
+    if not job or time.time() - t > 600:
+        job = asyncio.create_task(read())
+        _dry_looks[name] = (time.time(), job)
+    try:
+        return await asyncio.shield(job)
+    except Exception as e:
+        _dry_looks.pop(name, None)
+        return {"error": str(e)[:200]}
 
 
 @app.get("/night/look")
 async def night_look():
-    """What the Night & Day bot would buy with the last prices. Buys nothing. Read at most once in 10 minutes."""
-    if not _night_look['job'] or time.time() - _night_look['t'] > 600:
-        _night_look.update(t=time.time(), job=asyncio.create_task(night_bot.look()))
-    try:
-        return await asyncio.shield(_night_look['job'])
-    except Exception as e:
-        _night_look['job'] = None
-        return {"error": str(e)[:200]}
+    """What the Night & Day bot would buy with the last prices. Buys nothing."""
+    return await _dry_look('night', night_bot.look)
+
+
+@app.get("/picks/status")
+async def picks_status():
+    return {"on": _picks_on(), **picker.status(get_trading_engine())}
+
+
+@app.get("/picks/look")
+async def picks_look():
+    """What V3.5 would pick with the prices of now. Buys nothing and asks no AI."""
+    return await _dry_look('picks', picker.dry)
 
 
 @app.get("/exam")
@@ -5954,14 +6002,52 @@ async def exam_calls(request: Request):
 
 # ── AUTO: one switch for the whole trading day, and Claude trading next to V3.5 ──
 
+class _PickHands:
+    """What picker.py may do with V3.5's book."""
+    engine = staticmethod(get_trading_engine)
+    save = staticmethod(save_bot_state)
+
+    @staticmethod
+    def on() -> bool:
+        return _picks_on() and time.time() >= (_autotrader.get('_mtm_pause_until') or 0)
+
+    @staticmethod
+    def ai() -> tuple:
+        from config import DEEPSEEK_API_KEY
+        return _autotrader.get('ai_mode', 'efficient'), DEEPSEEK_API_KEY or ''
+
+    @staticmethod
+    def opened(p, why: dict):
+        _autotrader['trades_opened'] += 1
+        forensic_log.log_trade_open(p.asset, p.direction, p.entry_price, p.size, p.stop_loss, 0, 0, f"pick_look_{why['look']}", autopsy={'pick': why})
+
+    @staticmethod
+    def closed(p, why: str):
+        _autotrader['trades_closed'] += 1
+        forensic_log.log_trade_close(p.asset, p.direction, p.entry_price, p.exit_price, p.pnl, why, hold_seconds=p.exit_time - p.entry_time, was_correct=p.pnl > 0)
+
+    @staticmethod
+    def looked(k: int, sold: list, opened: list, names: int):
+        from telegram_bot import send_message
+        if sold or opened or not k:
+            say = lambda p: f"{p.asset} ({pick_news.bet(p.asset, picker.side_of(p), picker.about(p.asset))})"
+            asyncio.create_task(send_message(f"V3.5 PICKS out of {names} funds and stocks\nNew: {', '.join(map(say, opened)) or 'nothing good enough'}" + (f"\nSwapped out: {', '.join(a for _, a in sold)}" if sold else '')))
+
+    @staticmethod
+    def ended(day: dict):
+        from telegram_bot import send_message
+        if day['trades']:
+            asyncio.create_task(send_message(f"V3.5 PICKS, day over: won {day['won']} of {day['trades']}, ${day['usd']:+,.0f} after costs"))
+
+
 class _Hands:
     """What auto.py may do."""
     @staticmethod
     async def money():
         engine, v35 = get_trading_engine(), 0.0
         for p in [p for p in engine.positions.values() if p.status == 'open']:
-            px = float((await fetch_current_price(p.asset))['price'])
-            v35 += p.size * ((px / p.entry_price - 1) * (1 if p.direction == 'BUY' else -1) - _tengine.cost_bps(p.asset) / 1e4)
+            px = await _price_of(p) or p.entry_price
+            v35 += p.size * ((px / p.entry_price - 1) * (1 if p.direction == 'BUY' else -1) - (p.fee_bps or _tengine.cost_bps(p.asset)) / 1e4)
         return {'v35': engine._equity + v35, 'claude': claude_bot.worth(), 'night': night_bot.status()['cash_out_now'], 'dip': dip_bot.status()['cash_out_now']}
 
     @staticmethod
@@ -5971,8 +6057,8 @@ class _Hands:
                 b.start()
         claude_bot.start(day)
         if not _autotrader['enabled']:
-            r = await autotrader_start(AutotraderStartRequest(
-                assets=_autotrader['assets'] or ['BTC', 'SPY', 'NVDA', 'XOM'], interval_minutes=30, trade_size=_autotrader['trade_size'] or 10000, starting_equity=get_trading_engine()._equity,
+            r = await autotrader_start(AutotraderStartRequest(          # the picks only: coins trade day and night and have their own bot
+                assets=[], interval_minutes=30, trade_size=_autotrader['trade_size'] or 10000, starting_equity=get_trading_engine()._equity,
                 hard_stop_pct=5, pipeline_version=3, force_trade=True, ai_mode='efficient'))
             if not r.get('ok'):
                 raise RuntimeError(r.get('error'))
@@ -6019,8 +6105,28 @@ async def claude_status():
 async def claude_brief():
     if not claude_bot.S['enabled']:
         return {"enabled": False, "say": "Switched off or market closed. Do nothing."}
-    assets = list(dict.fromkeys([*_autotrader['assets'], *claude_bot.S['positions']]))[:12]
-    return await claude_bot.brief(assets, await exam.brief(fetch_candles, fetch_asset_news, assets), fetch_candles)
+    assets = list(dict.fromkeys([*claude_bot.S['positions'], *_claude_assets()]))[:16]
+    out = await claude_bot.brief(assets, await exam.brief(fetch_candles, _claude_news, assets), fetch_candles, picker.terms)
+    for r in out['assets']:
+        if r['asset'] in picker.S['what']:
+            r['what'] = picker.explain(r['asset'])
+    return out
+
+
+def _claude_assets() -> list:
+    """What Claude may trade: V3.5's coins and the best candidates of V3.5's last look, both ends of the line mixed. It is not told which end a name came from."""
+    return [*_autotrader['assets'], *(picker.names_for_claude() if _picks_on() else [])]
+
+
+async def _claude_price(asset: str) -> dict:
+    """The price of now. Funds and stocks from the line: read the same way as V3.5's picks."""
+    x = (await picker.live([asset])).get(asset) if asset in picker.S['what'] else None
+    return {'price': x['price']} if x else await fetch_current_price(asset)
+
+
+async def _claude_news(asset, name, kind):
+    """News about the thing a fund follows, not about the fund."""
+    return await pick_news.headlines(asset, picker.about(asset), 8) if asset in picker.S['what'] else await fetch_asset_news(asset, name, kind)
 
 
 @app.post("/claude/trade")
@@ -6033,7 +6139,7 @@ async def claude_trade(request: Request):
     body = await request.json()
     if not isinstance(body, dict) or not isinstance(body.get('orders'), list) or not all(isinstance(c, dict) for c in body['orders']):
         raise HTTPException(400, 'expected {"note":"...","orders":[...]}')
-    return await claude_bot.trade(body['orders'], _autotrader['assets'], fetch_current_price, body.get('note', ''))
+    return await claude_bot.trade(body['orders'], _claude_assets(), _claude_price, body.get('note', ''), picker.terms)
 
 
 @app.get("/export/summary.txt")
@@ -6096,8 +6202,7 @@ async def autotrader_status():
     position_health = []
     for pos_data in open_positions:
         try:
-            result = await fetch_current_price(pos_data['asset'])
-            price = result.get('price', 0)
+            price = await _price_of(engine.positions[pos_data['id']])
         except Exception:
             price = 0
         if price and pos_data.get('entry_price'):
@@ -6138,6 +6243,7 @@ async def autotrader_status():
 
     return {
         "enabled": _autotrader['enabled'], "status": _autotrader['status'],
+        "picks_on": _picks_on(), "picks": picker.status(engine),
         "assets": _autotrader['assets'], "interval_minutes": _autotrader['interval_minutes'],
         "trade_size": _autotrader.get('trade_size', 0),
         "total_cycles": _autotrader['total_cycles'],
@@ -6172,7 +6278,7 @@ async def autotrader_status():
             "enabled": _autotrader.get('sentry_enabled', True),
             "wakes_this_interval": _autotrader.get('_wake_count', 0),
             "last_wake_reason": _autotrader.get('_wake_reason', ''),
-            "watching": len([p for p in engine.positions.values() if p.status == 'open']),
+            "watching": len(_ai_trades(engine)),
         },
         "force_trade": _autotrader.get('force_trade', True),
         "all_positions": engine.get_positions(),
@@ -6240,6 +6346,7 @@ async def autotrader_reset():
     engine.lifetime_pnl = 0.0
     engine._equity = _autotrader.get('starting_equity', 10000)
     engine._trade_log.clear()
+    picker.reset()
 
     _trade_lessons.clear()
     _asset_accuracy.clear()
