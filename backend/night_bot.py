@@ -374,7 +374,7 @@ async def charts(names: list, days: int = 400) -> dict:
     t = int(time.time())
     p = {'period1': t - days * 86400, 'period2': t + 86400, 'interval': '1d', 'events': 'split,div'}
     out, bad = await _many([(a, f'/v8/finance/chart/{a}', p, lambda d: read(d['chart']['result'][0])) for a in names])
-    S['last_error'] = f'could not read {", ".join(list(bad)[:3])}' + (f' and {len(bad) - 3} more' if len(bad) > 3 else '') if bad else ''
+    S['last_error'] = f'could not read {", ".join(list(bad)[:3])}' + (f' and {len(bad) - 3} more' if len(bad) > 3 else '') if len(bad) > len(names) * .02 else ''
     return {a: x for a, x in out.items() if x['days']}
 
 
