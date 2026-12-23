@@ -255,3 +255,10 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     night is -8.5% against -5.8%, and it lost to the simple split on the unseen months of 2026. Hedging the night with SPY or small stocks: worse in both periods.
     NOT BUILT BUT ALIVE: 42 standing against the crowd in coins (makes money alone in all five years, the Coin bot already knows most of it). 31 a waiting buy order one normal daily range
     under the close for the Dip bot: 2015-26 +0.79% a trade against +0.45%, 64.3% wins (I had asked for 65%), it fills only 15% of the signals.
+
+30. THE NEWS DESK WAS READING OLD NEWS (found and fixed 23 December 2026). Of the 20 headlines V3.5 gave its AI for NVDA, 1 was from the last day and 10 were over a month old; the WSJ feed is
+    stuck in January 2025, Reuters is dead, and the AI was never told a date. The same Fed stories came first for every asset. The AI filter also picked the wrong headline (counted from 1, asked from 0).
+    NOW: only dated headlines of the last 48 hours, own news first (14) and market news after (6), one story told by ten papers counts once, advice articles count little, whole words only.
+    The AI sees how old each story is, how many papers told it and how far the price already went since. One AI call less per reading. Claude's daily brief shows the same news, and Claude's
+    daily call is a voter in backend/votes.py that has to earn its power like the others.
+    NOT PROVEN YET that this makes better trades: the old news desk was right in 58% of 103 calls, too few to count. The new one is marked from zero. Test: research/test_news.py.

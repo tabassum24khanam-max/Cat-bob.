@@ -6,7 +6,10 @@ import asyncio
 import httpx
 import json
 import re
+import calendar
+import time
 from datetime import datetime, timezone
+from urllib.parse import quote_plus
 from typing import Optional, Dict, List, Any
 import feedparser
 
@@ -14,44 +17,53 @@ from config import DEEPSEEK_MODEL_FAST, DEEPSEEK_CHAT_URL
 from prompt_layout import CACHE_FIRST
 
 
+def _google(q: str, days: int) -> str:
+    return f'https://news.google.com/rss/search?q={quote_plus(q)}+when:{days}d&hl=en-US&gl=US&ceid=US:en'
+
+
+# Every feed here was checked on 23 Dec 2026. Thrown out: WSJ (stuck in January 2025), Reuters (dead), Blockworks (a year old), and every
+# Google search without a date limit (half of its headlines were more than a month old).
 FEEDS = {
     'crypto': [
         {'url': 'https://cointelegraph.com/rss', 'tier': 0.6, 'name': 'CoinTelegraph'},
         {'url': 'https://coindesk.com/arc/outboundfeeds/rss/', 'tier': 0.6, 'name': 'CoinDesk'},
         {'url': 'https://decrypt.co/feed', 'tier': 0.6, 'name': 'Decrypt'},
-        {'url': 'https://blockworks.co/feed', 'tier': 0.7, 'name': 'Blockworks'},
-    ],
-    'stock': [
-        {'url': 'https://feeds.a.dj.com/rss/RSSMarketsMain.xml', 'tier': 0.8, 'name': 'WSJ'},
-        {'url': 'https://feeds.reuters.com/reuters/businessNews', 'tier': 0.8, 'name': 'Reuters'},
-    ],
-    'macro': [
-        {'url': 'https://feeds.a.dj.com/rss/RSSMarketsMain.xml', 'tier': 0.8, 'name': 'WSJ'},
-        {'url': 'https://feeds.reuters.com/reuters/businessNews', 'tier': 0.8, 'name': 'Reuters'},
     ],
     'universal': [
-        {'url': 'https://news.google.com/rss/search?q=Federal+Reserve+FOMC+rates&hl=en-US&gl=US', 'tier': 1.0, 'name': 'FedWatch'},
-        {'url': 'https://news.google.com/rss/search?q=CPI+inflation+PCE+employment&hl=en-US&gl=US', 'tier': 0.9, 'name': 'EconData'},
+        {'url': _google('Federal Reserve interest rates', 2), 'tier': 0.8, 'name': 'Fed'},
+        {'url': _google('inflation OR jobs report OR tariffs stock market', 2), 'tier': 0.7, 'name': 'Economy'},
     ]
 }
+MAX_AGE_H = 48                    # older than this is not news
+OWN, MARKET = 14, 6               # at most this many headlines about the asset itself, and about the whole market
+SEARCH = {'SPY': '"S&P 500" OR "Wall Street" stocks', 'GC=F': 'gold price', 'SI=F': 'silver price', 'CL=F': 'oil price OPEC', 'V': 'Visa Inc stock', 'T': 'AT&T stock'}
+# other words that mean this asset (small letters)
+ALSO = {'SPY': ['s&p 500', 's&p', 'wall street', 'stock market', 'stocks'], 'GC=F': ['gold'], 'SI=F': ['silver'], 'CL=F': ['oil', 'crude', 'opec', 'wti', 'brent'],
+        'GOOGL': ['google', 'alphabet'], 'META': ['meta', 'facebook', 'instagram'], 'MSTR': ['microstrategy', 'strategy inc', 'saylor'], 'RTX': ['raytheon', 'rtx'],
+        'XOM': ['exxon', 'exxonmobil'], 'SMCI': ['super micro', 'supermicro'], 'ETH': ['ethereum', 'ether'], 'BTC': ['bitcoin'], 'JPM': ['jpmorgan', 'jp morgan'], 'LMT': ['lockheed']}
+# titles that explain, advise or guess: they are written after the move and do not make one
+CHATTER = re.compile(r"\?|\b(should you|is it time|here'?s (why|how|what)|how to|what to (know|expect|watch)|price prediction|forecast|could|might|may|if you'?d|motley|best .* stocks|"
+                     r"top \d+|reasons|explained|history|vs\.?|millionaire|retire(ment)?|dividend stocks?)\b", re.I)
 
 
 # Simple rule-based sentiment scorer (fallback when FinBERT not available)
-BULLISH_WORDS = {'bullish', 'surge', 'rally', 'gain', 'soar', 'jump', 'rise', 'buy', 'bull',
-                  'upgrade', 'beat', 'exceed', 'strong', 'positive', 'growth', 'up', 'high',
-                  'record', 'boost', 'recover', 'breakout', 'approval'}
-BEARISH_WORDS = {'bearish', 'drop', 'fall', 'crash', 'decline', 'sell', 'bear', 'down',
-                  'downgrade', 'miss', 'weak', 'negative', 'loss', 'low', 'cut', 'ban',
-                  'sanction', 'warn', 'risk', 'concern', 'plunge', 'tumble', 'fear'}
+BULLISH_WORDS = ('bullish', 'surge', 'rally', 'rallies', 'gain', 'soar', 'jump', 'rise', 'climb', 'upgrade', 'beat', 'exceed', 'strong', 'positive', 'growth',
+                 'boost', 'recover', 'breakout', 'approval', 'approve', 'rebound', 'outperform')
+BEARISH_WORDS = ('bearish', 'drop', 'fall', 'crash', 'decline', 'downgrade', 'miss', 'weak', 'negative', 'loss', 'ban', 'sanction', 'warn', 'plunge', 'tumble',
+                 'fear', 'slump', 'slide', 'sink', 'selloff', 'sell-off', 'lawsuit', 'hack', 'bankruptcy', 'recall')
+
+
+def _words(words) -> re.Pattern:
+    """Whole words with their endings: 'rise' also finds rises, risen, rising; 'sec' no longer finds second, 'ban' no longer finds bank."""
+    return re.compile(r'\b(?:' + '|'.join(re.escape(w[:-1]) + '(?:e|es|ed|en|ing)' if w.endswith('e') else re.escape(w) + '(?:s|es|ed|ing|ning|ped|ping)?' for w in words) + r')\b', re.I)
+
+
+_BULL, _BEAR = _words(BULLISH_WORDS), _words(BEARISH_WORDS)
+
 
 def rule_based_sentiment(text: str) -> float:
-    words = set(text.lower().split())
-    bull = len(words & BULLISH_WORDS)
-    bear = len(words & BEARISH_WORDS)
-    total = bull + bear
-    if total == 0:
-        return 0.0
-    return (bull - bear) / total
+    bull, bear = len(set(x.lower() for x in _BULL.findall(text))), len(set(x.lower() for x in _BEAR.findall(text)))
+    return (bull - bear) / (bull + bear) if bull + bear else 0.0
 
 
 # Try to use FinBERT for proper financial NLP
@@ -98,16 +110,18 @@ def finbert_active() -> bool:
 # Impact scoring heuristics
 IMPACT_KEYWORDS = {
     'high': ['fed', 'fomc', 'sec', 'cftc', 'ban', 'regulation', 'earnings', 'cpi', 'inflation',
-             'sanctions', 'opec', 'iran', 'war', 'bankruptcy', 'hack', 'exploit'],
-    'medium': ['analyst', 'upgrade', 'downgrade', 'partnership', 'launch', 'acquisition'],
+             'sanction', 'opec', 'iran', 'war', 'bankruptcy', 'hack', 'exploit', 'tariff', 'export', 'guidance', 'recall', 'lawsuit', 'merger', 'acquire', 'plunge', 'soar', 'surge', 'crash'],
+    'medium': ['analyst', 'upgrade', 'downgrade', 'partnership', 'launch', 'acquisition', 'contract', 'deal', 'order', 'approval', 'price target'],
     'low': ['price', 'market', 'trading', 'investor', 'crypto']
 }
 
+_IMPACT = {k: _words(v) for k, v in IMPACT_KEYWORDS.items()}
+
+
 def score_impact(headline: str) -> float:
-    h = headline.lower()
-    if any(w in h for w in IMPACT_KEYWORDS['high']): return 0.8
-    if any(w in h for w in IMPACT_KEYWORDS['medium']): return 0.5
-    return 0.3
+    if CHATTER.search(headline):
+        return 0.2
+    return 0.8 if _IMPACT['high'].search(headline) else 0.5 if _IMPACT['medium'].search(headline) else 0.3
 
 
 CATEGORY_KEYWORDS = {
@@ -118,102 +132,114 @@ CATEGORY_KEYWORDS = {
     'sentiment': ['fear', 'greed', 'bullish', 'bearish', 'retail', 'whale', 'institutional'],
 }
 
+_CATEGORY = {k: _words(v) for k, v in CATEGORY_KEYWORDS.items()}
+
+
 def classify_category(headline: str) -> str:
-    h = headline.lower()
-    for cat, keywords in CATEGORY_KEYWORDS.items():
-        if any(w in h for w in keywords):
+    for cat, words in _CATEGORY.items():
+        if words.search(headline):
             return cat
     return 'general'
 
 
 async def fetch_feed(session: httpx.AsyncClient, feed_info: dict) -> list:
-    """Fetch a single RSS feed and return list of articles."""
+    """One feed: only headlines with a date that are really new."""
     try:
         resp = await session.get(feed_info['url'], timeout=8.0, follow_redirects=True)
         if resp.status_code != 200:
             return []
-        parsed = feedparser.parse(resp.text)
-        articles = []
-        for entry in parsed.entries[:8]:
-            headline = entry.get('title', '').strip()
-            if len(headline) < 15:
+        now, articles = time.time(), []
+        for entry in feedparser.parse(resp.text).entries:
+            headline, when = entry.get('title', '').strip(), entry.get('published_parsed')
+            if len(headline) < 15 or not when:
                 continue
-            articles.append({
-                'headline': headline,
-                'source': feed_info['name'],
-                'tier': feed_info['tier'],
-                'sentiment': score_sentiment(headline),
-                'impact': score_impact(headline),
-                'category': classify_category(headline),
-            })
+            ts = min(calendar.timegm(when), now)
+            if now - ts > MAX_AGE_H * 3600:
+                continue
+            source = feed_info['name']
+            if 'news.google' in feed_info['url'] and ' - ' in headline:      # Google puts the paper behind the title
+                headline, source = headline.rsplit(' - ', 1)
+            articles.append({'headline': headline, 'source': source[:30], 'tier': feed_info['tier'], 'ts': int(ts), 'sentiment': score_sentiment(headline),
+                             'impact': score_impact(headline), 'category': classify_category(headline)})
         return articles
     except Exception:
         return []
 
 
+def about(headline: str, asset: str, asset_name: str) -> bool:
+    """Is this headline about the asset itself?"""
+    name = re.sub(r'\b(inc|corp|technologies|futures|etf)\b\.?', '', asset_name, flags=re.I).strip().lower()
+    if any(re.search(r'(?<!\w)' + re.escape(w) + r'(?!\w)', headline.lower()) for w in ALSO.get(asset, [name])):
+        return True
+    return bool(re.search(r'\b' + re.escape(asset) + r'\b' if len(asset) > 2 else r'[(:]\s?' + re.escape(asset) + r'\)', headline))
+
+
+# news that moves everything, not just some other company
+BROAD = re.compile(r'\b(markets?|wall street|s&p|nasdaq|dow|futures|fed|fomc|rates?|inflation|cpi|pce|jobs|payrolls?|unemployment|gdp|recession|treasur\w+|yields?|dollar|tariffs?|oil|opec|war|economy)\b', re.I)
+BROAD_COIN = re.compile(BROAD.pattern + r'|\b(crypto\w*|coins?|tokens?|stablecoins?|etfs?|sec|binance|coinbase|tether)\b', re.I)
+_SMALL = set('the a an of to in on for and or as at by is are its it with after from over new says say amid stock stocks shares price inc'.split())
+
+
+def merge_same(articles: list) -> list:
+    """The same story told by ten papers is one story. The first one counts, `papers` says how many told it."""
+    out = []
+    for a in sorted(articles, key=lambda a: a['ts']):
+        w = set(re.findall(r'[a-z0-9$%.]+', a['headline'].lower())) - _SMALL
+        for b in out:
+            if len(w & b['_w']) >= .55 * min(len(w), len(b['_w'])) and len(w & b['_w']) >= 3:
+                b['papers'] += 1
+                b['tier'] = max(b['tier'], a['tier'])
+                break
+        else:
+            out.append({**a, 'papers': 1, '_w': w})
+    for a in out:
+        del a['_w']
+    return out
+
+
 async def fetch_asset_news(asset: str, asset_name: str, asset_type: str) -> list:
-    """Fetch news from all relevant sources for an asset."""
-    is_crypto = asset_type == 'crypto'
-    
-    feed_list = []
-    feed_list.extend(FEEDS.get(asset_type, FEEDS['stock']))
-    feed_list.extend(FEEDS['universal'])
-    
-    # Asset-specific Google News feeds
-    encoded = asset_name.replace(' ', '+')
-    feed_list.append({
-        'url': f'https://news.google.com/rss/search?q={encoded}+price+market&hl=en-US&gl=US',
-        'tier': 0.5, 'name': 'GoogleNews-Asset'
-    })
-    if is_crypto:
-        feed_list.append({
-            'url': 'https://news.google.com/rss/search?q=Bitcoin+crypto+regulation+SEC&hl=en-US&gl=US',
-            'tier': 0.6, 'name': 'GoogleNews-Crypto'
-        })
-        feed_list.append({
-            'url': 'https://news.google.com/rss/search?q=crypto+macro+interest+rates+liquidity&hl=en-US&gl=US',
-            'tier': 0.5, 'name': 'GoogleNews-CryptoMacro'
-        })
-        feed_list.append({
-            'url': f'https://news.google.com/rss/search?q={encoded}+whale+sentiment+social&hl=en-US&gl=US',
-            'tier': 0.3, 'name': 'GoogleNews-Social'
-        })
-    elif asset_type == 'macro':
-        # Oil/Gold/Commodities — geopolitical feeds
-        feed_list.append({
-            'url': 'https://news.google.com/rss/search?q=OPEC+Iran+oil+supply+geopolitical&hl=en-US&gl=US',
-            'tier': 0.7, 'name': 'GoogleNews-Geopolitical'
-        })
-        feed_list.append({
-            'url': f'https://news.google.com/rss/search?q={encoded}+supply+demand+inventory&hl=en-US&gl=US',
-            'tier': 0.6, 'name': 'GoogleNews-Commodity'
-        })
-    else:
-        feed_list.append({
-            'url': f'https://news.google.com/rss/search?q={asset}+earnings+analyst+insider&hl=en-US&gl=US',
-            'tier': 0.7, 'name': 'GoogleNews-Stock'
-        })
-        feed_list.append({
-            'url': f'https://news.google.com/rss/search?q={asset}+unusual+options+activity+upgrade&hl=en-US&gl=US',
-            'tier': 0.6, 'name': 'GoogleNews-StockFlow'
-        })
+    """The news of the last 48 hours: first the stories about this asset itself, then a few about the whole market. No AI, free."""
+    yahoo = asset if asset_type != 'crypto' else f'{asset}-USD'
+    own = [{'url': f'https://feeds.finance.yahoo.com/rss/2.0/headline?s={quote_plus(yahoo)}&region=US&lang=en-US', 'tier': 0.7, 'name': 'Yahoo Finance'},
+           {'url': _google(SEARCH.get(asset, f'"{asset_name}"' + (' stock' if asset_type == 'stock' else '')), 1 if asset_type == 'crypto' else 2), 'tier': 0.6, 'name': 'Google News'}]
+    async with httpx.AsyncClient(headers={'User-Agent': 'Mozilla/5.0'}) as client:
+        got = await asyncio.gather(*[fetch_feed(client, f) for f in own + FEEDS.get(asset_type, []) + FEEDS['universal']], return_exceptions=True)
+    now, stories = time.time(), merge_same([a for g in got if isinstance(g, list) for a in g])
+    for a in stories:
+        a['own'] = about(a['headline'], asset, asset_name)
+        # new, told by many, about something that moves prices
+        a['weight'] = round(a['impact'] * a['tier'] * .5 ** ((now - a['ts']) / 86400) * (1 + min(a['papers'] - 1, 5) * .2), 4)
+    stories.sort(key=lambda a: -a['weight'])
+    broad = BROAD_COIN if asset_type == 'crypto' else BROAD
+    return [a for a in stories if a['own']][:OWN] + [a for a in stories if not a['own'] and a['impact'] >= .5 and broad.search(a['headline'])][:MARKET]
 
-    async with httpx.AsyncClient() as client:
-        tasks = [fetch_feed(client, f) for f in feed_list]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
 
-    articles = []
-    seen = set()
-    for result in results:
-        if isinstance(result, list):
-            for a in result:
-                if a['headline'] not in seen:
-                    seen.add(a['headline'])
-                    articles.append(a)
+def add_moves(articles: list, candles: list) -> str:
+    """How far the price already went since each headline came out: the AI has to know what is still new to the market.
+    Gives back one line about the last day and the last five days."""
+    bars = sorted((float(c['time']) / (1000 if float(c['time']) > 1e11 else 1), float(c['close'])) for c in candles or [] if c.get('time') and c.get('close'))
+    if not bars:
+        return ''
+    end, now = bars[-1]
+    for a in articles:
+        before = [p for t, p in bars if t <= a.get('ts', 0)]
+        if a.get('ts', 0) > end + 3600:                  # no trade since then: a price that stands still says nothing
+            a['closed'] = True
+        elif before:
+            a['since'] = round((now / before[-1] - 1) * 100, 2)
+    days = {}
+    for t, p in bars:
+        days[time.strftime('%Y-%m-%d', time.gmtime(t))] = p
+    d = list(days.values())
+    return f'PRICE SO FAR: {now:g}' + (f', {(now / d[-2] - 1) * 100:+.1f}% against the day before' if len(d) > 1 else '') + (f', {(now / d[-6] - 1) * 100:+.1f}% in 5 days' if len(d) > 5 else '')
 
-    # Sort by tier * impact descending
-    articles.sort(key=lambda a: a['tier'] * a['impact'], reverse=True)
-    return articles[:30]
+
+def line(a: dict) -> str:
+    """One headline as the AI sees it."""
+    h = (time.time() - a['ts']) / 3600 if a.get('ts') else None
+    bits = [a['source']] + ([f'{h:.0f}h ago' if h >= 1 else f'{h * 60:.0f} min ago'] if h is not None else []) + ([f"{a['papers']} papers"] if a.get('papers', 1) > 1 else []) \
+        + (['market closed since'] if a.get('closed') else [f"price {a['since']:+.1f}% since"] if a.get('since') is not None else [])
+    return f"- [{' | '.join(bits)}] {a['headline']}"
 
 
 async def filter_headlines_ai(articles: list, asset: str, asset_name: str,
@@ -223,7 +249,7 @@ async def filter_headlines_ai(articles: list, asset: str, asset_name: str,
         return articles
 
     headlines_text = "\n".join(
-        f"{i+1}. [{a['source']}|tier{a['tier']}] {a['headline']}"
+        f"{i}. [{a['source']}|tier{a['tier']}] {a['headline']}"
         for i, a in enumerate(articles)
     )
 
@@ -268,7 +294,7 @@ Headlines:
                 m = re.search(r'\[[\d,\s]+\]', text)
                 if m:
                     indices = json.loads(m.group())
-                    return [articles[i] for i in indices if i < len(articles)][:keep]
+                    return [articles[i] for i in dict.fromkeys(indices) if i < len(articles)][:keep]
     except:
         pass
 
@@ -283,14 +309,15 @@ async def run_news_agent(asset: str, asset_name: str, asset_type: str,
                           db_sentiment: dict = None,
                           quant_brief: str = '', version: int = 2,
                           smart_money_ctx: str = '',
-                          breaking_context: str = '') -> dict:
+                          breaking_context: str = '', price_line: str = '') -> dict:
     """Call DeepSeek V3 News Agent with full context."""
 
     # Aggregate article metrics
     avg_sentiment = sum(a['sentiment'] for a in articles) / len(articles) if articles else 0
     avg_impact = sum(a['impact'] for a in articles) / len(articles) if articles else 0
     max_headlines = 20 if version >= 3 else 8
-    headlines_str = "\n".join(f"- [{a['source']}] {a['headline']}" for a in articles[:max_headlines])
+    own, rest = [line(a) for a in articles[:max_headlines] if a.get('own', True)], [line(a) for a in articles[:max_headlines] if not a.get('own', True)]
+    headlines_str = '\n'.join(([price_line] if price_line else []) + [f'ABOUT {asset}:'] + (own or ['- nothing new in the last 48 hours']) + (['THE WHOLE MARKET:'] + rest if rest else []))
 
     # Build sentiment history context from database
     db_ctx = ""
@@ -348,7 +375,7 @@ YOUR METHOD — do this in order:
 1. TRIAGE. Sort every headline into MARKET-MOVING vs NOISE. Noise = old news, opinion pieces, "could/may/might" speculation, anything already priced in, anything not specific to {asset} or its direct drivers. Be ruthless — most headlines are noise.
 2. FIND THE DOMINANT CATALYST. Of what survives, name the ONE event most likely to drive price in the next {horizon}h. If there is genuinely nothing market-moving, say so — "no catalyst" is a valid, honest answer and better than inventing one.
 3. THINK IN CHAINS, NOT LABELS. Trace the consequence: tariff → container volumes fall → shipping down, domestic steel up. Insider sold big with no coverage yet? The news is COMING — that is the signal. Second-order effects are where the money is.
-4. IS IT PRICED IN? A known, expected event that already moved the price is NOT tradeable. Only SURPRISE moves markets. Judge surprise vs expectation.
+4. IS IT PRICED IN? A known, expected event that already moved the price is NOT tradeable. Only SURPRISE moves markets. Judge surprise vs expectation. Each headline shows how old it is and how far the price already went since then ("price +2.1% since"): good news with the price already far up is mostly used up; fresh news with the price still flat is not. "market closed since" means nobody could trade on it yet; look at PRICE SO FAR for what already happened before.
 5. SIZE IT. Estimate how far this catalyst moves price and in which direction over the horizon. Be specific, be honest — a weak catalyst is a small number.
 
 RULES:
@@ -368,7 +395,7 @@ YOUR METHOD — do this in order:
 1. TRIAGE. Sort every headline into MARKET-MOVING vs NOISE. Noise = old news, opinion pieces, "could/may/might" speculation, anything already priced in, anything not specific to the asset or its direct drivers. Be ruthless — most headlines are noise.
 2. FIND THE DOMINANT CATALYST. Of what survives, name the ONE event most likely to drive price over the horizon. If there is genuinely nothing market-moving, say so — "no catalyst" is a valid, honest answer and better than inventing one.
 3. THINK IN CHAINS, NOT LABELS. Trace the consequence: tariff → container volumes fall → shipping down, domestic steel up. Insider sold big with no coverage yet? The news is COMING — that is the signal. Second-order effects are where the money is.
-4. IS IT PRICED IN? A known, expected event that already moved the price is NOT tradeable. Only SURPRISE moves markets. Judge surprise vs expectation.
+4. IS IT PRICED IN? A known, expected event that already moved the price is NOT tradeable. Only SURPRISE moves markets. Judge surprise vs expectation. Each headline shows how old it is and how far the price already went since then ("price +2.1% since"): good news with the price already far up is mostly used up; fresh news with the price still flat is not. "market closed since" means nobody could trade on it yet; look at PRICE SO FAR for what already happened before.
 5. SIZE IT. Estimate how far this catalyst moves price and in which direction over the horizon. Be specific, be honest — a weak catalyst is a small number.
 
 RULES:

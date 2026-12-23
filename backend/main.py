@@ -24,7 +24,7 @@ from data_fetcher import fetch_candles, fetch_candles_before, fetch_macro, fetch
 from indicators import compute_indicators, monte_carlo
 from ml_engine import predict_ensemble, train_ensemble, bayesian_confidence, extract_features
 from agents.quant_agent import run_quant_agent, build_quant_prompt, build_quant_prompt_v3
-from agents.news_agent import fetch_asset_news, filter_headlines_ai, run_news_agent, finbert_active
+from agents.news_agent import fetch_asset_news, filter_headlines_ai, run_news_agent, finbert_active, add_moves
 from agents.decision_agent import run_decision_agent
 from sentiment import get_sentiment_snapshot
 from macro_engine import get_macro_context
@@ -2222,6 +2222,8 @@ async def _autotrader_loop():
 
                 # VOTING POWER (V3): every opinion is written down with this price, the market marks it a day later (votes.py)
                 said = votes.said(result) if pipe_version >= 3 else {}
+                if said and exam.claude_says(asset_name):
+                    said['claude'] = exam.claude_says(asset_name)      # Claude's own call of today sits at the same table and has to earn its power too
                 votes.note(asset_name, price, said)
 
                 # ── ADX, chop and PQS size rules: V2 only. On 107,750 old moments a high score was right as often as a low one (47-55%), so in V3
@@ -3251,7 +3253,7 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     _reuse_on = (llm_gate.MODE.get() in ('full', 'efficient') and version >= 3
                  and not getattr(req, 'breaking_context', None))
     _reuse_key = (req.asset, llm_gate.MODE.get())   # FULL and EFFICIENT never share a cached reading
-    _news_sig = hash(tuple(sorted(str(a.get('headline', '')) for a in articles)))
+    _news_sig = hash(tuple(sorted(str(a.get('headline', '')) for a in articles if a.get('own', True))))     # only news about this asset asks for a new reading
     _reuse = _news_reuse.get(_reuse_key) if _reuse_on else None
     if _reuse and _reuse['sig'] == _news_sig and time.time() - _reuse['ts'] < 6000:
         articles = _reuse['articles']
@@ -3427,13 +3429,14 @@ async def _run_prediction(req, worker, start_time, logs, slog):
     if _reused_news is not None:
         news_result = _reused_news
     else:
+        price_line = add_moves(articles, sorted((h1_candles or [])[:-1] + candles, key=lambda c: c.get('time') or 0))
         news_result = await run_news_agent(
             req.asset, ASSET_NAMES.get(req.asset, req.asset), asset_type,
             articles, macro_data, onchain_data, fg_data, {},
             req.horizon, req.api_key, req.ds_key, db_sentiment,
             quant_brief=quant_brief, version=version,
             smart_money_ctx=smi_ctx,
-            breaking_context=getattr(req, 'breaking_context', None) or '',
+            breaking_context=getattr(req, 'breaking_context', None) or '', price_line=price_line,
         )
         if (_reuse_on and news_result.get('sentiment') in ('bullish', 'bearish', 'neutral')
                 and news_result.get('reasoning') and 'error' not in str(news_result.get('reasoning', '')).lower()[:40]):
@@ -4089,7 +4092,8 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         # just its conclusion. Lets a post-mortem check the input, not just the output.
         "headlines_used": [
             {"source": a.get('source'), "headline": a.get('headline'),
-             "sentiment": round(a.get('sentiment', 0), 2), "impact": a.get('impact')}
+             "sentiment": round(a.get('sentiment', 0), 2), "impact": a.get('impact'), "ts": a.get('ts'), "about_asset": a.get('own'),
+             "papers": a.get('papers'), "price_since_pct": a.get('since')}
             for a in articles[:20]
         ],
         # What the news agent's macro/on-chain inputs actually were (VIX, DXY,
@@ -5905,7 +5909,7 @@ async def votes_report():
 
 @app.get("/exam/brief")
 async def exam_brief():
-    return await exam.brief(fetch_candles)
+    return await exam.brief(fetch_candles, fetch_asset_news)
 
 
 @app.post("/exam/calls")
