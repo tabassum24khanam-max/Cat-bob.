@@ -268,3 +268,14 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     POST /claude/trade), $10,000 a trade, 2% stop, nothing new after -2% in a day. The once-a-day UP/DOWN exam is paused: Bob found it useless. What Claude holds is the voter 'claude' in votes.py.
     FOUND ON THE WAY: Yahoo leaves the newest daily candle empty until the next open, so V3.5's day trend missed the last market day (NVDA "+0.2%", really -4.6%). Now built from hourly candles
     (data_fetcher.fill_days). Tests: research/test_auto.py. NOT PROVEN that Claude or V3.5 makes money: compare them in the ledger, boxes 'claude' and 'v35'.
+
+32. BOB'S HALF-HOUR RULE IN V3.5 (23 December 2026). His rule: at every check close and reopen in the direction the AI sees now. V3.5 did not even ask the AI while a trade was winning. Now it asks at every check:
+    same way = the trade stays and the half hour is written down as its own result (backend/rounds.py, GET /rounds); other way, with the profit above the fees = profit taken and turned around ('took_profit_flip').
+    A real close-and-reopen the same way gives the same money minus fees (about $300 a day for four assets at $10,000), so it is not done. Losing trades: as before (turn around at 60%+, or the stops).
+    NOT PROVEN to be better than holding winners: the Ghost Lab copies still hold them, so compare boxes v35 and v35_ghost_*, and exit_reason took_profit_flip in the ledger.
+
+33. WHAT V3.5'S AI IS REALLY TOLD (23 December 2026, prompts read with live data). Found: (a) the whole decision crashed when the pattern model had no measured accuracy yet or the news AI left out a field, so
+    the trade was skipped; (b) the normal Bitcoin funding fee (0.01%) was always reported as "longs are crowded" (percent against a limit meant for fractions); (c) the crypto fear index was told to the news AI for stocks;
+    (d) the judge never saw how far the price had moved. Fixed; added one fact for the judge: move against the day before and in 5 days, for the asset and for its whole market (SPY, or BTC for coins).
+    (e) the calendar of big US news days was empty (web page blocked) and read with wrong names; now from the free weekly file, and the judge is told what comes within 24 hours.
+    No more chart signals: 32 were tested and none beat luck.

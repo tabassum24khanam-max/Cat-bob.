@@ -47,6 +47,7 @@ import night_bot
 from us_calendar import closes_at
 import exam
 import claude_bot
+import rounds
 import auto
 import votes
 import export_pack
@@ -195,6 +196,7 @@ def _asset_tradeable_now(asset: str) -> tuple:
     return True, ''
 
 
+trade_ledger.on_close.append(rounds.closed)
 _tengine.MARKET_OPEN = lambda a: _asset_tradeable_now(a)[0]   # stops can only fill while the market is open
 
 
@@ -212,29 +214,13 @@ _news_reuse = {}   # asset -> {sig, ts, articles, result}  (EFFICIENT mode only)
 async def _efficient_skip_reason(asset: str, engine, pipe_version: int):
     """EFFICIENT mode only: a reason the AI call cannot change anything this
     cycle, or None. Each rule mirrors what the loop would do anyway:
-      - holding a winner (V3): the loop just prints HOLD WINNER and moves on
-        (the trailing stop manages the exit);
       - no position yet and the daily loss limit is hit / all slots are full:
         the loop would refuse to open anything."""
     import trading_engine as _te
     open_all = [p for p in engine.positions.values() if p.status == 'open']
     mine = [p for p in open_all if p.asset == asset]
     if mine:
-        if pipe_version < 3:
-            return None
-        pos = mine[0]
-        try:
-            price = (await fetch_current_price(asset)).get('price', 0)
-        except Exception:
-            return None
-        if not price:
-            return None
-        pnl_pct = (price - pos.entry_price) / pos.entry_price * 100
-        if pos.direction == 'SELL':
-            pnl_pct = -pnl_pct
-        if pnl_pct > breakeven_offset_pct(asset):
-            return f"holding a winner ({pnl_pct:+.2f}%), trailing stop manages the exit"
-        return None
+        return None          # the AI decides again at every check, also on a winner (Bob's rule, rounds.py)
     if engine.daily_pnl <= -(engine._equity * 0.05):
         return "daily loss limit hit, no new trades"
     if len(open_all) >= _te.MAX_POSITIONS:
@@ -1292,7 +1278,7 @@ async def _safe_refresh_calendar():
             n_earn = 0
         if n_macro or n_earn:
             print(f"📅 Calendar refreshed: {n_macro} macro events, {n_earn} earnings dates")
-        await asyncio.sleep(12 * 3600)
+        await asyncio.sleep(12 * 3600 if n_macro else 3600)      # the free file refuses too many reads: try again in an hour
 
 
 async def _safe_assign_cluster(asset: str, ind: dict) -> dict:
@@ -2418,6 +2404,17 @@ async def _autotrader_loop():
                         ))
                         cycle_summary.append(f"{asset_name}: CASHOUT +{pnl_pct:.1f}% → {direction}")
 
+                    elif pnl_pct > _tengine.cost_bps(asset_name) / 100 and direction in ('BUY', 'SELL') and direction != current_pos.direction:
+                        # WINNER, BUT THE AI NOW SEES IT TURN: take the profit (fees are covered) and turn around
+                        close_result = await engine.close_position(current_pos.id, price, 'took_profit_flip')
+                        won = close_result.get('pnl', 0)
+                        _autotrader['trades_closed'] += 1
+                        record_lesson(asset_name, current_pos.direction, current_pos.entry_price, price, won, 'took_profit_flip')
+                        forensic_log.log_trade_flip(asset_name, current_pos.direction, direction, current_pos.entry_price, price, won, 0, parent_id=cycle_id)
+                        forensic_log.log_trade_close(asset_name, current_pos.direction, current_pos.entry_price, price, won, 'took_profit_flip', hold_seconds=age_seconds, was_correct=won > 0, parent_id=cycle_id)
+                        asyncio.create_task(send_message(f"💰 TOOK PROFIT {asset_name}: {current_pos.direction} +{pnl_pct:.2f}% | ${won:+.2f} | Turning to {direction}"))
+                        cycle_summary.append(f"{asset_name}: TOOK PROFIT +{pnl_pct:.1f}% → {direction}")
+
                     elif pnl_pct > 0:
                         # V3 HOLD-LONG: don't bank a winner on the clock. The mechanical
                         # trailing stop (trading_engine.check_exit, checked every 30s,
@@ -2425,6 +2422,7 @@ async def _autotrader_loop():
                         # of an arbitrary 30-min tick. Thesis-flip/decaying-stop below
                         # still apply if the position turns red first.
                         print(f"  {asset_name}: HOLD WINNER {current_pos.direction} +{pnl_pct:.2f}% — trailing stop manages exit")
+                        rounds.note(current_pos.id, asset_name, current_pos.direction, current_pos.size, current_pos.entry_price, price, current_pos.entry_time, 'kept')
                         cycle_summary.append(f"{asset_name}: HOLD WINNER +{pnl_pct:.1f}% (trailing stop active)")
                         continue
 
@@ -2500,6 +2498,7 @@ async def _autotrader_loop():
 
                         else:
                             print(f"  {asset_name}: HOLD {current_pos.direction} {pnl_pct:+.2f}% (stop -{effective_stop:.1f}%, hard -{hard_stop_pct:.1f}%)")
+                            rounds.note(current_pos.id, asset_name, current_pos.direction, current_pos.size, current_pos.entry_price, price, current_pos.entry_time, 'kept')
                             cycle_summary.append(f"{asset_name}: HOLD {current_pos.direction} ({pnl_pct:+.1f}% loss)")
                             continue
 
@@ -3100,15 +3099,15 @@ def build_risk_evidence(asset: str, ind: dict, mtf_data: dict, macro_data: dict,
             ev.append(f"CMF {cmf:+.2f} — strong money {'inflow' if cmf > 0 else 'outflow'}")
         if is_crypto and onchain_data:
             funding = onchain_data.get('funding_rate', 0) or 0
-            if funding > 0.0008:
+            if funding > 0.08:            # percent per 8 hours; 0.01 is the normal fee (was 0.0008, so it warned every time)
                 ev.append(f"Funding rate {funding:.4f}% — longs are crowded (squeeze risk on BUY)")
-            elif funding < -0.0008:
+            elif funding < -0.08:
                 ev.append(f"Funding rate {funding:.4f}% — shorts are crowded (squeeze risk on SELL)")
         upcoming = (macro_context or {}).get('upcoming_events', [])
-        high_impact = [e for e in upcoming if e.get('impact') == 'high']
-        if high_impact:
-            names = ', '.join(str(e.get('name', 'event')) for e in high_impact[:2])
-            ev.append(f"HIGH-IMPACT event ahead: {names} — volatility spike likely")
+        soon = {(e['event_ts'], e['description']): e['hours_until'] for e in upcoming if e.get('impact_level') == 'high' and e.get('hours_until', 99) <= 24
+                and str(e.get('event_type', '')) in (f'EARNINGS_{asset}', *([] if str(e.get('event_type', '')).startswith('EARNINGS_') else [str(e.get('event_type', ''))]))}
+        if soon:                                # a dict, because the same event is stored again at every refresh
+            ev.append('BIG NEWS AHEAD: ' + ', '.join(f"{name} in {h:.1f}h" for (_, name), h in sorted(soon.items())[:3]) + ' — prices can jump either way')
         # Correlated assets' recent calls this session
         rel_map = {'BTC': ['ETH', 'SOL'], 'ETH': ['BTC', 'SOL'], 'SOL': ['BTC', 'ETH'],
                    'AAPL': ['MSFT', 'SPY'], 'MSFT': ['AAPL', 'SPY'], 'NVDA': ['SPY', 'MSFT'],
@@ -3145,6 +3144,20 @@ async def _gather_data_safely(*coros):
             out.append({'available': False, 'reason': f'{type(r).__name__}: {str(r)[:80]}'})
         else:
             out.append(r)
+    return out
+
+
+async def _big_picture(asset: str, bars: list) -> list:
+    """How far this asset and its whole market (SPY, for coins BTC) already moved: the judge never saw that NVDA was down 4.6%."""
+    out = [f"{asset} {add_moves([], bars)}"] if bars else []
+    lead = 'BTC' if get_asset_type(asset) == 'crypto' else 'SPY'
+    if asset != lead:
+        try:
+            line = add_moves([], await asyncio.wait_for(fetch_candles(lead, '1h', 200), 15))
+            if line:
+                out.append(f"THE WHOLE MARKET ({lead}) {line}")
+        except Exception as e:
+            print(f"big picture: {type(e).__name__} {str(e)[:80]}")
     return out
 
 
@@ -3488,6 +3501,7 @@ NOTE: This is factual history. Do NOT blindly repeat your last direction — eva
         risk_evidence = build_risk_evidence(req.asset, ind, mtf_data, macro_data,
                                             fg_data, onchain_data, macro_context,
                                             is_crypto)
+        risk_evidence = await _big_picture(req.asset, sorted((h1_candles or [])[:-1] + candles, key=lambda c: c.get('time') or 0)) + risk_evidence
         if getattr(req, 'breaking_context', None):
             risk_evidence.insert(0, f"⚡ BREAKING (sentry woke the desk early): {req.breaking_context}. "
                                     f"Something moved outside normal noise — decide if it is a real catalyst or a fakeout.")
@@ -5988,6 +6002,12 @@ async def auto_start():
     auto.save()
     did = await auto.step(time.time(), _Hands)
     return {"ok": True, "did": did or 'waiting for the market to open', **auto.status()}
+
+
+@app.get("/rounds")
+async def rounds_report():
+    """V3.5, half hour by half hour, as if every check closed and reopened the trade (before fees)."""
+    return rounds.report()
 
 
 @app.get("/claude/status")
