@@ -51,7 +51,7 @@ wild = np.where([a in FUND or a in STOCKS for a in NAMES], .035, .015); gap, bod
 Op, Cl = np.zeros((K, len(NAMES))), np.zeros((K, len(NAMES))); last = rng.uniform(20, 300, len(NAMES))
 for i in range(K):
     Op[i] = last * (1 + gap[i]); Cl[i] = Op[i] * (1 + body[i]); last = np.clip(Cl[i], 15, 900)
-VOL = rng.uniform(3e6, 9e6, (K, len(NAMES))); PUSH, AGE, DOWN, AI, NET, ASKED = {}, {}, set(), {'say': {}, 'dead': False}, {'n': 0, 'down': False, 'slow': 0.}, []
+VOL = rng.uniform(3e6, 9e6, (K, len(NAMES))); PUSH, AGE, LAST, DOWN, AI, NET, ASKED = {}, {}, {}, set(), {'say': {}, 'dead': False}, {'n': 0, 'down': False, 'slow': 0.}, []
 
 def ny(day, hm, s=0): return datetime.fromisoformat(day).replace(hour=int(hm[:2]), minute=int(hm[3:5]), second=s, tzinfo=N.NY).timestamp()
 def price(a, t):
@@ -61,7 +61,7 @@ def yahoo(req):
     NET['n'] += 1; CLOCK['t'] += NET['slow']; p, q, t = req.url.path, req.url.params, CLOCK['t']; x = datetime.fromtimestamp(t, N.NY); today, m = x.strftime('%Y-%m-%d'), x.hour * 60 + x.minute
     if NET['down']: return httpx.Response(404 if 'chart' in p else 503)
     if 'spark' in p:
-        return httpx.Response(200, json={'spark': {'result': [{'symbol': a, 'response': [{'meta': {'regularMarketPrice': price(a, t), 'regularMarketTime': int(t - AGE.get(a, 1)), 'regularMarketVolume': int(VOL[CAL.index(today), J[a]] * .3), 'longName': LONG[a]}}]}
+        return httpx.Response(200, json={'spark': {'result': [{'symbol': a, 'response': [{'meta': {'regularMarketPrice': price(a, t), 'regularMarketTime': int(LAST.get(a) or t - AGE.get(a, 1)), 'regularMarketVolume': int(VOL[CAL.index(today), J[a]] * .3), 'longName': LONG[a]}}]}
                                                               for a in q['symbols'].split(',') if a in J and a not in DOWN and today in CAL and m >= 570]}})
     a = p.split('/')[-1]
     if a not in J: return httpx.Response(404)
@@ -108,7 +108,7 @@ async def _run(day, a, b):
     return n
 run = lambda day, a, b: do(_run(day, a, b))
 def fresh(on=True):
-    e = E(); e.positions.clear(); e._equity = 1e6; e.daily_pnl = 0.; e._trade_log.clear(); P.reset(); N.SHARED.clear(); pick_news._stories.clear(); PUSH.clear(); AGE.clear(); DOWN.clear(); ASKED.clear(); TOLD.clear(); AI.update(say={}, dead=False); NET.update(down=False, slow=0.)
+    e = E(); e.positions.clear(); e._equity = 1e6; e.daily_pnl = 0.; e._trade_log.clear(); P.reset(); N.SHARED.clear(); pick_news._stories.clear(); PUSH.clear(); AGE.clear(); LAST.clear(); DOWN.clear(); ASKED.clear(); TOLD.clear(); AI.update(say={}, dead=False); NET.update(down=False, slow=0.)
     shutil.rmtree(trade_ledger.LEDGER_DIR, ignore_errors=True); trade_ledger._seen.clear(); main._autotrader.update(enabled=on, picks=True, assets=[], pipeline_version=3, ai_mode='efficient', _mtm_pause_until=0, status='sleeping' if on else 'stopped')
 ledger = lambda: [r for r in trade_ledger.read_all() if r['box'] == 'v35' and r.get('kind') == 'pick']
 opened = lambda: P.picks(E())
@@ -143,6 +143,7 @@ def switches():      # STOP, START, cash out, half day, the AI
     check('START with stocks only: they are all in the line already, no AI analysis of their own', r['ok'] and r['assets'] == [] and r['picks'], r); run(d2, '11:17', '11:19'); check('started late: picks right away', len(opened()) == 10 and P.S['look'] == 2, (len(opened()), P.S['look']))
     ids = {p.id for p in opened()}; r = do(main.autotrader_start(main.AutotraderStartRequest(assets=[], starting_equity=1e6))); main._autotrader['_run_generation'] += 1; check('START again keeps the picks', {p.id for p in opened()} == ids); check('the old way still works', do(main.autotrader_start(main.AutotraderStartRequest(assets=['NVDA'], picks=False)))['assets'] == ['NVDA'] and not main._picks_on() and not do(main.autotrader_start(main.AutotraderStartRequest(assets=[], picks=False)))['ok']); main._autotrader['_run_generation'] += 1; main._autotrader['picks'] = True
     E()._equity = 1e6; w = [p for p in opened() if P.gain(p, P.price_of(p)) + p.fee_bps / 1e4 > 0]; r = do(main.autotrader_cashout_winners()); check('take only the winners', r['winners_closed'] == len(w) and len(opened()) == 10 - len(w), r); r = do(main.autotrader_cashout()); check('cash out: everything sold at the newest price', not opened() and len(r['closed']) == 10 - len(w) and not main._autotrader['enabled'], r)
+    run(d2, '11:19', '11:25'); check('and nothing comes back while it is off', not opened()); do(main.autotrader_start(main.AutotraderStartRequest(assets=[], starting_equity=1e6))); main._autotrader['_run_generation'] += 1; run(d2, '11:25', '11:27'); check('START after a cash out: ten new picks right away', len(opened()) == 10, len(opened()))
     fresh(); h = CAL[CAL.index('2026-11-27')]; run(h, '09:20', '12:49'); n = P.S['look']; run(h, '12:49', '12:51'); check('half day: last look 10:30, everything out at 12:50', n == 1 and not opened() and len(ledger()) >= 10, (n, len(opened())))
     fresh(); AI['dead'] = True; run(d0, '09:20', '10:01'); check('the AI does not answer: the picks go on without it', len(opened()) == 10 and all(p.ai_mode == 'none' for p in opened()))
     fresh(); main._autotrader['ai_mode'] = 'off'; run(d0, '09:20', '10:01'); check('AI switched off: not asked, picks go on', len(opened()) == 10 and not ASKED); base = {(p.asset, p.direction) for p in opened()}
@@ -159,6 +160,8 @@ def trouble():
     fresh(); run(d0, '09:20', '15:00'); O = [p.asset for p in opened()]; CLOCK['t'] = ny(d1, '09:00'); run(d1, '09:00', '09:05'); check('server down over the close: sold at the close of their own day', not opened() and all(abs(r['exit_price'] / Cl[D, J[r['asset']]] - 1) < 1e-9 for r in ledger()[-len(O):]) and P.S['days'][-1]['day'] == d0, ledger()[-1:]); run(d1, '09:05', '10:01'); check('and the new day is normal', len(opened()) == 10 and all(P.day_of(p.entry_time) == d1 for p in opened()))
 
 def broken():      # restart, Yahoo down, prices missing
+    fresh(); run(d0, '09:20', '10:00'); a = next(iter(P.S['ai'])); LAST[a] = ny(d0, '09:59', 50); run(d0, '10:00', '10:04')
+    check('nobody trades it any more: not bought at an old price, the other nine are', len(opened()) == 9 and a not in {p.asset for p in opened()} and 'no trade for two minutes' in P.S['last_error'], (a, P.S['last_error'], [p.asset for p in opened()]))
     fresh(); run(d0, '09:20', '11:40'); H.save(); P.save(); want = {(p.id, p.size) for p in opened()}; look = P.S['look']; eq = E()._equity; E().positions.clear(); E()._equity = 5; P.PX.clear(); P.S.update(day='', look=-1, use=0., last={}); N.SHARED.clear(); main.load_bot_state(); P.load()
     check('restart in the middle of the day: everything is back', {(p.id, p.size) for p in opened()} == want and P.S['look'] == look and E()._equity == eq and all(p.kind == 'pick' and p.fee_bps for p in opened())); run(d0, '11:40', '11:59'); check('nothing is bought twice', {(p.id, p.size) for p in opened()} == want and P.S['look'] == look); run(d0, '11:59', '15:52'); check('and the day ends normally', not opened())
     fresh(); NET['down'] = True; run(d0, '09:20', '10:19'); check('Yahoo is down: no picks, the problem is shown', not opened() and P.S['last_error'], P.S['last_error']); NET['down'] = False; run(d0, '10:19', '10:29'); check('it comes back: picks are made then', len(opened()) == 10 and not P.S['last_error'], (len(opened()), P.S['last_error']))
@@ -166,7 +169,8 @@ def broken():      # restart, Yahoo down, prices missing
     fresh(); run(d0, '09:20', '10:02'); main._autotrader['_mtm_pause_until'] = CLOCK['t'] + 1e5; n = len(P.picks(E(), False)); run(d0, '10:02', '13:59'); check('account brake on: no new picks', len(P.picks(E(), False)) == n and not H.on())
 
 def claude():      # trades the same names, blind
-    fresh(); run(d0, '09:20', '10:02'); C = claude_bot; C.S.update(enabled=True, equity=1e5, positions={}, closed=[], last={}, mark=['x', 1e5]); names = P.names_for_claude(); check('Claude gets both ends mixed, by name', len(names) == 10 and names == sorted(names) and main._claude_assets() == names, names)
+    C = claude_bot; C.S.update(enabled=True, equity=1e5, positions={}, closed=[], last={}, mark=['x', 1e5]); fresh(); run(d0, '09:20', '09:40'); b = do(main.claude_brief()); check('before the first look there is nothing for Claude', b['assets'] == [] and '10:00' in b['say'], b)
+    run(d0, '09:40', '10:02'); names = P.names_for_claude(); check('Claude gets both ends mixed, by name', len(names) == 10 and names == sorted(names) and main._claude_assets() == names, names)
     main.fetch_candles = lambda a, iv, n: _sleep(0, [{'time': int(CLOCK['t']) - 60 * i, 'close': 100. + i} for i in range(n, 0, -1)]); b = do(main.claude_brief()); r = b['assets'][0]
     check('with the thing behind each fund, its news, cost and stop, and without telling what V3.5 did', len(b['assets']) == 10 and all(x['what'] and x['news'] and 2 <= x['stop_pct'] <= 10 and x['cost_pct'] < .1 for x in b['assets']) and not re.search('V3.5|pick|line', json.dumps(b['assets'])), b['assets'][:1])
     r = do(C.trade([dict(asset=names[0], do='SHORT', conf=60, why='test'), dict(asset='S5', do='LONG')], main._claude_assets(), main._claude_price, '', P.terms)); p = C.S['positions'].get(names[0]); check('it trades at the same price and cost as V3.5', p and abs(p['entry'] / price(names[0], CLOCK['t']) - 1) < 1e-6 and abs(p['fee'] - (4 + 100 / p['entry'])) < .01 and .02 <= p['stop'] <= .1 and r['refused'][0]['asset'] == 'S5', (r, p))

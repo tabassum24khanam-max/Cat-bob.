@@ -1,7 +1,7 @@
 """
 HOW V3.5 CHOOSES WHAT GOES UP AND WHAT GOES DOWN. Paper money only.
 
-  10:00 New York (6 PM Riyadh)   About 480 funds and stocks are put in one line, from "will rise most until 15:50" to "will fall most". Funds of 2x and 3x on Nvidia, Tesla, chips
+  10:00 New York (6 PM Riyadh)   About 480 funds and stocks ($75M traded a day or more) are put in one line, from "will rise most until 15:50" to "will fall most". Funds of 2x and 3x on Nvidia, Tesla, chips
                                  and so on are in it, all stocks of the app too. Gold, silver, gold miners and government bonds are left out.
   what it buys                   Up to 5 from the top (up) and up to 5 from the bottom (down). A name only counts when the expected move is bigger than its own trading cost.
                                  Nothing good enough = the place stays empty.
@@ -15,7 +15,8 @@ How much money: the picks together aim at a swing of 15% a year. Money used = 15
 100%, split into 10 equal parts, never more than 8.3% of the account in one pick. Each pick has a stop at 12%, so one pick can cost about 1% of the account.
 
 Tested on old prices after costs (0.04% + 1 cent a share), the model always trained on earlier years only (docs_edge_search.txt, section 34):
-     2009 - March 2026   +19% a year, worst drop 14%, 71% of months up, 17 of 18 years up (2019: -0.6%). Single trades win only 51%: it wins as a group.
+     2009 - March 2026   +19% a year, worst drop 14%, 72% of months up, 17 of 18 years up (2019: -0.2%), worst day -5.4%
+     single trades       won 51.4%, a win is 1.13 times a loss: it wins as a group, not one by one
 """
 import asyncio
 import json
@@ -40,6 +41,7 @@ AIM, MAX_ONE, STOP, BAD_DAY = .15, .083, 12.0, .05       # swing a year; biggest
 FIRST, EVERY, BEFORE = 10 * 3600 + 3, 1800, 100          # New York, seconds of the day: first look, every half hour, and the rehearsal 100 seconds before each look
 LAST_LOOK, OUT, SETTLE = 9000 - 3, 600 - 3, 1200         # seconds before the close: last look (13:30), everything out (15:50). Seconds after the close: leftovers get the official closing price
 TICK, OLD_QUOTE, STRANGE = 30, 600, .6                   # seconds between two price checks; a quote older than this = halted; a move of today bigger than this = probably a share merge, not a move
+LEAST, PATIENCE = 7.5e7, 120                             # a name must trade $75M a day (thinner ones earned the least and are the hardest to buy); wait at most two minutes for a real trade to buy at
 SPARE, AGAIN = 2, 5400                                    # so many reserves on each side are news-checked before they are needed; news older than this many seconds is read again before a new buy
 
 LISTED = {a for a in TRADEABLE if a not in BINANCE_SYMBOLS and not a.endswith('=F')} - {'NEM'}
@@ -110,7 +112,7 @@ def line_now(book: dict, now: dict, weekday: int, today: str) -> dict:
             v[-1] = max(q['volume'], v[-1])              # volume of today so far
             fresh[a] = {**x, 'v': v}
     order, F = N.line_up(fresh, {a: now[a]['price'] for a in fresh}, weekday, True)
-    return {a: (f, N.DAY_COST + N.SHARE / now[a]['price'], F[a]['dn']) for a, f in order if allowed(a, book[a], now[a], today)}
+    return {a: (f, N.DAY_COST + N.SHARE / now[a]['price'], float(F[a]['dn'])) for a, f in order if F[a]['la'] >= np.log(LEAST) and allowed(a, book[a], now[a], today)}
 
 
 def money_used(picks: list, book: dict) -> tuple:
@@ -197,10 +199,20 @@ async def live(names: list) -> dict:
         for x in d['spark']['result']:
             m = (x.get('response') or [{}])[0].get('meta') or {}
             if m.get('regularMarketPrice') and day_of(m.get('regularMarketTime') or 0) == day_of(t):
-                out[x['symbol']] = {'price': float(m['regularMarketPrice']), 'volume': float(m.get('regularMarketVolume') or 0), 'age': t - m['regularMarketTime'], 'name': m.get('longName') or m.get('shortName') or ''}
+                out[x['symbol']] = {'price': float(m['regularMarketPrice']), 'volume': float(m.get('regularMarketVolume') or 0), 'at': m['regularMarketTime'], 'age': t - m['regularMarketTime'], 'name': m.get('longName') or m.get('shortName') or ''}
         return out
     got, _ = await N._many([(i, '/v7/finance/spark', {'symbols': ','.join(names[i:i + 20]), 'range': '1d', 'interval': '1d'}, use) for i in range(0, len(names), 20)])
     return {a: x for g in got.values() for a, x in g.items()}
+
+
+async def first_trades(names: list, since: float) -> dict:
+    """The first real trade of every name after the choice was made. The last price before it may be minutes old: a price nobody can get any more would make the paper money look better than it is."""
+    out, end = {}, time.time() + PATIENCE
+    while len(out) < len(names) and time.time() < end:
+        out.update({a: q for a, q in (await live([a for a in names if a not in out])).items() if q['at'] >= since})
+        if len(out) < len(names):
+            await asyncio.sleep(3)
+    return out
 
 
 async def read_line(today: str, weekday: int) -> tuple:
@@ -261,11 +273,15 @@ async def look(hands, today: str, weekday: int, k: int) -> list:
         if not await news_check(hands, buy, now, line, 10):
             break
         sell, buy = choose(line, mine, first, barred())                                      # one was stopped: the next best takes its place
-    fresh = {**now, **await live([a for _, a in sell + buy])} if sell or buy else now         # the choosing took a few seconds: trade at the price of now
+    use = money_used(buy, book) if first else (S['use'], S['swing'])
+    got, S['last_error'] = await first_trades([a for _, a in buy], int(time.time())), ''
+    for s, a in [x for x in buy if x[1] not in got]:     # nobody traded it for two minutes: its place stays empty, and nothing is sold for it
+        buy.remove((s, a)); S['last_error'] = f'{a}: no trade for two minutes, left out'
+        sell = [x for x in sell if x != next((y for y in reversed(sell) if y[0] == s), None)]
+    fresh = {**now, **await live([a for _, a in sell]), **got} if sell else {**now, **got}
     if not hands.on():
-        return []                                        # switched off while the news was read
-    if first:
-        S['use'], S['swing'] = money_used(buy, book)
+        return []                                        # switched off in the meantime
+    S['use'], S['swing'] = use
     for key in sell:
         await close(hands, mine[key], fresh[key[1]]['price'], 'swapped')
     opened = []
@@ -295,7 +311,6 @@ async def look(hands, today: str, weekday: int, k: int) -> list:
     for a in {*S['last']['top'][0], *S['last']['top'][1], *(p.asset for p in opened)}:
         c = book[a]['c']
         S['what'][a], S['usual'][a] = now[a]['name'], round(N._swing((c[1:] / c[:-1] - 1)[:-1], 20, 15), 4)
-    S['last_error'] = '' if len(opened) == len(buy) else S['last_error']
     save()
     hands.looked(k, sell, opened, len(line))
     return opened
@@ -428,7 +443,10 @@ async def loop(hands):
         _wake.clear()
 
 
-def wake():
+def begin(engine):
+    """START was pressed. After a cash-out all ten places are free again: the next look fills them like the first one of the day."""
+    if not picks(engine):
+        S['look'] = -1
     if _wake:
         _wake.set()
 

@@ -5100,7 +5100,7 @@ async def autotrader_start(req: AutotraderStartRequest):
                 pass
     save_bot_state()  # checkpoint the fresh run immediately
     asyncio.create_task(_autotrader_loop())
-    picker.wake()
+    picker.begin(engine)
     from telegram_bot import send_message
     size_label = f"${_autotrader['trade_size']:.0f}/trade" if _autotrader['trade_size'] > 0 else "Auto (Kelly)"
     asyncio.create_task(send_message(
@@ -6106,6 +6106,8 @@ async def claude_brief():
     if not claude_bot.S['enabled']:
         return {"enabled": False, "say": "Switched off or market closed. Do nothing."}
     assets = list(dict.fromkeys([*claude_bot.S['positions'], *_claude_assets()]))[:16]
+    if not assets:
+        return {"enabled": True, "assets": [], "say": "V3.5 has not lined up the names of today yet (first time at 10:00 New York). Nothing to trade now. Do nothing."}
     out = await claude_bot.brief(assets, await exam.brief(fetch_candles, _claude_news, assets), fetch_candles, picker.terms)
     for r in out['assets']:
         if r['asset'] in picker.S['what']:
