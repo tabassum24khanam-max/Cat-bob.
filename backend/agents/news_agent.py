@@ -336,12 +336,12 @@ Historical analog: {historical_analog.get('description', 'insufficient data')}
     if macro_data:
         vix = macro_data.get('vix', 0)
         dxy = macro_data.get('dxy', 0)
+        fear = '' if version >= 3 and asset_type != 'crypto' else f"Fear & Greed: {fg_data.get('value', 50)}/100 ({fg_data.get('label', 'neutral')})\n"     # it is the crypto index
         macro_ctx = f"""
 MACRO ENVIRONMENT:
 VIX: {vix:.1f} {'⚠ HIGH FEAR' if vix > 25 else '(normal)'}
 DXY: {dxy:.2f} {'(strong dollar)' if dxy > 105 else '(weak dollar)' if dxy < 100 else ''}
-Fear & Greed: {fg_data.get('value', 50)}/100 ({fg_data.get('label', 'neutral')})
-"""
+{fear}"""
 
     onchain_ctx = ""
     if onchain_data and asset_type == 'crypto':

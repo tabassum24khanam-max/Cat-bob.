@@ -188,6 +188,8 @@ async function loadCarry() {
 async function loadV35() {
   const d = await get('/autotrader/status'); on.v35 = d.enabled;
   card('v35', 'V3.5 AI bot', d.enabled, money((d.heartbeat || {}).equity), ['The AI picks trades. Costs AI credit.', opens((d.position_health || []).map(h => ({a:h.asset, d:h.direction, p:h.unrealized_pnl_pct})))]);
+  const h = (await get('/rounds').catch(() => ({today:{n:0}}))).today;
+  if (h.n) $('v35').insertAdjacentHTML('beforeend', `<div class="note">Half hours today: won <b>${h.won}</b> of ${h.n}, ${usd(h.usd)} before fees</div>`);
   $('v35').insertAdjacentHTML('beforeend', cashNow(d) + sw('v35', d.enabled));
 }
 async function loadV2() {

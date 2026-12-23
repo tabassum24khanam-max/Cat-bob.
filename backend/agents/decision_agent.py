@@ -39,6 +39,13 @@ async def run_decision_agent(
     framing: str = 'neutral',
 ) -> dict:
     """Call R1, V4, GPT-4o, or LOCAL model (via Ollama) for final decision."""
+    # an AI answer with a missing or odd field must never cost the whole decision (it did: the trade was skipped)
+    news = {**(news or {})}
+    try:
+        news['sentiment_score'] = int(float(news.get('sentiment_score') or 0))
+    except (TypeError, ValueError):
+        news['sentiment_score'] = 0
+    news['sentiment'], news['market_regime'] = news.get('sentiment') or 'neutral', news.get('market_regime') or 'unknown'
 
     max_pct = mc.get('max_pct', 3 if horizon <= 4 else 8 if horizon <= 24 else 15)
     price_min = ind['cur'] * (1 - max_pct / 100)
@@ -136,11 +143,9 @@ Respond with ONLY this JSON:
             ml_score = ml_result.get('score', 50)
             ml_dir = 'BUY' if ml_score > 55 else 'SELL' if ml_score < 45 else 'NEUTRAL'
             _cv = ml_result.get('cv_accuracy')
-            _acc_txt = (f"its REAL out-of-sample accuracy is {_cv:.0f}% — "
-                        + ("barely better than a coin flip, so treat it as a weak tiebreaker at most"
-                           if _cv is not None and _cv < 53 else
-                           "a genuine but modest edge" if _cv is not None else
-                           "accuracy unmeasured this cycle")) if True else ""
+            _acc_txt = ("its accuracy is not measured this cycle, so treat it as a weak tiebreaker at most" if _cv is None else
+                        f"its REAL out-of-sample accuracy is {_cv:.0f}% — "
+                        + ("barely better than a coin flip, so treat it as a weak tiebreaker at most" if _cv < 53 else "a genuine but modest edge"))
             ml_witness = (f"STATISTICAL MODEL (one witness among several — pattern-matcher trained on "
                           f"{ml_result.get('n_train', 0):,} real historical market samples. {_acc_txt}. "
                           f"Weigh it, never obey it): leans {ml_dir} | prob up {ml_score:.1f}% | "

@@ -130,7 +130,7 @@ Every interval (30 min, 1 h or 2 h, chosen by the owner), for each selected asse
   - **Since Dec 9 a wake re-checks only the coin that tripped it, and the regular schedule is kept.** Before, every coin re-ran and the clock restarted.
 
 **Exit and risk rules (V3.5):**
-- **Winners** are held for the trailing stop. They are NOT closed each interval; only V2.4 classic and BOT/HYBRID do close-and-reopen.
+- **Winners** (changed 23 Dec 2026, docs_edge_search.txt section 32): the AI is asked again at every check; same way = kept, other way = profit taken and turned. They are NOT closed and reopened the same way; only V2.4 classic and BOT/HYBRID do close-and-reopen.
 - **Break-even stop:** once a trade has been up +0.3%, the stop moves. In V3.5 it sits at entry + fees + 0.05%, so the exit books a small win. In V2 FROZEN it sits exactly at entry, so after fees it books a **loss**.
 - **Losing trades:** a time-decaying stop on reds; time-decay close after 7 h; thesis flip (close a red trade when the AI says the opposite at 60%+).
 - **Hard limits:**

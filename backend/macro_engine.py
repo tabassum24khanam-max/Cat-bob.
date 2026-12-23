@@ -62,97 +62,18 @@ KNOWN_RECURRING_EVENTS = [
 ]
 
 
-async def scrape_forex_factory() -> list:
-    """Scrape ForexFactory economic calendar for upcoming events."""
-    events = []
-    try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            resp = await client.get(
-                "https://www.forexfactory.com/calendar",
-                headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                    'Accept': 'text/html',
-                }
-            )
-            if resp.status_code != 200:
-                return events
-
-            from bs4 import BeautifulSoup
-            soup = BeautifulSoup(resp.text, 'lxml')
-
-            rows = soup.select('tr.calendar__row')
-            current_date = None
-
-            for row in rows:
-                # Date cell
-                date_cell = row.select_one('td.calendar__date')
-                if date_cell and date_cell.get_text(strip=True):
-                    try:
-                        date_text = date_cell.get_text(strip=True)
-                        # ForexFactory uses format like "Mon Jan 15"
-                        current_date = datetime.strptime(
-                            f"{date_text} {datetime.now().year}", "%a%b %d %Y"
-                        ).replace(tzinfo=timezone.utc)
-                    except Exception:
-                        pass
-
-                if not current_date:
-                    continue
-
-                # Impact
-                impact_cell = row.select_one('td.calendar__impact')
-                impact = 'low'
-                if impact_cell:
-                    icon = impact_cell.select_one('span')
-                    if icon:
-                        classes = icon.get('class', [])
-                        if any('high' in c for c in classes):
-                            impact = 'high'
-                        elif any('medium' in c for c in classes):
-                            impact = 'medium'
-
-                # Currency
-                currency_cell = row.select_one('td.calendar__currency')
-                currency = currency_cell.get_text(strip=True) if currency_cell else ''
-
-                # Event name
-                event_cell = row.select_one('td.calendar__event')
-                event_name = event_cell.get_text(strip=True) if event_cell else ''
-
-                if not event_name or impact == 'low':
-                    continue
-
-                # Time
-                time_cell = row.select_one('td.calendar__time')
-                time_text = time_cell.get_text(strip=True) if time_cell else ''
-
-                event_ts = int(current_date.timestamp())
-                if time_text and ':' in time_text:
-                    try:
-                        h, m = time_text.replace('am', '').replace('pm', '').split(':')
-                        h = int(h)
-                        m = int(m)
-                        if 'pm' in time_text.lower() and h != 12:
-                            h += 12
-                        event_ts = int(current_date.replace(hour=h, minute=m).timestamp())
-                    except Exception:
-                        pass
-
-                # Map to our event types
-                event_type = classify_event(event_name)
-
-                events.append({
-                    'event_type': event_type,
-                    'event_ts': event_ts,
-                    'description': event_name,
-                    'impact_level': impact,
-                    'currency': currency,
-                })
-
-    except Exception:
-        pass
-
-    return events
+async def fetch_events() -> list:
+    """This week's US news days (inflation, jobs, Fed...) from Forex Factory's free calendar file. Reading their web page gave nothing."""
+    async with httpx.AsyncClient(timeout=15) as client:
+        resp = await client.get('https://nfs.faireconomy.media/ff_calendar_thisweek.json')
+        resp.raise_for_status()
+    out = []
+    for e in resp.json():
+        impact = str(e.get('impact', '')).lower()
+        if e.get('country') == 'USD' and impact in ('high', 'medium'):
+            out.append({'event_type': classify_event(e['title']), 'event_ts': int(datetime.fromisoformat(e['date']).timestamp()), 'description': e['title'][:80],
+                        'impact_level': impact, 'currency': 'USD'})
+    return out
 
 
 def classify_event(name: str) -> str:
@@ -196,7 +117,7 @@ def get_event_reaction(event_type: str, asset: str) -> dict:
 
 async def refresh_calendar():
     """Scrape and store upcoming events."""
-    events = await scrape_forex_factory()
+    events = await fetch_events()
     for event in events:
         # Add historical reactions
         reactions = EVENT_REACTIONS.get(event['event_type'], {})
