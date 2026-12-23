@@ -27,6 +27,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 |---|---|
 | V3.5 (`/bot`) | Live code; experiments go here. Every bet is the typed size unless a voter has earned voting power (`backend/votes.py`, `/votes`, Home page). |
 | Dip bot (home page) | `backend/dip_bot.py`: buys dips when the market is scared, owns SPY when it is calm. No AI, no AI cost. Results: `docs_edge_search.txt` sections 11 and 15 |
+| Night & Day bot (home page) | `backend/night_bot.py`: buys the best 40 stocks at 15:50 New York and sells them at the next open; from 10:00 to 15:50 it bets on the 5 best and against the 5 worst funds. A saved model (`night_model.npz`) puts the names in a line. No AI. Status `/night/status`, `/night/look` shows what it would buy (reads for about a minute, buys nothing). After STOP it still sells what it owns on time. Results: sections 25-29 |
 | Coin bot (home page) | `backend/coin_bot.py`: once a day buys the best fifth of all OKX coin futures and bets against the worst fifth; the market cancels out. No AI. Status `/coins/status`. STOP lets the book run off within 7 days. Results: sections 20-23 |
 | Safe bot (home page) | `backend/carry_bot.py`: crypto funding fee with price moves cancelled out, every OKX coin that trades enough. No AI. Section 23 |
 | V2 FROZEN (`/v2o/bot`) | Exact copy of the original V3 (commit 622fdd2), separate process + book. `python frozen_v2/verify_frozen.py` proves it is untouched. Its trades reach the ledger via a poller in `backend/frozen_box.py`. |
@@ -59,6 +60,8 @@ Read this first. The owner wants short, simple answers and real tests before any
 ## Tests (all offline, no AI calls)
 - `research/test_v35_offline.py`: the real V3.5 loop with a fake AI and fake prices.
 - `research/test_votes.py`: voting power rules and a luck simulation.
+- `research/test_night.py`: Night & Day bot on a made-up market: the clock, prices, money, splits, halts, STOP, restart, half days, daily loss limit.
+- `research/night_model/`: how its model was made.
 - `research/test_coin.py`: Coin bot rules, money, fees, jump stop, STOP, restart.
 - `research/coin_replay.py <market.pkl>`: replays the live Coin bot code on saved exchange history.
 - `research/test_core.py`, `test_stale_memory.py`, `test_close_survives_restart.py`, `test_dip.py <folder with old prices>`.
@@ -70,8 +73,8 @@ Read this first. The owner wants short, simple answers and real tests before any
 - **V2 FROZEN counts a break-even exit as a LOSS** (fees). V3.5 makes it a small win (fee-aware).
 - **Backtest:** the old indicator-vote fallback lost on 5/5 assets, so V3.5 abstains instead.
 
-## Next steps (owner-approved order)
-1. Run V3.5 and V2 FROZEN side by side (Home → START COMPARISON). Check `/storage/status` after a restart to prove persistence.
-2. Collect 30+ trades per box, then compare with `/ledger/stats` and EDGE CHECK. Use COMPARE MODE for FULL vs EFFICIENT.
-3. Held back until the owner says go: thinking-off by default (step 3) and HYBRID on flash (step 4).
-4. Ideas from `BUILD_NEXT.md`: stability check, "similar setups" card, trade filter, tamper-proof record.
+## Next steps
+1. The four free bots (Night & Day, Dip, Coin, Safe) start with START on the home page and stay off until the owner presses it. After about 30 trading days compare each one with its test numbers in `docs_edge_search.txt` (sections 15, 22, 23, 27, 28).
+2. The Night & Day names list (`night_names.json`) is from December 2026. New names are added by themselves every day from Yahoo's screens; make the list new once a year. Train the model again once a year.
+3. V3.5 and V2 have shown no edge and are the only boxes that cost AI money. Voting power (`/votes`) will say if a voter ever earns trust.
+4. Ideas still alive: section 29, last lines.

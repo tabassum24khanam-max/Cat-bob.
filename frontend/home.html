@@ -62,6 +62,7 @@
   </div>
 
   <div class="grid">
+    <div class="card bot" id="night"></div>
     <div class="card bot" id="dip"></div>
     <div class="card bot" id="coins"></div>
     <div class="card bot" id="carry"></div>
@@ -154,7 +155,7 @@ async function loadDip() {
   if (d.open.length || d.resting) $('dip').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
 }
 const usd = v => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString([], {maximumFractionDigits: 0})}</span>`;
-const free = {};   // the three free bots, for the line that adds them up
+const free = {};   // the free bots, for the line that adds them up
 async function loadCoins() {
   const d = await get('/coins/status'), o = d.open, up = o.filter(x => x.side === 'UP').length; on.coins = d.enabled; free.coins = [d.equity, d.start_equity];
   const one = x => `${esc(x.coin)} ${x.side.toLowerCase()} ${usd(x.result_usd)}`;
@@ -163,6 +164,17 @@ async function loadCoins() {
     o.length > 1 ? `Best: ${one(o[0])}. Worst: ${one(o[o.length - 1])}` : '',
     d.fees_total ? `Fees the crowd paid us: ${usd(d.fees_total)}` : '', d.running_off ? 'Stopped: takes no new bets, the open ones are closed within 7 days.' : '',
     d.killed ? '<b>Stopped by itself: down 25% from its best. Press START to allow it again.</b>' : '', d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
+}
+async function loadNight() {
+  const d = await get('/night/status'), o = d.open, L = d.last, n = o.filter(x => x.part === 'night').length, up = o.filter(x => x.side === 'UP').length; on.night = d.enabled; free.night = [d.cash_out_now, d.start_equity];
+  const when = t => new Date(t * 1000).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}), sum = o.reduce((a, x) => a + x.usd, 0), one = x => `${esc(x.asset)} ${usd(x.usd)}`, use = L[n ? 'night' : 'day'];
+  const won = (k, w) => d.own[k].n ? `${w} won: ${d.own[k].up} of ${d.own[k].n}` : '', r = (k, w) => L[k + '_result'] ? `${w} ${usd(L[k + '_result'].usd)}` : '';
+  card('night', 'Night &amp; Day bot', d.enabled, money(d.equity), ['Holds the 40 best stocks over night, then bets on 10 funds during the day. The same money works twice. No AI.',
+    n ? `Holding <b>${n}</b> stocks over night, sold when the market opens. Now ${usd(sum)}` : o.length ? `Day bets: <b>${up}</b> up, <b>${o.length - up}</b> down, closed just before the market closes. Now ${usd(sum)}` : '',
+    o.length > 1 ? `Best: ${one(o[0])}. Worst: ${one(o[o.length - 1])}` : '', o.length && use ? `Uses ${use.use}% of the money${use.use < 60 ? ', because these swing a lot right now' : ''}.` : '',
+    [r('night', 'Last night'), r('day', 'Last day')].filter(Boolean).join(' · '), [won('night', 'Nights'), won('day', 'Days')].filter(Boolean).join(' · '),
+    d.enabled && d.next ? `Buys next: ${when(d.next)} (${d.next_part === 'night' ? 'for the night' : 'for the day'})` : '',
+    d.killed ? '<b>Stopped buying: down 25% from its best. Press START to allow it again.</b>' : L.why && L.why[0] === new Date().toLocaleDateString('en-CA', {timeZone:'America/New_York'}) ? `Today: ${esc(L.why[1])}.` : '', d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
 }
 async function loadCarry() {
   const d = await get('/carry/status'); on.carry = d.enabled; free.carry = [d.equity, d.start_equity];
@@ -194,7 +206,7 @@ async function loadExam() {
   $('exam').innerHTML = '<table><tr><th>Who</th><th>Calls marked</th><th>Right</th><th>Avg per call</th></tr>' + order.map(k => `<tr><td>${k === 'claude' || k === 'bot' ? '<b>' + c[k].label + '</b>' : c[k].label}</td><td>${c[k].marked}<span class="note"> of ${c[k].calls}</span></td><td>${plain(c[k].right_pct)}</td><td>${pct(c[k].avg_pct)}</td></tr>`).join('') + '</table>';
 }
 async function loadScore() {
-  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Dip bot','dip'],['Coin bot','coins'],['Safe bot','carry'],['V3.5 AI','v35'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
+  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Night side','night'],['Day side','day'],['Dip bot','dip'],['Coin bot','coins'],['Safe bot','carry'],['V3.5 AI','v35'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
   $('score').innerHTML = '<table><tr><th>Bot</th><th>Trades</th><th>Wins</th><th>Avg per trade</th></tr>' + rows.filter(([, k]) => b[k] || k !== 'botv2').map(([n, k]) => { const x = b[k] || {n:0};
     return `<tr><td><b>${n}</b></td><td>${x.n}${x.n < 30 ? ' <span class="note">of 30</span>' : ''}<div class="track"><div class="fill" style="width:${Math.min(100, x.n / 30 * 100)}%"></div></div></td><td>${plain(x.win_rate)}</td><td><b>${pct(x.avg_return_pct)}</b>${x.n ? `<div class="note" style="font-size:12px">win ${pct(x.avg_win_pct, 1)}<br>loss ${pct(x.avg_loss_pct, 1)}</div>` : ''}</td></tr>`; }).join('') + '</table>';
 }
@@ -212,18 +224,18 @@ async function loadVotes() {
       (v.before_calls ? v.before_right + '%' : '—') + (v.calls ? `<div class="note">new: ${plain(v.right_pct)}</div>` : ''), v.power ? Math.round(v.power * 100) + '%' : '0', v.power ? 'on' : '')).join('')
     + d.useless.map(x => row(esc(x.name), x.checked.toLocaleString(), x.right + '%', '0', '')).join('') + '</table>';
 }
-const LOADERS = {votes:loadVotes, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
+const LOADERS = {votes:loadVotes, night:loadNight, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
 async function refresh() {
   await Promise.all(Object.entries(LOADERS).map(async ([k, f]) => { try { await f(); } catch (e) { if ($(k) && !$(k).innerHTML.includes('money')) $(k).innerHTML = '<div class="note">Could not load, trying again…</div>'; } }));
-  const names = {dip:'Dip bot', coins:'Coin bot', carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
-  $('state').textContent = r.length ? 'Running' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Dip bot, the Coin bot and the Safe bot. All three are free. V3.5 and V2 have their own switch below.';
+  const names = {night:'Night & Day bot', dip:'Dip bot', coins:'Coin bot', carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
+  $('state').textContent = r.length ? 'Running' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Night & Day bot, the Dip bot, the Coin bot and the Safe bot. All four are free. V3.5 and V2 have their own switch below.';
   const f = Object.values(free), now = f.reduce((a, x) => a + x[0], 0), first = f.reduce((a, x) => a + x[1], 0);
-  if (f.length === 3) { $('all').hidden = false; $('all').innerHTML = `The three free bots together: <b>${money(now)}</b> ${pct((now / first - 1) * 100)}`; }
+  if (f.length === 4) { $('all').hidden = false; $('all').innerHTML = `The four free bots together: <b>${money(now)}</b> ${pct((now / first - 1) * 100)}`; }
   try { await loadExtras(); } catch (e) {}
 }
 $('start').onclick = async () => {
   $('start').disabled = true; $('msg').textContent = 'Starting…';
-  $('msg').textContent = (await Promise.all([post('/dip/start'), post('/coins/start'), post('/carry/start')])).every(Boolean) ? 'Started.' : 'Something did not start. Press START again.'; $('start').disabled = false; refresh();
+  $('msg').textContent = (await Promise.all(['night', 'dip', 'coins', 'carry'].map(k => post(`/${k}/start`)))).every(Boolean) ? 'Started.' : 'Something did not start. Press START again.'; $('start').disabled = false; refresh();
 };
 let busy = false;
 document.addEventListener('click', async e => {

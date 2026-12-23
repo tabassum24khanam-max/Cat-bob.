@@ -1,0 +1,176 @@
+ROUND 29 (written before any of the new minute data was tested). THE DAY SHIFT, part 2: stocks in play.
+Published rule (Zarattini, Barbon, Aziz 2024, US stocks, their years 2016-2023): at 9:35 rank all US stocks (price over $5, 14-day average volume over 1 million, normal daily range over $0.50)
+by first-5-minute volume against its own 14-day average for these 5 minutes. Take the top 20 with at least normal volume. First 5-minute candle up: buy when the price breaks its high.
+Candle down: sell short when it breaks its low. Stop 10% of the normal daily range away. Out at 15:59. Risk 1% of the money per trade / 20 stocks, at most 4x money in total.
+All US stocks of that day are used, also the ones that died later (new data, 1992-2026), so no survivor trick is possible.
+Costs that a real order would pay: $0.005 a share each way for commission and half the spread, plus slippage of 0.03% on every stop order (entry and stop).
+What I measure first, on 2003-2015 only: average gain per trade in % of the price and in units of the stop, for stops of 10 / 25 / 50 / 100% of the daily range and no stop, for the top 20 by volume rank.
+A tight stop is the published one; a wider stop makes the fixed costs smaller against the move and wins more often. Choose ONE version on 2003-2015.
+EXAM: 2016-2026 once. PASS: after costs above zero with t of at least 2.5 by day, positive in at least 8 of the 11 years, still above zero at double costs.
+DEV RESULT 2003-2015 (test tickers like ZVZZT and broken prints removed: opens more than 3x away from yesterday, entries more than 10% outside the first range):
+ top 20 after normal costs, average per trade: stop 10% of the daily range -2.2bp (the published one does NOT survive honest costs), 25% +9.4, 50% +13.5, 100% +14.7, no stop (out at 15:59) +17.3bp,
+ t 10.7 by day, 52% wins, PF 1.19, up in all 13 years, long +12.9, short +21.9. As an account with 1/20 of the money per stock: +36% a year, swing 12%, sharpe 3.0, worst drop 12.5%. Double costs: +10.6bp, t 6.5.
+ Stocks that jumped 5% or more overnight AND keep going in the same direction in the first 5 minutes: +64bp per trade, 55% wins, PF 1.41, t 5.7, up in all 13 years.
+CHOICE for the exam (fixed now): A = top 20, no stop, out at 15:59, 1/20 of the money each.  B (second, smaller) = overnight jump of at least 5% in the direction of the first 5 minutes, any rank in the list, no stop, 1/20 each.
+EXAM 2016 - Sep 2025, run on the original code and again on cleaner code (halted stocks kept, real half days, cube.py / cb.py / real1.py):
+ A top 20, fill exactly at the breakout line: +12.0bp (2016-Feb 2020) and +13.1bp a trade (Mar 2020 - Sep 2025), sharpe 2.0 and 1.6. By the letter of the plan: PASS.
+ But bought ONE MINUTE LATER: -0.7 and +0.7bp. 2010-2015 the same: +11.3 at the line, +0.3 a minute later. 2003-2009: +21.5 and +11.8.
+ So since 2010 the whole gain sits in the seconds after the breakout. It is a race against faster computers, and the assumed fill (0.03% worse than the line) is a guess I can not check with minute data.
+ A bot that looks at prices once a minute gets nothing. NOT BUILT.
+ Side find: shorts in stocks that fell hard overnight and keep falling in the first minutes do NOT depend on speed (bought at 9:38: +64, +50, +59, +36bp a trade in the four periods). See round 43.
+
+ROUND 30 (written before any of the new minute data was tested). DAY AND NIGHT TUG OF WAR.
+Published (Lou, Polk, Skouras 2019, data to 2013): stocks that gained overnight during the last month keep gaining overnight; stocks that gained in the daytime keep gaining in the daytime.
+Test on all US stocks with at least $50 million traded a day (dead ones too), 2003-2026. Every evening rank by the average overnight move of the last 20 days.
+  N  buy the top 20 at 15:50-15:59, sell at the next open. Same for the bottom 20, and the average stock.
+  D  at the open, the same names: what do they do from 9:35 to 15:50?
+Costs: 0.02% each way at the close and 0.05% each way at the open.
+Choose number of names (10/20/50) and days (10/20/60) on 2003-2014. EXAM 2015-2026 once.
+PASS: after costs above zero with t of at least 2.5 by day, better than the average stock's night, positive in at least 8 of 12 years.
+DEV RESULT 2003-2014: 60 days, top 20: night +20.2bp (average stock +4.8, bottom 20 +1.4), after costs +13.2bp a night, t 6.6, 12 of 12 years up. 10 names +15.7 (11/12), 50 names +9.7 (11/12). 10 and 20 days weaker.
+CHOICE for the exam: 60 days, top 20.
+EXAM 2015-2025: top 20 +13.6bp a night (t 4.3), average stock +3.5, bottom 20 -0.8; after costs +6.6bp, t 2.1, 8 of 11 years up. The plan asked for t 2.5: FAILED BY A HAIR. The habit is real but too thin for this cost.
+
+ROUND 31 (written before any of the new minute data was tested). FALLING KNIFE WITH A BASKET: a waiting buy order under the market.
+Idea: the Dip bot buys at the close. A deeper price is often touched during the next day and paid for by whoever must sell right now. A resting order X under yesterday's close catches it.
+Universe: every day the 500 US stocks with the most dollars traded over the last 20 days, dead ones too (no list from today). Splits found from the prices and removed.
+Rule: stock above its 200-day average and RSI2 < 10 at yesterday's close. Today a buy order at X times its normal daily range (ATR14) under yesterday's close, X from {0.5, 1.0, 1.5}.
+Filled only if a minute really started or ended at or under the order price, at the order price. Sell at the open after the first close above the 5-day average, or after 10 days (as now),
+or at the same day's close (day trade). With and without "scared market" (VIX above its 1-year middle).
+Choose on 2004-2014, exam 2015-2026 once. Cost 0.10% round trip.
+PASS: average gain above the Dip bot's close-buying rule on the same stocks and years in both periods, at least 65% wins, PF at least 1.4, t of at least 3 by week in the exam.
+DEV RESULT 2004-2014, 500 most traded stocks of each day, 0.10% costs: bought at the close +0.57% a trade, 67.7% wins, PF 1.56 (75,350 trades). Waiting order at 0.5 / 1.0 / 1.5 daily ranges under the close:
+ +0.67% PF 1.60 / +0.94% 67.7% PF 1.80 (10,785 trades) / +1.03% 66.1% PF 1.80 (3,742). Sold the same day: nothing (0.5, 1.0) or +0.29% (1.5).
+CHOICE for the exam: 1.0 daily range under the close, sold after the bounce like the Dip bot.
+EXAM 2015 - Mar 2026: waiting order at 1.0: +0.79% a trade, 64.3% wins, PF 1.61, t 6.1 by week (11,607 trades); buying at the close +0.45%, 65.5%, PF 1.38 (71,095 trades).
+ Three of the four conditions are met; wins 64.3% against the 65% I asked for: NOT PASSED by the letter, by 0.7 of a point. Better per trade in both periods and in both moods. Next step would be a test on account level (it fills only 15% of the signals).
+
+ROUND 42 (written before running). THE CROWD'S POSITION. Binance publishes every day how many accounts are long against short (the crowd), what the biggest 20% of traders hold (the big ones), and how much money sits in open bets.
+Data: data.binance.vision "metrics", liquid coins only, Dec 2021 - Nov 2026. OKX publishes the same three numbers live, free.
+Facts, direction written beforehand:
+  G  accounts long / short, 7-day average: lower better (stand against the crowd)
+  H  the big traders' position ratio divided by the crowd's ratio, 7 days: higher better (stand with the big ones)
+  I  growth of the open bets (in coins) over 7 days: lower better (hot money leaves)
+Dev: Jan - Dec 2022 and Jan - Dec 2023. A fact joins the live book only if alone sharpe >= 0.5 in BOTH years and the book with it is better in BOTH years. Then one look at 2024, 2025, 2026.
+RESULT. Known on 95-100% of the coins, except H in 2022 (15%).
+ 2022 / 2023, sharpe: book now 1.21 / 2.01. G alone 0.68 / 1.37, book with it 1.33 / 2.02: joins by the rule. H alone 0.91 / 1.71 but the book gets worse in 2022. I alone -0.94 / -0.16: wrong.
+ 2024 / 2025 / 2026: G alone 1.13 / 1.31 / 2.44. Book now 1.36 / 2.77 / 1.43, with G 1.50 / 2.47 / 1.62.
+ Standing against the crowd earns money by itself in all five years, but the book already knows most of it: the average sharpe stays the same (1.76 -> 1.79) and drops get a bit bigger. NOT ADDED for now; first fact to add if one of the four stops working.
+
+ROUND 43 (rule chosen on 2003-2015 only; honest note: while testing round 29 I already saw that shorts after a 5% overnight drop made money in 2016-2025 too, so this exam is not fully blind).
+BAD NEWS STOCKS. Stocks in play (40 heaviest first 5 minutes against their own normal, volume over 1M shares or over $50M a day, price over $5).
+At 9:38 New York: stock opened 5% or more under yesterday's close AND trades below its own open: sell short, 10% of the money each (more than 10 stocks: share 100%), buy back at 15:59.
+The 10% rule of the exchanges is obeyed: when a stock is already down 10% (or was yesterday) the bot only offers its shares 0.10% above the last price and waits 15 minutes; nobody comes, no trade.
+Costs: 0.03% + 1 cent a share for the round trip; harder version 0.10% + 2 cents.
+2003-2015: +56bp a trade, 55% wins, PF 1.33, t 3.7, up in all 13 years; hedged with SPY t 4.3. Harder costs +44bp. Best without a stop; a stop at +10% (the 1% risk rule) leaves +44bp, PF 1.25.
+EXAM 2016 - Mar 2026: PASS when after costs above zero with t of at least 2, at least 8 of 11 years up, above zero at the harder costs, with the +10% stop.
+EXAM 2016 - 2025: sold at the market +40bp, t 3.4 - but that is not allowed for 64% of these stocks. With the rule obeyed +20bp, t 1.7; with the +10% stop +9bp, t 0.8; harder costs +9bp without a stop. FAILED. Not built.
+
+ROUND 44 (written before any run). THE NIGHT MODEL. Round 30 showed the night habit is real but thin. A model may weigh several facts at once:
+past nights (5, 20, 60, 120 days), past days (5, 20, 60), last night, today from the open, last half hour, 5/20/60/250-day gain, normal swing, volume today against normal, price, dollars traded, distance to the year high, weekday.
+All known at 15:50 (today's volume only up to 15:30). Universe: all US stocks and funds with $50M a day and price over $5, dead ones too.
+Learner: LightGBM, one fixed setting (31 leaves, 3000 rows per leaf, 300 small steps), learns next night's move minus the day's average, cut at 10%. Learned again every January on all earlier years, never on later ones.
+Trade: every evening buy the best 20, equal money, at the closing price, sell next morning. Costs as in round 30: 0.07% a round trip. Second price check: bought 15:51, sold 9:31.
+First look 2009-2014 (choose between model and the plain 60-day habit). EXAM 2015-2025, once.
+Because 2015-2025 was already looked at in round 30 the bar is higher. PASS: after costs t of at least 3.5, at least 9 of 11 years up, still above zero with t 2 when bought 15:51 and sold 9:31, and without the best 1% of nights still above zero.
+FIRST LOOK 2009-2014 (each year predicted by a model that only knew earlier years). First version used the 16:00 price in some facts; changed to the 15:50 price, result the same.
+ top 20 by model: +29.8bp a night, after costs +22.8bp, t 6.8, sharpe 2.79, all 6 years up, worst drop 15%. Bought 15:51 and sold 9:31: +18.2bp after costs, t 5.0. Without the best 1% of nights +16.9bp.
+ plain 60-day habit: +9.9bp after costs, t 3.5. The average stock +4.1bp. The model's worst 20: -9.8bp.
+ single trades: 56% win, PF 1.43. Same gain in the most traded names (over $400M a day: +33bp) as in the small ones.
+CHOICE: the model, top 20.
+EXAM 2015 - Mar 2026 (one run): top 20 +23.1bp a night, after costs +16.1bp, t 4.8, +44% a year, sharpe 1.42, 10 of 11 full years up (2022 -10%), worst drop 33%. 2020 alone made +166%.
+ bought 15:51, sold 9:31: +15.8bp after costs, t 4.5. Without the best 1% of nights: +7.8bp, t 2.6. The model's worst 20: -10.2bp a night, negative in all 12 years. PASSED.
+ The plain 60-day habit in the same years: +4.2bp, t 1.4.
+FOUND AFTER THE EXAM: the table had silently dropped (1) real overnight crashes that my splits-cleaner took for another paper (UPST -56%, PACW -44%, ELN -57%), (2) stocks that opened late, 21,700 evenings, -0.26% on average,
+ (3) stocks that never opened again (SIVB, SBNY, YNDX). All put back: late ones with their first real price, vanished ones as -100% if they had fallen 25% in the week before, else 0 (bought out). Everything run again. ONLY THE RUN ON THE CORRECTED TABLE COUNTS.
+CORRECTED TABLE. 2009-2014: +21.2bp a night after 7bp costs, t 6.2, sharpe 2.55, all years up, drop 21%. EXAM 2015 - Mar 2026: +17.3bp, t 5.0, +48% a year, sharpe 1.48, 9 of 11 full years up (2018 -8, 2022 -17), worst drop 41%.
+ 15:51 to 9:31: +17.1bp, t 4.7. Without the best 1% of nights +8.7bp, t 2.8. PASSED on all four points. Plain 60-day habit on the same table: +3.6bp, t 1.2.
+
+ROUND 45 (written before looking). NEW COINS. Idea: a coin that just got its future is sold by its early owners for weeks; the crowd that rushed in pays.
+All Binance futures, dead ones too. A coin's age = days since its first trading day there. On listing years 2020-2023 only: what does a coin do against the average coin on day 2-7, 8-14, 15-30, 31-60, 61-120?
+If one stretch is clearly worse than the average coin after fees paid and received: rule = sell each new coin short through that stretch against the average of all old coins, 5% of the money each, stop at +40% over yesterday's close.
+Chosen on listings up to Dec 2023, exam on listings Jan 2024 - Nov 2026. PASS: exam sharpe at least 0.8 after 0.16% costs per round trip, every full year up.
+DEV RESULT (listings to Dec 2023): day 2-7 -82 / -56bp a day against old coins (listed 2020-21 / 2022-23), day 8-14 -32 / -8, day 15-30 -55 / +1, day 31-60 -9 / -15, day 61-120 -1 / -15.
+As a book, 5% each, stop +40%, 0.16% round trip: day 2-7 +9.5% a year sharpe 0.89; day 2-14 0.92; day 2-30 +26.3%, 1.17, drop 17.8%, every year up (+37 +29 +19 +8); day 2-60 1.29 but drop 33%.
+CHOICE for the exam: day 2-30 (older coins are already in the Coin bot), 5% each, hedge = the average old coin, stop +40%.
+EXAM listings 2024 - Nov 2026: +22.4% a year but sharpe 0.69, worst drop 57.5%, 2024 +76, 2025 +11, 2026 -7%. FAILED. Two of three new coins still sink, but the few that explode take it all back. Not built.
+
+ROUND 46 (written before any run). THE DAY MODEL. Same idea as round 44 for the other half of the clock: from 10:00 to 15:50.
+Facts known at 10:00: last night (the jump at the open), the first 5, 15 and 30 minutes, volume of the first half hour against normal, past nights (5, 20, 60), past days (5, 20, 60), yesterday's day, gains over 5/20/60/250 days,
+normal swing, price, dollars traded, distance to the year high, weekday. Same universe ($50M a day), same learner and setting as round 44, learned again every January on earlier years only.
+Trade: at 10:00 buy the best 20 and sell short the worst 20, 1/40 of the money each, out at 15:50. No shorts in stocks down 10% (exchange rule). Costs 0.04% + 1 cent a share a round trip.
+First look 2009-2014, exam 2015-2026 once. PASS: after costs t of at least 3, at least 9 of 11 years up, still above zero with one minute... (10:01 is not in the table) with 0.05% more cost.
+FIRST LOOK 2009-2014: best 20 up / worst 20 down, half the money each: +13.3bp a day after costs, t 5.9, +39% a year, sharpe 2.40, all 6 years up, worst drop 15%; at 0.05% more cost +8.3bp, t 3.7. Up side +19.0 and down side +25.2bp before costs.
+ Found myself: the 10:00 price was used both to decide and to buy. Changed to the last price before 10:00 for deciding (9:59), buy at the first price after 10:00. The run after this change is the one that counts.
+CORRECTED TABLE 2009-2014 (nothing dropped, price before 10:00 decides, price after 10:00 buys): best 20 / worst 20 +13.7bp a day after costs, t 6.1, sharpe 2.48, all 6 years up, worst drop 18%; 0.05% more cost +8.7bp, t 3.9;
+ bought half an hour late (10:30) and out at the close +10.6bp, t 4.8. A light version without the 5- and 15-minute facts is exactly as good (sharpe 2.48) and needs only one daily bar per stock.
+CHOICE for the exam: light version, 20 up and 20 down, out at 15:50.
+EXAM 2015 - March 2026 (run once, light version, 20 up / 20 down, out at 15:50): +9.6bp a day after costs, t 4.4, +25% a year, sharpe 1.33, worst drop 26%, 67% of months up, 11 of 11 full years up
+ (15 +42, 16 +55, 17 +25, 18 +9, 19 +1, 20 +48, 21 +34, 22 +11, 23 +3, 24 +11, 25 +54; 2026 to March +5). With 0.05% more cost +4.6bp, t 2.1. PASSED on all three points.
+ Honest weak spots: most of it is the short side (+14.2bp t 3.9; the long side alone +5.0bp t 1.5), so it depends on being able to borrow the stock for the day; bought half an hour late +5.2bp t 2.6;
+ only names over $200M a day +6.2bp t 3.6.
+
+ROUND 47 (written before running). MAKING THE NIGHT MODEL SAFER. Everything here is chosen on 2009-2014 only. 2015-2026 was already seen once with the plain version, so what comes out there is a second look and will be called that.
+Tried: the average of 5 models with different random seeds; learning the move cut at 5% instead of 10%; learning the move divided by the stock's normal swing.
+And in the account: 20 / 30 / 40 names; equal money or less money in wilder names; less money at work when the whole book has been swinging a lot in the last 20 nights (target 15% a year).
+Rule for choosing: highest sharpe after costs (0.03% + 1 cent a share) in 2009-2014, but a more complicated version must beat the plain one by at least 0.2.
+
+ROUND 48 (written before any of it was looked at): the forward check. Yahoo daily bars, 5 Jan - 22 Dec 2026, read with the facts the live bot will use (day/nightfacts.py).
+ Night model, light version (daily bars only, no last-half-hour fact), trained only on days before 2026, average of seeds 7, 8, 9. Best 20 at the close, sold at the next official open, 7bp costs.
+ Truly unseen part: April - 22 December 2026, about 183 nights. (January - March were in the exam of round 44.)
+ What to expect: the exam says +17bp a night with a swing of about 180bp a night, so 183 nights give +17 +- 13bp. This can not prove anything; it can only show that something is broken.
+ RULE: under -10bp a night (two swings under the promise) = do not build. Between -10 and +4 = build it, but say plainly that the last nine months did not pay. Over +4 = as promised.
+ Weak spot known before: the list of names comes from Feb-Mar 2026, so names bought out since are missing (11 of 2,387) and names that listed since are missing too.
+RESULT, light night model (one seed): April - 22 December 2026, 183 nights: best 20 +23.3bp a night after costs (t 0.9), best 40 +19.4bp (t 0.8), average stock +8.0bp, worst 40 -19.4bp. By month (best 40, full money):
+ +8 +14 +3 +10 +13 +7 -28 +14 -6. As promised by the exam (over +4), but the swing is enormous this year (49% a year against 25% in the exam): at full money October lost 28%. The live bot needs the swing target.
+
+ROUND 49 (written before testing): the funds' own day.
+WHY: splitting the day book of round 46 showed that since 2015 all of its money comes from the wild funds (3x funds, fear funds): up side +2.5bp t 3.9, short side +4.4bp t 5.2 of the account a day, no losing year in 12 on
+ either side; the single stocks give nothing since 2015 (+1.0bp t 0.7) although they gave +11bp t 7.8 in 2009-2014. What it does: buys funds that are strong in the first half hour, shorts the weak ones.
+UNIVERSE: funds only, $50M+ a day over 20 days, price over $5, normal daily swing (20 days) over 2.5%.
+RULE A (published 2024 by Zarattini, Aziz and Barbon for SPY; no number of mine in it): the usual distance from the open at that time of day over the last 14 days makes a band around max(open, last close) / min(open, last close).
+ Looked at every half hour from 10:00: above the band = long, below = short. Out when the price is back inside: under the higher of band and VWAP for a long, over the lower of both for a short. Everything out at 15:50.
+ Same swing for every fund: weight = 1/swing, together at most 100% of the money.
+RULE B: the light model of round 46, only its funds, best 5 up and worst 5 down, 10:00-15:50.
+COSTS: 0.04% + 1 cent a share for a round trip.
+CHOICE between A, B or half of each on 2009-2014 only. Then 2015 - March 2026. For A those years are a true exam (never looked at); for B they are not (seen in round 46).
+PASS: t of 3 or more, 9 of 11 years up, still above zero with 0.05% more cost.
+AND a last check on days nobody has seen: April - December 2026 from Yahoo hourly bars.
+RULE A on 2009-2014: +5.5bp a day, t 2.2, sharpe 0.90, drop 24%. RULE B (all funds 5/5): +10.5bp, sharpe 0.89.
+RULE C added now (still only 2009-2014 looked at for it): a small model trained on funds only, decision at 10:00, out at 15:50. All facts are measured in the fund's own normal swing: first half hour, gap, yesterday (whole day, open to close,
+ last half hour), 5/20/60 days, volume, place in the morning range, has the morning push worked for this fund lately, and the same facts of the whole market turned into the fund's direction (its link with SPY). Walk-forward by year from 2009.
+2009-2014, each at a 15% swing: A sharpe 1.01, B 0.86, C 0.86; half A half B 1.20 (+16% a year, drop 21%); all three 1.27. The third one adds 0.07 only: left out. CHOICE: half A, half B. Exam now, once.
+EXAM 2015 - March 2026, half A half B: +5.0bp a day, t 3.2, sharpe 0.96, 10 of 11 years up; with 0.05% more cost +0.8bp. It scrapes through on paper, but the truth is one level down:
+ RULE A IS DEAD (-0.8bp, t -0.4, 6 of 11 years down; the published rule does not survive on the wild funds after costs). RULE B carries everything: +10.7bp a day at a 15% swing, t 5.4, sharpe 1.62, 11 of 11 years up, 1.25 with 0.05% more cost.
+ DECISION: A out. The day side is B alone: the round 46 model, funds only, best 5 up and worst 5 down. Its fair expectation is between its two periods (sharpe 0.9 in 2009-14, 1.6 in 2015-26), because "funds only" was seen in the exam years.
+FORWARD CHECK of B (written before looking): the same model trained on days before 2026, all names ranked together, only funds traded, 5 and 5, on Yahoo bars: (a) the last 60 days with half-hour bars, exactly as live, (b) April - December 2026 with hourly bars, decided at 10:30.
+ Expected about +20bp a day on the money used with a swing of 230bp a day: 180 days give +20 +- 17. Under -14bp = something is broken, do not build.
+FORWARD CHECK, B on days nobody had seen: April - 22 December 2026, hourly bars, decided at 10:30: +8.5bp a day (t 0.4; expected +20 +- 22 because the swing is 47% a year now). Last 60 days exactly as live (10:00): -11bp, t 0.2. Not broken, not proven.
+ The single stocks were tried again on the same unseen days: -1.6bp and -7.5bp. Dead, as decided. My guess that one-company funds should go was wrong: 2023 - March 2026 they gave +34.8bp a trade, t 2.6. They stay.
+NIGHT, decided: the full model (with the 15:30-15:50 move) stays: better than the light one on 2009-14 (top 20 sharpe 2.55 against 2.35) and later (1.48 against 1.24). No market hedge: it lowers the sharpe in both periods.
+THE LIVE DESIGN (sizes chosen on 2009-14: each side aims at a 10% yearly swing, by the higher of [what today's picks did together over the last 60 days] and [the book's own last 20 results]):
+ night: best 40 of the full model, bought 15:51, sold at the official open, 7bp costs. day: best 5 / worst 5 funds, 10:00-15:50, 4bp + 1 cent a share. Same money for both.
+              a year   worst drop  sharpe  months up   years
+ 2009-2014     +34%       10%       2.26      72%      6 of 6
+ 2015-Mar 2026 +31%       20%       2.02      78%      10 of 11 (2022 -8%); days up 59%, single trades won 52%
+ Apr-Dec 2026  +6% in nine months, drop 8% (days nobody had seen; read from Yahoo; night model without the last-half-hour fact, day decided at 10:30)
+ FOUR BOXES with the same money each: Mar 2024 - Nov 2026 (coins on OKX) +20.5% a year, worst drop 5.2%, 82% of months and 92% of quarters up (three boxes before: +13.6%, 8.3%).
+ Jul 2020 - Nov 2026 (all Binance coins): +28.8% a year, worst drop 6.7%, 83% of months, 96% of quarters up.
+
+ROUND 50 (written before testing): the five-day model. Same names, same facts at 15:50 as the night model, but the question is: who does best over the next 5 trading days (close to close)?
+ Model: exactly the night model's settings (LightGBM, 300 trees, walk-forward by year), target = 5-day move cut at +-20% minus the day's average. Truth table with crashes, late openings and vanished stocks, as round 44.
+ Book: every evening one fifth of the money goes into the best 20 (4% ... in the end up to 100 lines of 1%), held five days. Costs 7bp a round trip. Also looked at on 2009-14: 1, 2, 10 days; best minus worst.
+ Choice on 2009-2014 only, then one exam on 2015 - March 2026.
+ PASS: t of 3 or more against the average stock of the same days AND a sharpe over 0.9 AND 9 of 11 years up. It must beat the live Dip bot (+12% a year, worst drop 19%), otherwise it is not worth a new box.
+RESULT, 2009-2014: five days: best 20 +7.1bp a day against +6.3bp for the average stock (difference +0.7bp, t 0.3); worst 20 no worse than the rest. KILLED, no exam. The money is in cutting the day in two (night / day), not in holding for days.
+
+ROUND 51 (written before testing): the same night forecasts, a smarter mix. The best 40 are often one single bet (in December 2026 almost all of them are chip stocks).
+ V0 best 40, equal (live). V1 best 40, less money in names with wild nights. V2 go down the list and skip a name when it already moves with 5 or more chosen ones (correlation of the last 60 nights over 0.6), until 40.
+ V3 the textbook answer: from the best 150 take the mix with the best forecast for its swing (no shorts, at most 5% in one name, past 120 nights, correlations halved towards zero).
+ All with the same sizing (10% yearly swing by the higher of picks / own last 20) and 7bp costs. Choice on 2009-2014 only; it must beat V0 by 0.2 of sharpe there, then one look at 2015 - March 2026, where it must also not be worse.
+RESULT 2009-14: V3 sharpe 2.77 against 2.15 (V0), +38% against +24% a year, same worst drop (8%). V1 and V2: nothing. One look at 2015 - March 2026: V3 1.47 against 1.31, +19% against +14% a year, worst drop 17% against 15%: PASSED,
+ but its worst night is -10.2% (2018-02-05, the day the short-fear funds lost 90% after the close) against -5.8%. More than one name can sit at the 5% limit.
+ADDED AFTER THAT LOOK (only to make it safer): limits of 2.5% and 3.5% a name, tiny parts under 0.2% left out. Rule: take the smallest limit that still beats V0 by 0.2 of sharpe in 2009-14. 2.5% = what every name has in V0, so no single crash can hurt more than before.
+RESULT OF THE LIMITS: 2009-14 sharpe 2.15 (V0), 2.33 (2.5%), 2.65 (3.5%), 2.77 (5%): the rule picks 3.5%. 2015 - March 2026 with 3.5%: +16% against +14% a year, sharpe 1.37 against 1.31, worst drop 15% both, worst night -8.5% against -5.8%.
+ Night + day together +33% against +31% a year, worst drop 21% against 20%, months up 76% against 78%. April - December 2026 (unseen): with 2.5% +3% a year against +7% for the night (t 0.3 and 0.7).
+VERDICT: NOT BUILT. Most of the gain came from putting more into single names; with a safe limit little is left, the worst night is bigger and the newest months say no. The bot keeps 40 equal parts.
