@@ -41,7 +41,7 @@ AIM, MAX_ONE, STOP, BAD_DAY = .15, .083, 12.0, .05       # swing a year; biggest
 FIRST, EVERY, BEFORE = 10 * 3600 + 3, 1800, 100          # New York, seconds of the day: first look, every half hour, and the rehearsal 100 seconds before each look
 LAST_LOOK, OUT, SETTLE = 9000 - 3, 600 - 3, 1200         # seconds before the close: last look (13:30), everything out (15:50). Seconds after the close: leftovers get the official closing price
 TICK, OLD_QUOTE, STRANGE = 30, 600, .6                   # seconds between two price checks; a quote older than this = halted; a move of today bigger than this = probably a share merge, not a move
-LEAST, PATIENCE = 7.5e7, 120                             # a name must trade $75M a day (thinner ones earned the least and are the hardest to buy); wait at most two minutes for a real trade to buy at
+LEAST, PATIENCE = 7.5e7, 600                             # a name must trade $75M a day (thinner ones earned the least and are the hardest to buy); how many seconds a chosen name may take until its next real trade
 SPARE, AGAIN = 2, 5400                                    # so many reserves on each side are news-checked before they are needed; news older than this many seconds is read again before a new buy
 
 LISTED = {a for a in TRADEABLE if a not in BINANCE_SYMBOLS and not a.endswith('=F')} - {'NEM'}
@@ -51,9 +51,9 @@ OUTSIDE = set(('GLD IAU GLDM SGOL AAAU BAR SLV SIVR GDX GDXJ RING SIL SILJ NUGT 
 NO_KIND = {'gold', 'silver', 'gold miners', 'government bonds'}
 FILE = os.path.join(trade_ledger.STORAGE_DIR, 'picks.json')
 
-S = {'day': '', 'look': -1, 'use': 0.0, 'swing': 0.0, 'over': '', 'low': 0, 'done': True, 'ai': {}, 'views': {}, 'barred': {}, 'what': {}, 'usual': {}, 'last': {}, 'own': [], 'days': [], 'total': {}, 'stopped_by_ai': [], 'last_error': ''}
+S = {'day': '', 'look': -1, 'use': 0.0, 'swing': 0.0, 'over': '', 'low': 0, 'done': True, 'ai': {}, 'views': {}, 'barred': {}, 'what': {}, 'usual': {}, 'last': {}, 'wait': [], 'own': [], 'days': [], 'total': {}, 'stopped_by_ai': [], 'last_error': ''}
 PX = {}                                                  # newest price of every open pick: {name: (price, time)}
-_wake, _busy = None, asyncio.Lock()
+_wake, _busy, _looking = None, asyncio.Lock(), False         # _looking: a look is running right now (one to three minutes)
 
 
 def load():
@@ -205,16 +205,6 @@ async def live(names: list) -> dict:
     return {a: x for g in got.values() for a, x in g.items()}
 
 
-async def first_trades(names: list, since: float) -> dict:
-    """The first real trade of every name after the choice was made. The last price before it may be minutes old: a price nobody can get any more would make the paper money look better than it is."""
-    out, end = {}, time.time() + PATIENCE
-    while len(out) < len(names) and time.time() < end:
-        out.update({a: q for a, q in (await live([a for a in names if a not in out])).items() if q['at'] >= since})
-        if len(out) < len(names):
-            await asyncio.sleep(3)
-    return out
-
-
 async def read_line(today: str, weekday: int) -> tuple:
     book = (await N.morning(today))['names']
     now = await live(list(book))
@@ -274,45 +264,66 @@ async def look(hands, today: str, weekday: int, k: int) -> list:
             break
         sell, buy = choose(line, mine, first, barred())                                      # one was stopped: the next best takes its place
     use = money_used(buy, book) if first else (S['use'], S['swing'])
-    got, S['last_error'] = await first_trades([a for _, a in buy], int(time.time())), ''
-    for s, a in [x for x in buy if x[1] not in got]:     # nobody traded it for two minutes: its place stays empty, and nothing is sold for it
-        buy.remove((s, a)); S['last_error'] = f'{a}: no trade for two minutes, left out'
-        sell = [x for x in sell if x != next((y for y in reversed(sell) if y[0] == s), None)]
-    fresh = {**now, **await live([a for _, a in sell]), **got} if sell else {**now, **got}
     if not hands.on():
         return []                                        # switched off in the meantime
-    S['use'], S['swing'] = use
-    for key in sell:
-        await close(hands, mine[key], fresh[key[1]]['price'], 'swapped')
-    opened = []
-    for s, a in buy:
-        price, x = fresh[a]['price'], pick_news.about(a, fresh[a]['name'])
-        if abs(price / now[a]['price'] - 1) > .05:
-            continue                                     # jumped 5% within seconds: a bad quote or a halt
-        view = (S['ai'].get(a) or {}).get('view', 0) * (1 if x['x'] > 0 else -1) * s
-        push = votes.record('picks_news')['power'] * view    # 0 until the AI has proven itself
-        size = round(engine._equity * min(S['use'] / (2 * EACH) * (1 + push / 2), MAX_ONE), 2)
-        r = await engine.open_position(a, 'BUY' if s > 0 else 'SELL', price, size, stop_loss_pct=STOP, take_profit_pct=0, trailing=0, kind='pick', fee_bps=round((N.DAY_COST + N.SHARE / price) * 1e4, 3))
-        if r.get('ok'):
-            p = engine.positions[r['position']['id']]
-            p.take_profit = 0.0
-            p.ai_mode = hands.ai()[0] if (S['ai'].get(a) or {}).get('asked') else 'none'
-            PX[a] = (price, time.time())
-            opened.append(p)
-            hands.opened(p, {'bet': pick_news.bet(a, s, x), 'fund': pick_news.fund_text(a, x['x']), 'expected_pct': round(s * line[a][0] * 100, 3), 'cost_pct': round(line[a][1] * 100, 3), 'today_pct': round(line[a][2] * 100, 2), 'ai': S['ai'].get(a), 'look': k})
-        else:
-            S['last_error'] = f"{a}: {r.get('error')}"
+    since, old = int(time.time()), {s: [a for x, a in sell if x == s] for s in (1, -1)}
+    S.update(look=k, done=False, use=use[0], swing=use[1], last_error='', wait=[], last={'t': since, 'line': len(line), 'market': len(now), 'sold': [], 'bought': [], 'left_out': [], 'top': [top(line, 1), top(line, -1)]})
+    for s, a in reversed(buy):                           # the last new names of each side are its swaps
+        S['wait'].insert(0, {'side': s, 'asset': a, 'since': since, 'seen': now[a]['price'], 'out': old[s].pop() if old[s] else '', 'expected_pct': round(s * line[a][0] * 100, 3), 'cost_pct': round(line[a][1] * 100, 3), 'today_pct': round(line[a][2] * 100, 2), 'look': k})
+    for a in {*S['last']['top'][0], *S['last']['top'][1], *(a for _, a in buy)}:
+        c = book[a]['c']
+        S['what'][a], S['usual'][a] = now[a]['name'], round(N._swing((c[1:] / c[:-1] - 1)[:-1], 20, 15), 4)
     for key, p in mine.items():
         if key not in sell and p.status == 'open':
             if p.asset in now:
                 PX[p.asset] = (now[p.asset]['price'], time.time())
             rounds.note(p.id, p.asset, p.direction, p.size, p.entry_price, price_of(p), p.entry_time, 'kept')
-    S.update(look=k, done=False, last={'t': int(time.time()), 'line': len(line), 'market': len(now), 'sold': [a for _, a in sell], 'bought': [p.asset for p in opened], 'top': [top(line, 1), top(line, -1)]})
-    for a in {*S['last']['top'][0], *S['last']['top'][1], *(p.asset for p in opened)}:
-        c = book[a]['c']
-        S['what'][a], S['usual'][a] = now[a]['name'], round(N._swing((c[1:] / c[:-1] - 1)[:-1], 20, 15), 4)
     save()
-    hands.looked(k, sell, opened, len(line))
+    opened = []
+    for i in range(4):                                   # most names trade every few seconds. For the others step() goes on
+        opened += await fill(hands)
+        if not S['wait']:
+            break
+        await asyncio.sleep(3)
+    save()
+    hands.looked(k, S['last']['sold'], opened, len(line))
+    return opened
+
+
+async def fill(hands) -> list:
+    """Buys what the last look chose, each name at its first real trade after the choice. The last price before it may be minutes old, and a price nobody can get any more would
+    make the paper money look better than it is. A swap sells the old pick at that same moment. No trade in ten minutes: the place stays empty and nothing is sold for it."""
+    got = await live(list(dict.fromkeys(a for x in S['wait'] for a in (x['asset'], x['out']) if a)))
+    engine, opened = hands.engine(), []
+    if not hands.on():
+        S['wait'] = []                                   # switched off in the meantime
+    for x in list(S['wait']):
+        a, s, q = x['asset'], x['side'], got.get(x['asset'])
+        traded = bool(q) and q['at'] >= x['since']
+        if not traded and time.time() < x['since'] + PATIENCE:
+            continue
+        S['wait'].remove(x)
+        old = next((p for p in picks(engine) if (side_of(p), p.asset) == (s, x['out'])), None)
+        if not traded or abs(q['price'] / x['seen'] - 1) > .05 or old and got.get(x['out'], {'age': 9e9})['age'] > OLD_QUOTE:
+            S['last']['left_out'].append(a)              # no trade, or it jumped 5% since the choice (a bad quote or a halt), or the old pick cannot be sold now
+            continue
+        if old:
+            await close(hands, old, got[x['out']]['price'], 'swapped')
+            S['last']['sold'].append(x['out'])
+        price, info, ai = q['price'], pick_news.about(a, q['name']), S['ai'].get(a) or {}
+        push = votes.record('picks_news')['power'] * ai.get('view', 0) * (1 if info['x'] > 0 else -1) * s        # 0 until the AI has proven itself
+        size = round(engine._equity * min(S['use'] / (2 * EACH) * (1 + push / 2), MAX_ONE), 2)
+        r = await engine.open_position(a, 'BUY' if s > 0 else 'SELL', price, size, stop_loss_pct=STOP, take_profit_pct=0, trailing=0, kind='pick', fee_bps=round((N.DAY_COST + N.SHARE / price) * 1e4, 3))
+        if not r.get('ok'):
+            S['last_error'] = f"{a}: {r.get('error')}"
+            continue
+        p = engine.positions[r['position']['id']]
+        p.take_profit = 0.0
+        p.ai_mode = hands.ai()[0] if ai.get('asked') else 'none'
+        PX[a] = (price, time.time())
+        S['last']['bought'].append(a)
+        opened.append(p)
+        hands.opened(p, {'bet': pick_news.bet(a, s, info), 'fund': pick_news.fund_text(a, info['x']), 'ai': S['ai'].get(a), 'waited_s': int(time.time()) - x['since'], **{k: x[k] for k in ('expected_pct', 'cost_pct', 'today_pct', 'look')}})
     return opened
 
 
@@ -326,7 +337,7 @@ def new_day(engine, today: str):
         return
     if S['day'] and not S['done']:
         finish(engine)                                   # yesterday ended while the server was off
-    S.update(day=today, look=-1, use=0.0, swing=0.0, over='', low=0, done=True, ai={}, views={}, barred={}, what={}, usual={})
+    S.update(day=today, look=-1, use=0.0, swing=0.0, over='', low=0, done=True, wait=[], ai={}, views={}, barred={}, what={}, usual={})
 
 
 # ── the clock ──
@@ -353,6 +364,7 @@ async def settle(hands, left: list, today: str, after: bool):
 
 async def step(now: float, hands) -> float:
     """Does what is due at this moment. Gives back after how many seconds to look again."""
+    global _looking
     ny = datetime.fromtimestamp(now, N.NY)
     today, sec, shut, engine = ny.strftime('%Y-%m-%d'), ny.hour * 3600 + ny.minute * 60 + ny.second, closes_at(ny.strftime('%Y-%m-%d')), hands.engine()
     left = [p for p in picks(engine) if day_of(p.entry_time) < today or shut and sec >= shut * 60 + SETTLE]
@@ -388,17 +400,27 @@ async def step(now: float, hands) -> float:
                 await close(hands, p, PX[p.asset][0], 'end_of_day' if out else 'bad_day' if lost else 'stop')
         if lost and not out:
             S['over'] = today
+        if out or lost:
+            S['wait'] = []
         still = len(picks(engine))
         if out or still < len(mine):
             save(); hands.save()
         if out:
             return 15 if still else .2
+    if S['wait']:
+        if await fill(hands):
+            save(); hands.save()
+        wait = 10 if S['wait'] else wait
     M = marks(shut)
     due = max((k for k, t in enumerate(M) if t <= sec), default=-1)
     if hands.on() and S['over'] != today and sec < M[-1] + EVERY:
         done = S['look'] if S['day'] == today else -1
         if due > done:                                   # also when V3.5 was started late: the look that was missed is done right away
-            await look(hands, today, ny.isoweekday(), due)
+            _looking = True
+            try:
+                await look(hands, today, ny.isoweekday(), due)
+            finally:
+                _looking = False
             hands.save()
             return 1
         ahead = [k for k, t in enumerate(M) if t > sec]
@@ -453,7 +475,7 @@ def begin(engine):
 
 def reset():
     """Factory reset: V3.5 forgets everything, its picks too."""
-    S.update(day='', look=-1, use=0.0, swing=0.0, over='', low=0, done=True, ai={}, views={}, barred={}, what={}, usual={}, last={}, own=[], days=[], total={}, stopped_by_ai=[], last_error='')
+    S.update(day='', look=-1, use=0.0, swing=0.0, over='', low=0, done=True, wait=[], ai={}, views={}, barred={}, what={}, usual={}, last={}, own=[], days=[], total={}, stopped_by_ai=[], last_error='')
     PX.clear()
     save()
 
@@ -504,7 +526,7 @@ def status(engine) -> dict:
         rows.append({'asset': p.asset, 'side': 'UP' if side_of(p) > 0 else 'DOWN', 'bet': pick_news.bet(p.asset, side_of(p), x), 'times': abs(x['x']), 'fund': pick_news.fund_text(p.asset, x['x']), 'size': p.size, 'since': p.entry_time,
                      'pct': round(gain(p, price) * 100, 2), 'usd': round(p.size * gain(p, price), 2), 'news': a.get('why') or '', 'ai_view': a.get('view', 0) * (1 if x['x'] > 0 else -1) * side_of(p)})
     L = S['last']
-    return {'open': sorted(rows, key=lambda r: -r['usd']), 'next': next_look(time.time()), 'last_look': L.get('t'), 'line': L.get('line'), 'use': round(S['use'] * 100), 'today_usd': round(today_result(engine), 2) if S['day'] == day_of(time.time()) else 0,
+    return {'open': sorted(rows, key=lambda r: -r['usd']), 'looking': _looking, 'next': next_look(time.time()), 'last_look': L.get('t'), 'line': L.get('line'), 'use': round(S['use'] * 100), 'waiting': [f"{pick_news.bet(x['asset'], x['side'], about(x['asset']))} ({x['asset']})" for x in S['wait']], 'left_out': L.get('left_out') or [], 'today_usd': round(today_result(engine), 2) if S['day'] == day_of(time.time()) else 0,
             'stopped_by_ai': [x for x in S['stopped_by_ai'] if x['day'] == S['day']], 'days': S['days'][-10:], 'total': S['total'], 'over': S['over'] == day_of(time.time()), 'last_error': S['last_error'] or None}
 
 

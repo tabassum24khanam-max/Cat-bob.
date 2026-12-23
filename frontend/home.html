@@ -194,9 +194,12 @@ async function loadV35() {
   const add = h => $('v35').insertAdjacentHTML('beforeend', h), note = h => add(`<div class="note">${h}</div>`);
   if (P.open.length) add('<table class="picks">' + P.open.map(o => `<tr><td><b>${esc(o.bet)}</b><div class="note">${o.side === 'UP' ? 'owns' : 'bets against'} ${esc(o.asset)}${o.fund ? ', a ' + esc(o.fund) : ''}${o.ai_view && o.news ? '. News: ' + esc(o.news) : ''}</div></td><td>${pct(o.pct, 1)}<div class="note">${usd(o.usd)}</div></td></tr>`).join('') + '</table>');
   if (ai.length) note(opens(ai.map(h => ({a:h.asset, d:h.direction, p:h.unrealized_pnl_pct}))));
+  if ((P.waiting || []).length) note('Buys at the next real trade: ' + P.waiting.map(esc).join(', '));
+  if ((P.left_out || []).length) note('Not bought, nobody traded it for ten minutes: ' + P.left_out.map(esc).join(', '));
   for (const x of P.stopped_by_ai) note(`The AI stopped ${esc(x.asset)}: ${esc(x.why)}`);
   if (P.over) note('<b>Lost 5% today, so it sold everything. It starts again tomorrow.</b>');
-  if (d.enabled && P.next) note('Next look: ' + when(P.next));
+  if (P.looking) note('<b>Reading prices and news right now. New picks in 1 to 3 minutes.</b>');
+  else if (d.enabled && P.next) note('Next look: ' + when(P.next));
   if (T.days) note(`Days up: <b>${T.days_up}</b> of ${T.days}, ${usd(T.usd)}. Picks won: ${T.won} of ${T.trades}`);
   const h = (await get('/rounds').catch(() => ({today:{n:0}}))).today;
   if (h.n) note(`Half hours today: won <b>${h.won}</b> of ${h.n}`);

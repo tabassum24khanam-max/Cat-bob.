@@ -289,6 +289,7 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
       single trades       51.4% won, a win is 1.13 times a loss. It wins as a group, not one by one.
     HONEST: it is the same brain as the day half of the Night & Day bot, so these are not two independent ideas. The model had been looked at on these years before, so this is no clean exam. Live results will be lower.
     MONEY: the picks together aim at a swing of 15% a year, one pick at most 8.3% of the account with a stop at 12% (= 1% of the account), all out after -5% in a day.
+    HONEST PRICES: a pick is bought at the first real trade after the choice, never at the price the choice was made with. Busy names take seconds, thin ones up to ten minutes; nobody trades it = the place stays empty.
     WHAT THE AI DOES NOW: it reads the news of all picks in ONE question and can stop one on a hard fact (buyout, trading halt, fund closing, share merge). Its own up or down is written down and marked the same
     evening (voter picks_news in votes.py); it changes the size of a bet only after 100 calls on 20 days that clearly beat luck. AI dead or off: the picks go on.
     COST: before about 5 calls for every name and check, $0.0017 a decision, about $0.09 a trading day for four names. Now one short question for up to 14 names, about $0.001 for the first look and next to nothing later.

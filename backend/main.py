@@ -6029,9 +6029,9 @@ class _PickHands:
     @staticmethod
     def looked(k: int, sold: list, opened: list, names: int):
         from telegram_bot import send_message
-        if sold or opened or not k:
+        if sold or opened or picker.S['wait'] or not k:
             say = lambda p: f"{p.asset} ({pick_news.bet(p.asset, picker.side_of(p), picker.about(p.asset))})"
-            asyncio.create_task(send_message(f"V3.5 PICKS out of {names} funds and stocks\nNew: {', '.join(map(say, opened)) or 'nothing good enough'}" + (f"\nSwapped out: {', '.join(a for _, a in sold)}" if sold else '')))
+            asyncio.create_task(send_message(f"V3.5 PICKS out of {names} funds and stocks\nNew: {', '.join(map(say, opened)) or 'nothing good enough'}" + (f"\nSwapped out: {', '.join(sold)}" if sold else '') + (f"\nBuys at the next trade: {', '.join(x['asset'] for x in picker.S['wait'])}" if picker.S['wait'] else '')))
 
     @staticmethod
     def ended(day: dict):

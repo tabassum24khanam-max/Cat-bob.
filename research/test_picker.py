@@ -1,5 +1,5 @@
 """V3.5's picks: the rule on 20 real days of the research, then whole trading days on a made-up market through the real main.py. No network, no AI money, fake clock.
-python research/test_picker.py [day] [switches] [trouble] [broken] [claude]"""
+python research/test_picker.py [day] [switches] [trouble] [broken] [waiting] [claude]"""
 import asyncio, json, os, re, shutil, sys, tempfile, time
 from datetime import datetime, timedelta
 from email.utils import formatdate
@@ -51,13 +51,14 @@ wild = np.where([a in FUND or a in STOCKS for a in NAMES], .035, .015); gap, bod
 Op, Cl = np.zeros((K, len(NAMES))), np.zeros((K, len(NAMES))); last = rng.uniform(20, 300, len(NAMES))
 for i in range(K):
     Op[i] = last * (1 + gap[i]); Cl[i] = Op[i] * (1 + body[i]); last = np.clip(Cl[i], 15, 900)
-VOL = rng.uniform(3e6, 9e6, (K, len(NAMES))); PUSH, AGE, LAST, DOWN, AI, NET, ASKED = {}, {}, {}, set(), {'say': {}, 'dead': False}, {'n': 0, 'down': False, 'slow': 0.}, []
+VOL = rng.uniform(3e6, 9e6, (K, len(NAMES))); PUSH, AGE, LAST, DOWN, AI, NET, ASKED = {}, {}, {}, set(), {'say': {}, 'dead': False}, {'n': 0, 'down': False, 'slow': 0.}, []; BUSY = []
 
 def ny(day, hm, s=0): return datetime.fromisoformat(day).replace(hour=int(hm[:2]), minute=int(hm[3:5]), second=s, tzinfo=N.NY).timestamp()
 def price(a, t):
     x = datetime.fromtimestamp(t, N.NY); i = CAL.index(x.strftime('%Y-%m-%d')); m = x.hour * 60 + x.minute + x.second / 60
     k = min(1, max(0, (m - 570) / ((closes_at(CAL[i]) or 960) - 570))); return float(Op[i, J[a]] * (1 + body[i, J[a]] * k) * PUSH.get(a, 1.))
 def yahoo(req):
+    if P._looking: BUSY.append(CLOCK['t'])
     NET['n'] += 1; CLOCK['t'] += NET['slow']; p, q, t = req.url.path, req.url.params, CLOCK['t']; x = datetime.fromtimestamp(t, N.NY); today, m = x.strftime('%Y-%m-%d'), x.hour * 60 + x.minute
     if NET['down']: return httpx.Response(404 if 'chart' in p else 503)
     if 'spark' in p:
@@ -120,6 +121,7 @@ def day():
     A0 = [(x, len(y)) for x, y, _ in ASKED]; check('the news of the likely picks is read before the look, in one question', len(ASKED) == 1 and 10 <= A0[0][1] <= 14 and A0[0][0] < ny(d0, '10:00'), A0)
     NET['slow'] = 0.; run(d0, '10:00', '10:01'); O = opened(); t0 = O[0].entry_time if O else 0
     check('10:00:03 five up and five down', len(O) == 10 and sum(P.side_of(p) for p in O) == 0 and ny(d0, '10:00', 3) <= t0 <= ny(d0, '10:00', 6), [(p.asset, p.direction, p.entry_time - ny(d0, '10:00')) for p in O])
+    check('while it looks, the page says so', BUSY and min(BUSY) >= ny(d0, '10:00') and P.status(E())['looking'] is False, BUSY[:3])
     check('only funds and stocks of the app, no gold, silver or government bonds', all((p.asset in FUND or p.asset in STOCKS) and p.asset not in ('GLD', 'TLT') and int(p.asset[1:] if p.asset[1:].isdigit() else 0) % 10 not in (4, 5, 9) for p in O), [p.asset for p in O])
     book, now, line = do(P.read_line(d0, 1)); order = sorted(line, key=lambda a: -(line[a][0] - line[a][1])); low = [a for a in sorted(line, key=lambda a: -(-line[a][0] - line[a][1])) if line[a][2] > N.NO_SHORT]
     check('they really are the two ends of the line', {p.asset for p in O if p.direction == 'BUY'} == set(order[:5]) and {p.asset for p in O if p.direction == 'SELL'} == set(low[:5]), (order[:6], low[:6], [(p.asset, p.direction) for p in O]))
@@ -160,13 +162,25 @@ def trouble():
     fresh(); run(d0, '09:20', '15:00'); O = [p.asset for p in opened()]; CLOCK['t'] = ny(d1, '09:00'); run(d1, '09:00', '09:05'); check('server down over the close: sold at the close of their own day', not opened() and all(abs(r['exit_price'] / Cl[D, J[r['asset']]] - 1) < 1e-9 for r in ledger()[-len(O):]) and P.S['days'][-1]['day'] == d0, ledger()[-1:]); run(d1, '09:05', '10:01'); check('and the new day is normal', len(opened()) == 10 and all(P.day_of(p.entry_time) == d1 for p in opened()))
 
 def broken():      # restart, Yahoo down, prices missing
-    fresh(); run(d0, '09:20', '10:00'); a = next(iter(P.S['ai'])); LAST[a] = ny(d0, '09:59', 50); run(d0, '10:00', '10:04')
-    check('nobody trades it any more: not bought at an old price, the other nine are', len(opened()) == 9 and a not in {p.asset for p in opened()} and 'no trade for two minutes' in P.S['last_error'], (a, P.S['last_error'], [p.asset for p in opened()]))
     fresh(); run(d0, '09:20', '11:40'); H.save(); P.save(); want = {(p.id, p.size) for p in opened()}; look = P.S['look']; eq = E()._equity; E().positions.clear(); E()._equity = 5; P.PX.clear(); P.S.update(day='', look=-1, use=0., last={}); N.SHARED.clear(); main.load_bot_state(); P.load()
     check('restart in the middle of the day: everything is back', {(p.id, p.size) for p in opened()} == want and P.S['look'] == look and E()._equity == eq and all(p.kind == 'pick' and p.fee_bps for p in opened())); run(d0, '11:40', '11:59'); check('nothing is bought twice', {(p.id, p.size) for p in opened()} == want and P.S['look'] == look); run(d0, '11:59', '15:52'); check('and the day ends normally', not opened())
     fresh(); NET['down'] = True; run(d0, '09:20', '10:19'); check('Yahoo is down: no picks, the problem is shown', not opened() and P.S['last_error'], P.S['last_error']); NET['down'] = False; run(d0, '10:19', '10:29'); check('it comes back: picks are made then', len(opened()) == 10 and not P.S['last_error'], (len(opened()), P.S['last_error']))
     fresh(); DOWN.update(NAMES[::3]); run(d0, '09:20', '10:05'); check('a third of the prices is missing: better no picks than wrong ones', not opened() and 'prices could be read' in P.S['last_error'], P.S['last_error'])
     fresh(); run(d0, '09:20', '10:02'); main._autotrader['_mtm_pause_until'] = CLOCK['t'] + 1e5; n = len(P.picks(E(), False)); run(d0, '10:02', '13:59'); check('account brake on: no new picks', len(P.picks(E(), False)) == n and not H.on())
+
+def waiting():      # names that trade only now and then
+    slow = lambda: (fresh(), run(d0, '09:20', '10:00'), LAST.update({'x': next(iter(P.S['ai']))}), LAST.update({LAST['x']: ny(d0, '09:59', 50)}), run(d0, '10:00', '10:04'), LAST.pop('x'))[-1]
+    a = slow(); q = P.status(E()); check('nobody trades it: the other nine are bought within seconds, the page says what is still missing', len(opened()) == 9 and max(p.entry_time for p in opened()) <= ny(d0, '10:00', 15) and a not in {p.asset for p in opened()} and len(q['waiting']) == 1 and a in q['waiting'][0] and not q['left_out'], (a, q['waiting'], q['last_error']))
+    LAST.pop(a); PUSH[a] = 1.01; run(d0, '10:04', '10:05'); w = next((p for p in opened() if p.asset == a), None); check('then somebody does: bought at that price, not at the old one', w and len(opened()) == 10 and w.entry_time >= ny(d0, '10:04') and abs(w.entry_price / price(a, w.entry_time) - 1) < 1e-4 and not P.S['wait'] and w.size == opened()[0].size, w)
+    a = slow(); run(d0, '10:04', '10:12'); check('nobody for ten minutes: the place stays empty and the page says so', len(opened()) == 9 and not P.S['wait'] and P.status(E())['left_out'] == [a] and not P.S['last_error'], (P.S['wait'], P.status(E())['left_out'])); run(d0, '10:12', '15:52'); check('and the day ends normally', not opened() and P.S['done'])
+    a = slow(); PUSH[a] = 1.07; LAST.pop(a); run(d0, '10:04', '10:05'); check('it jumped 7% since the choice: left out', len(opened()) == 9 and P.S['last']['left_out'] == [a])
+    a = slow(); do(main.autotrader_stop()); LAST.pop(a); run(d0, '10:04', '10:06'); check('STOP while it waits: not bought any more', len(opened()) == 9 and not P.S['wait'])
+    a = slow(); do(main.autotrader_cashout()); do(main.autotrader_start(main.AutotraderStartRequest(assets=[], starting_equity=1e6))); main._autotrader['_run_generation'] += 1; LAST.pop(a); run(d0, '10:04', '10:06'); check('cash out and START while it waits: ten new picks, none twice', len(opened()) == 10 and len({p.asset for p in opened()}) == 10 and not P.S['wait'])
+    a = slow(); H.save(); P.save(); n = {p.id for p in opened()}; E().positions.clear(); P.PX.clear(); P.S.update(day='', look=-1, wait=[], last={}); main.load_bot_state(); P.load(); LAST.pop(a); run(d0, '10:04', '10:06'); check('restart while it waits: bought afterwards, nothing twice', len(opened()) == 10 and n < {p.id for p in opened()} and a in {p.asset for p in opened()})
+    fresh(); run(d0, '09:20', '10:02'); o = opened()[0]; k = P.side_of(o); b = next(x for x in P.S['last']['top'][0 if k > 0 else 1] + sorted(FUND) if x not in {p.asset for p in opened()}); t = CLOCK['t']; LAST[b] = t - 60
+    P.S['wait'] = [{'side': k, 'asset': b, 'since': int(t), 'seen': price(b, t), 'out': o.asset, 'expected_pct': 1, 'cost_pct': .1, 'today_pct': 0, 'look': 0}]; run(d0, '10:02', '10:03'); check('a swap waits for the new one, the old one stays until then', o.status == 'open' and len(opened()) == 10 and P.S['wait'])
+    AGE[o.asset] = 3000; LAST.pop(b); W = [dict(x) for x in P.S['wait']]; run(d0, '10:03', '10:04'); check('the old one is halted: no swap', o.status == 'open' and b not in {p.asset for p in opened()} and not P.S['wait'])
+    AGE.pop(o.asset); P.S['wait'] = [{**W[0], 'since': int(CLOCK['t'])}]; run(d0, '10:04', '10:05'); check('both trade: the old one is sold and the new one bought at the same moment', o.status == 'closed' and ledger()[-1]['exit_reason'] == 'swapped' and b in {p.asset for p in opened()} and len(opened()) == 10 and abs(o.exit_time - next(p for p in opened() if p.asset == b).entry_time) <= 1, (ledger()[-1:], b))
 
 def claude():      # trades the same names, blind
     C = claude_bot; C.S.update(enabled=True, equity=1e5, positions={}, closed=[], last={}, mark=['x', 1e5]); fresh(); run(d0, '09:20', '09:40'); b = do(main.claude_brief()); check('before the first look there is nothing for Claude', b['assets'] == [] and '10:00' in b['say'], b)
@@ -178,6 +192,6 @@ def claude():      # trades the same names, blind
     do(main.autotrader_reset()); check('factory reset forgets the picks too', not P.S['total'] and not P.S['day'] and not opened())
 
 T0 = REAL()
-for part in (day, switches, trouble, broken, claude):
+for part in (day, switches, trouble, broken, waiting, claude):
     if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]: part()
 print(f'\n{OK} ok, {BAD} FAIL, {REAL() - T0:.0f} s'); shutil.rmtree(T, ignore_errors=True); sys.exit(BAD)

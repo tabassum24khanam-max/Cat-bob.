@@ -60,7 +60,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 - **Telegram:** not set up (optional). If set, a daily trade file is sent at 00:10 UTC.
 
 ## Tests (all offline, no AI calls)
-- `research/test_picker.py [day] [switches] [trouble] [broken] [claude]`: V3.5's picks. 20 real days of the research must give the same picks, then whole made-up trading days through `main.py`. The parts can run side by side.
+- `research/test_picker.py [day] [switches] [trouble] [broken] [waiting] [claude]`: V3.5's picks. 20 real days of the research must give the same picks, then whole made-up trading days through `main.py`. The parts can run side by side.
 - `research/test_v35_offline.py`: the old AI pipeline of V3.5 (coins) with a fake AI and fake prices.
 - `research/test_votes.py`: voting power rules and a luck simulation.
 - `research/test_news.py`: the news desk on made-up feeds.
