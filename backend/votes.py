@@ -34,7 +34,7 @@ VOTERS = {
     'united': ('All 3 AI judges agree', 117, 50),
     'analyst': ('AI chart analyst', 118, 47),
     'news': ('AI news desk (real, dated news since 23 Dec)', 103, 58),
-    'claude': ('Claude, once a day', 0, None),
+    'claude': ('Claude, every half hour', 0, None),
     'money': ('Smart money score', 121, 58),
     'model': ('Price model (no AI)', 0, None),
     'trend': ('1 hour, 4 hour and daily trend', 32868, 46),

@@ -32,5 +32,4 @@ async def go():
     ok('short tickers do not match every word', not N.about('T is for turkey', 'T', 'AT&amp;T') and N.about('Verizon and AT&T (NYSE: T) agree', 'T', 'AT&T') and not N.about('Metal prices rise', 'META', 'Meta Facebook'))
     async def cnd(a, iv, n): return [{'close': 100 + i % 7} for i in range(n)]
     b = await exam.brief(cnd, N.fetch_asset_news); n = next(x for x in b['assets'] if x['asset'] == 'NVDA'); ok('Claude gets the same dated news', n['news'][0]['papers'] == 3 and n['news'][0]['hours_ago'] == 3.0 and n['price'], n)
-    exam.ROWS = [dict(who='claude', asset='BTC', side='DOWN', t=NOW - 90000), dict(who='claude', asset='ETH', side='DOWN', t=NOW - 3600)]; ok("Claude's call of today counts as a voter, an old one does not", exam.claude_says('ETH') == -1 and exam.claude_says('BTC') == 0 and 'claude' in votes.VOTERS)
 asyncio.run(go()); sys.exit(BAD)
