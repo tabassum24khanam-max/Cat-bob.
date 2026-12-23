@@ -43,6 +43,7 @@ import ghost_lab
 import carry_bot
 import coin_bot
 import dip_bot
+import night_bot
 from us_calendar import closes_at
 import exam
 import votes
@@ -1138,6 +1139,7 @@ async def startup():
     asyncio.create_task(carry_bot.loop())
     asyncio.create_task(coin_bot.loop())
     asyncio.create_task(dip_bot.loop())
+    asyncio.create_task(night_bot.loop())
     asyncio.create_task(exam.loop(fetch_current_price))
     asyncio.create_task(votes.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
@@ -5520,6 +5522,11 @@ async def stop_all_bots():
         out['coin_bot'] = True
     except Exception as e:
         out['coin_bot'] = f'error {e}'
+    try:
+        night_bot.stop()      # buys nothing new; the night is sold at the next open, the day bets at 15:50
+        out['night_bot'] = True
+    except Exception as e:
+        out['night_bot'] = f'error {e}'
     out.update(await _v2_box_stop_loops())
     try:
         await frozen_box.stop_process()     # frees ~325 MB of Railway memory; its state stays saved
@@ -5851,6 +5858,38 @@ async def coins_start():
 async def coins_stop():
     coin_bot.stop()       # no new picks; the open bets run off within 7 days
     return {"ok": True, "open": len(coin_bot.S['positions'])}
+
+
+@app.get("/night/status")
+async def night_status():
+    return night_bot.status()
+
+
+@app.post("/night/start")
+async def night_start():
+    night_bot.start()
+    return {"ok": True}
+
+
+@app.post("/night/stop")
+async def night_stop():
+    night_bot.stop()      # the night is still sold at the next open, the day bets at 15:50
+    return {"ok": True, "open": len(night_bot.S['night']) + len(night_bot.S['day'])}
+
+
+_night_look = {'t': 0, 'job': None}
+
+
+@app.get("/night/look")
+async def night_look():
+    """What the Night & Day bot would buy with the last prices. Buys nothing. Read at most once in 10 minutes."""
+    if not _night_look['job'] or time.time() - _night_look['t'] > 600:
+        _night_look.update(t=time.time(), job=asyncio.create_task(night_bot.look()))
+    try:
+        return await asyncio.shield(_night_look['job'])
+    except Exception as e:
+        _night_look['job'] = None
+        return {"error": str(e)[:200]}
 
 
 @app.get("/exam")

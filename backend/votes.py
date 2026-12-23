@@ -42,7 +42,8 @@ VOTERS = {
 # measured on old prices, after costs: docs_edge_search.txt sections 15 and 16
 PROVEN = [('Stock dips while the market is scared', 3483, 65, 'Dip bot'), ('Index fund dips', 323, 72, 'Dip bot'), ('Sector fund dips', 1490, 67, 'Dip bot'),
           ('Coins with pushy buyers', 336, 59, 'Coin bot, weeks'), ('Coins with a low betting fee', 336, 56, 'Coin bot, weeks'),
-          ('Its four facts together', 336, 62, 'Coin bot, weeks')]
+          ('Its four facts together', 336, 62, 'Coin bot, weeks'), ('Best 40 stocks over night', 588, 61, 'Night & Day bot, weeks'),
+          ('Best and worst 5 funds by day', 588, 60, 'Night & Day bot, weeks')]
 USELESS = [('32 chart signals (RSI, MACD, trend and so on)', 105457, 'about 50')]
 
 S = {'open': {}, 'days': {}}       # open: 'voter|asset' -> [side, price, time].  days: voter -> {day: [calls, right, sum of % after fees]}

@@ -218,3 +218,40 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     32 selling dips at the same close (-3% a year in 2013-2020). 33 choosing dips by their night and day parts. 34 coin trends (exam +5.6% a year, sharpe 0.78, needed 0.8).
     37 holding index stocks only overnight (2005-14 +46% a year, 2015-26 +5.9%, drop 39%: traded away). 40 getting paid for crash fear (VIX futures: 2006-15 fine, 2016-26 +2.4% a year,
     drop 27%). My first print of round 40 looked superb because it used the same day's fear: a leak, thrown away.
+
+25. THE TWO HALVES OF THE CLOCK (rounds 30, 44, 46; plans in research/PREREG29-51.txt). New data: every US stock and fund, minute by minute, 2003 - March 2026, dead ones too.
+    Published idea: a stock that usually gains at night keeps gaining at night, one that usually gains by day keeps gaining by day. As a plain habit it is too thin for the costs
+    since 2015 (+6.6bp a night, t 2.1: failed by a hair). A model of small decision trees that weighs 21 facts at once (nights and days of the last 5 to 120 days, gap, move of
+    today, last half hour, size, swing, distance to the year high) does much better. Learned again every January on earlier years only. After costs (0.07% a night, 0.04% + 1 cent a share a day):
+      NIGHT, best 20 bought 15:51, sold at the next open   2009-14 +21.2bp a night (t 6.2)    exam 2015 - Mar 2026 +17.3bp (t 5.0), 9 of 11 years up. PASSED
+      DAY, best 20 up and worst 20 down, 10:00 to 15:50    2009-14 +13.7bp a day (t 6.1)      exam 2015 - Mar 2026 +9.6bp (t 4.4), 11 of 11 years up. PASSED
+    The first night table was wrong in the good direction: it hid real overnight crashes, 21,700 late openings and stocks that never opened again. All put back, everything run again;
+    only that run counts.
+
+26. WHERE THE DAY MONEY COMES FROM. Since 2015 all of it comes from funds, almost only the 2x, 3x and fear funds. Single stocks give nothing by day any more (+1.0bp, t 0.7; on the unseen
+    months of 2026 below zero). So by day the bot takes funds only, best 5 and worst 5: 2015 - Mar 2026 +24.1bp a day at full money (t 5.6), 2009-14 +10.5bp (t 2.2).
+
+27. THE NIGHT & DAY BOT (live as backend/night_bot.py). Best 40 at night, 5 up and 5 down by day, the same money for both. Each side aims at a swing of 10% a year.
+                          a year   worst drop   months up   years up
+      2009 - 2014          +34%       10%          72%       6 of 6
+      2015 - Mar 2026      +31%       20%          78%       10 of 11   (15 +9, 16 +36, 17 +53, 18 +1, 19 +15, 20 +80, 21 +49, 22 -8, 23 +37, 24 +48, 25 +47, 26 to March +5)
+      Apr - 22 Dec 2026    +6% in nine months, worst drop 8% (days no model had seen, prices from Yahoo). October -4.6%.
+    59% of days, 64% of weeks up; single trades won only 52%. The sizes were chosen on 2009-14. Taking only
+    funds by day was decided after seeing 2015-26, so that half is not a clean exam: the honest number to expect is lower than +31%.
+    The nine unseen months point the right way but are far too few to prove anything (t 0.7).
+    The live code was run on the days of January - March 2026 next to the research table: the same order of the names to 0.9, 28 to 33 of the 40 night names the same. The rest is a different
+    data seller (Yahoo counts more volume, renamed stocks, later splits).
+
+28. FOUR BOTS, the same money each, nothing moved between them:
+      Mar 2024 - Nov 2026, coins on OKX    +20.5% a year   worst drop 5.2%   82% of months, 92% of quarters up      (three bots before: +13.6%, 8.3%, 88% of months)
+      Jul 2020 - Nov 2026, all coins       +28.8% a year   worst drop 6.7%   83% of months, 96% of quarters up
+    The first line is the one to expect. The bots do not move together, that is why the drop is so small.
+
+29. KILLED IN THESE ROUNDS.
+    29 opening breakouts of stocks in play: superb at the exact breakout price (+12bp a trade), nothing one minute later (-0.7 and +0.7bp). A race against faster computers.
+    43 shorting bad-news stocks: +40bp a trade, but the short-sale rule forbids 64% of them; with the rule obeyed t 0.8 to 1.7.
+    45 shorting new coins: exam sharpe 0.69, drop 57%. 49 the published SPY breakout band on wild funds: 2015-26 -0.8bp. 50 the same model for five days instead of one night: no better than the average stock.
+    51 a cleverer split of the night money (most gain for the swing of all together): 2009-14 sharpe 2.77 against 2.15, but with a safe limit of 3.5% a name only 1.37 against 1.31 in 2015-26, its worst
+    night is -8.5% against -5.8%, and it lost to the simple split on the unseen months of 2026. Hedging the night with SPY or small stocks: worse in both periods.
+    NOT BUILT BUT ALIVE: 42 standing against the crowd in coins (makes money alone in all five years, the Coin bot already knows most of it). 31 a waiting buy order one normal daily range
+    under the close for the Dip bot: 2015-26 +0.79% a trade against +0.45%, 64.3% wins (I had asked for 65%), it fills only 15% of the signals.
