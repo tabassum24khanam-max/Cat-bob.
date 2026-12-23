@@ -2,10 +2,10 @@
 CLAUDE TRADES NEXT TO V3.5. Paper money only.
 
 Every half hour while the US market is open Claude (a scheduled chat, not an API key) reads GET /claude/brief and sends POST /claude/trade.
-Same assets, same bet size and same prices as V3.5, own account. The SERVER stamps the price when the order arrives, so nothing can be back-dated.
+Same names, same prices and same costs as V3.5, own account. The SERVER stamps the price when the order arrives, so nothing can be back-dated.
   LONG   owns it, wins when it goes up          SHORT  bets against it
   OUT    has nothing in it                      HOLD   leaves it as it is
-Safety, checked here and not left to Claude: 2% stop on every trade, nothing new after losing 2% of the account in a day, one order per asset in 10 minutes,
+Safety, checked here and not left to Claude: a stop on every trade (2%, wild names one usual day of theirs, 10% at most = 1% of the account), nothing new after losing 2% of the account in a day, one order per asset in 10 minutes,
 only while that market is open, only while switched on. auto.py switches it on at the open and sells everything before the close.
 What Claude holds is also its voice at V3.5's table (votes.py), where it has to earn its power like everybody else.
 """
@@ -17,7 +17,7 @@ import time
 import trade_ledger
 from trading_engine import cost_bps, market_open
 
-SIZE, STOP, BAD_DAY, GAP_S, FRESH_S = 10000.0, .02, .02, 600, 5400
+SIZE, STOP, MAX_STOP, BAD_DAY, GAP_S, FRESH_S = 10000.0, .02, .10, .02, 600, 5400
 FILE = os.path.join(trade_ledger.STORAGE_DIR, 'claude_bot.json')
 S = {'enabled': False, 'start_equity': 100000.0, 'equity': 100000.0, 'positions': {}, 'last': {}, 'log': [], 'closed': [], 'mark': ['', 0.0], 'last_seen': 0, 'last_error': ''}
 _lock = asyncio.Lock()
@@ -42,7 +42,7 @@ def save():
 
 def value(a: str, p: dict) -> float:
     """What this trade brings if it is closed now, fees taken off."""
-    return p['size'] * (p['side'] * (p['now'] / p['entry'] - 1) - cost_bps(a) / 1e4)
+    return p['size'] * (p['side'] * (p['now'] / p['entry'] - 1) - (p.get('fee') or cost_bps(a)) / 1e4)
 
 
 def worth() -> float:
@@ -74,8 +74,12 @@ def _bad_day() -> bool:
     return bool(S['mark'][1]) and worth() < S['mark'][1] - S['start_equity'] * BAD_DAY
 
 
-async def trade(orders: list, assets: list, fetch_price, note: str = '') -> dict:
-    """Orders from Claude: [{asset, do: LONG|SHORT|OUT|HOLD, conf, why}]."""
+def _usual(asset: str, price: float) -> tuple:
+    return cost_bps(asset), 0.0
+
+
+async def trade(orders: list, assets: list, fetch_price, note: str = '', terms=_usual) -> dict:
+    """Orders from Claude: [{asset, do: LONG|SHORT|OUT|HOLD, conf, why}]. terms(asset, price) -> (cost in 0.01%, how much it usually moves in a day)."""
     done, refused = [], []
     async with _lock:
         if not S['enabled']:
@@ -109,7 +113,9 @@ async def trade(orders: list, assets: list, fetch_price, note: str = '') -> dict
             if want:
                 if _bad_day():
                     no('lost 2% today: nothing new until tomorrow'); continue
-                S['positions'][a] = {'id': f'claude_{time.time_ns() // 1000}_{a}', 't': int(now), 'side': want, 'entry': price, 'now': price, 'size': SIZE, 'conf': conf, 'why': why}
+                fee, usual = terms(a, price)
+                S['positions'][a] = {'id': f'claude_{time.time_ns() // 1000}_{a}', 't': int(now), 'side': want, 'entry': price, 'now': price, 'size': SIZE, 'conf': conf, 'why': why,
+                                     'fee': fee, 'stop': round(max(STOP, min(MAX_STOP, usual)), 4)}
                 done.append({'asset': a, 'did': do, 'price': price, 'why': why})
         S['log'] = (S['log'] + [{'t': int(now), 'note': str(note or '')[:300], 'done': done, 'refused': refused}])[-40:]
         save()
@@ -130,7 +136,7 @@ async def look(fetch_price):
                 continue
             p = S['positions'][a]
             p['now'], S['last_error'] = price, ''
-            if p['side'] * (price / p['entry'] - 1) <= -STOP:
+            if p['side'] * (price / p['entry'] - 1) <= -p.get('stop', STOP):
                 _close(a, price, time.time(), 'stop')
         save()
 
@@ -169,7 +175,7 @@ def status() -> dict:
             'closed': S['closed'][-20:], 'wins': sum(r['pnl_usd'] > 0 for r in S['closed']), 'of': n, 'log': S['log'][-14:], 'last_error': S['last_error'] or None}
 
 
-async def brief(assets: list, base: dict, fetch_candles) -> dict:
+async def brief(assets: list, base: dict, fetch_candles, terms=_usual) -> dict:
     """What Claude sees: prices of the last days and hours, dated news, its open trades and how its last trades ended. V3.5's opinion is left out, so both think for themselves."""
     rows = base['assets']
 
@@ -181,11 +187,12 @@ async def brief(assets: list, base: dict, fetch_candles) -> dict:
         except Exception as e:
             r['last_15m_closes'] = f'none: {str(e)[:60]}'
         r.pop('can_call', None)
-        r['cost_pct'] = cost_bps(r['asset']) / 100
+        fee, usual = terms(r['asset'], r.get('price') or 100)
+        r['cost_pct'], r['stop_pct'] = round(fee / 100, 3), round(max(STOP, min(MAX_STOP, usual)) * 100, 1)
     await asyncio.gather(*(one(r) for r in rows))
     st = status()
     return {'now': int(time.time()), 'enabled': S['enabled'], 'assets': rows, 'my_open_trades': st['open'], 'my_last_trades': st['closed'], 'my_money': st['cash_out_now'],
-            'rules': f'${SIZE:.0f} a trade, {STOP:.0%} stop, everything is sold 5 minutes before the close',
+            'rules': f'${SIZE:.0f} a trade, a stop on every trade (stop_pct), everything is sold 5 minutes before the close',
             'how': 'POST /claude/trade {"note":"one line","orders":[{"asset":"NVDA","do":"LONG|SHORT|OUT|HOLD","conf":55,"why":"short"}]}'}
 
 

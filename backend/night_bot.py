@@ -25,6 +25,7 @@ its live record agrees.
 import asyncio
 import json
 import os
+import sys
 import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -63,6 +64,8 @@ DAY_RAW = ['sw', 'sd', 'd60', 'ln', 'm30', 'wd']
 S = {'enabled': False, 'start_equity': 100000.0, 'equity': 100000.0, 'night': {}, 'day': {}, 'own': {'night': [], 'day': []}, 'run': {}, 'peak': 0.0,
      'killed': False, 'night_done': '', 'day_done': '', 'mark': None, 'last': {}, 'extra': [], 'extra_day': '', 'last_tick': 0, 'last_error': ''}
 BOOK = {}                                                # the last full reading: {'day', 'part', 'took', 'names': {name: history}}
+SHARED = {}                                              # this morning's reading, shared with V3.5's picks (picker.py), so Yahoo is asked once: {'day', 'names', 'took'}
+_reading = asyncio.Lock()
 _wake = None
 
 
@@ -317,7 +320,7 @@ def settle(part: str, charts: dict, today: str, now: float, after_close: bool) -
 def read(d: dict) -> dict:
     """One Yahoo answer: about 13 months of days, today so far as the last one."""
     q, meta, ev = d['indicators']['quote'][0], d['meta'], d.get('events') or {}
-    rows, day = {}, lambda t: datetime.fromtimestamp(t, NY).strftime('%Y-%m-%d')
+    rows, day = {}, lambda t: sys.intern(datetime.fromtimestamp(t, NY).strftime('%Y-%m-%d'))       # intern: 2,800 names share one copy of every date
     price, live = float(meta.get('regularMarketPrice') or 0) or None, day(meta.get('regularMarketTime') or 0)
     for t, o, h, l, c, v in zip(d.get('timestamp') or [], q['open'], q['high'], q['low'], q['close'], q['volume']):
         k = day(t)
@@ -404,14 +407,21 @@ async def newcomers(today: str):
     S['extra_day'] = today
 
 
-async def read_all(part: str, today: str):
-    """The big reading, about a minute: every name with its history. Kept in memory until the trade a few minutes later."""
-    t = time.time()
-    if BOOK.get('tries', ('', '', 0))[:2] != (today, part):
-        BOOK['tries'] = (today, part, 0)
-    if BOOK['tries'][2] >= 3:
-        raise RuntimeError('the big reading failed three times, no trade this time')
-    tries = BOOK['tries'] = (today, part, BOOK['tries'][2] + 1)
+async def morning(today: str) -> dict:
+    """Every name with its history and today so far, about a minute. The first one who asks reads it, the other gets the same copy."""
+    async with _reading:
+        if SHARED.get('day') != today:
+            t, (day, n, last) = time.time(), SHARED.get('tries', ('', 0, 0))
+            if day == today and n >= 3 and t - last < 600:
+                raise RuntimeError('the big reading failed three times, next try in a few minutes')
+            SHARED['tries'] = (today, n + 1 if day == today else 1, t)
+            live = await _read_names(today)
+            SHARED.clear()
+            SHARED.update(day=today, names=live, took=round(time.time() - t))
+        return SHARED
+
+
+async def _read_names(today: str) -> dict:
     if S['extra_day'] != today:
         try:
             await newcomers(today)
@@ -422,6 +432,22 @@ async def read_all(part: str, today: str):
     live = {a: x for a, x in got.items() if x['days'][-1] == today}
     if len(live) < len(names) / 2:
         raise RuntimeError(f'only {len(live)} of {len(names)} names could be read')
+    return live
+
+
+async def read_all(part: str, today: str):
+    """The big reading, about a minute: every name with its history. Kept in memory until the trade a few minutes later."""
+    t = time.time()
+    if BOOK.get('tries', ('', '', 0))[:2] != (today, part):
+        BOOK['tries'] = (today, part, 0)
+    if BOOK['tries'][2] >= 3:
+        raise RuntimeError('the big reading failed three times, no trade this time')
+    tries = BOOK['tries'] = (today, part, BOOK['tries'][2] + 1)
+    if part == 'day':
+        live = (await morning(today))['names']
+    else:
+        SHARED.clear()
+        live = await _read_names(today)
     BOOK.clear()
     BOOK.update(day=today, part=part, names=live, took=round(time.time() - t), tries=tries)
 

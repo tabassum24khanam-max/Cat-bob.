@@ -279,3 +279,24 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     (d) the judge never saw how far the price had moved. Fixed; added one fact for the judge: move against the day before and in 5 days, for the asset and for its whole market (SPY, or BTC for coins).
     (e) the calendar of big US news days was empty (web page blocked) and read with wrong names; now from the free weekly file, and the judge is told what comes within 24 hours.
     No more chart signals: 32 were tested and none beat luck.
+
+34. HOW V3.5 CHOOSES UP OR DOWN NOW (23 December 2026, rounds 52 to 64, plans and all numbers in research/PREREG52-64.txt). backend/picker.py and backend/pick_news.py.
+    BEFORE: the AI was asked about four fixed names. 1,785 old calls: 49.6% right. When it was 60% sure or more: 38%. A coin.
+    NOW: about 400 funds and stocks stand in one line at every half hour from 10:00 to 13:30, from "rises most until 15:50" to "falls most". Up to 5 from the top, up to 5 from the bottom, only when the expected
+    move pays its own cost. Everything out at 15:50. The line is the day model of the Night & Day bot (section 25), asked again every half hour. All stocks of config.py are in it, gold, silver and government bonds are not.
+      whole account, after costs, the model always trained on earlier years only
+      2009 - March 2026   +19% a year   worst drop 14%   72% of months up   17 of 18 years up (2019: -0.2%)   worst day -5.4%
+      single trades       51.4% won, a win is 1.13 times a loss. It wins as a group, not one by one.
+    HONEST: it is the same brain as the day half of the Night & Day bot, so these are not two independent ideas. The model had been looked at on these years before, so this is no clean exam. Live results will be lower.
+    MONEY: the picks together aim at a swing of 15% a year, one pick at most 8.3% of the account with a stop at 12% (= 1% of the account), all out after -5% in a day.
+    HONEST PRICES: a pick is bought at the first real trade after the choice, never at the price the choice was made with. Busy names take seconds, thin ones up to ten minutes; nobody trades it = the place stays empty.
+    WHAT THE AI DOES NOW: it reads the news of all picks in ONE question and can stop one on a hard fact (buyout, trading halt, fund closing, share merge). Its own up or down is written down and marked the same
+    evening (voter picks_news in votes.py); it changes the size of a bet only after 100 calls on 20 days that clearly beat luck. AI dead or off: the picks go on.
+    COST: before about 5 calls for every name and check, $0.0017 a decision, about $0.09 a trading day for four names. Now one short question for up to 14 names, about $0.001 for the first look and next to nothing later.
+    KILLED ON THE WAY: 56 connected stocks (NVDA news, then AMD): the relatives have moved by 10:00, +1.5bp left against 7bp costs. 57 a machine that learned 378,624 headlines: understands them, but the next
+    day nothing is left. 58 small companies after their results: paid well in 2005, less and less since, -12bp a trade in the exam. 54 more facts for the model
+    (its own swings, its family of funds, the whole market): worse. 60 "never the same bet twice": much worse. 59 swapping during the
+    day: almost nothing (+2bp), kept only when it pays 4 times its cost. V3.5's 5% stop costs money on wild funds, 12% does not.
+    62 selling at the close instead of 15:50: +4bp a pick until 2018, +0.6bp since 2023. 63 first look at 9:35 or 9:45 instead of 10:00: the same money. 64 more money on the strongest picks: more gain, just as
+    much more swing. (The 1st place of the line earns 25 to 46bp a pick, the 5th 2 to 6bp: the line knows who is strongest.)
+    Tests: research/test_picker.py (20 real days of the research give the same picks, then whole made-up trading days through main.py).

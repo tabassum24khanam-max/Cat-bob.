@@ -1,0 +1,143 @@
+ROUND 52 (written before any look at results). NEWS MOVES. Which moves keep going, which turn back?
+Data: every stock over $50M a day and $5 (dead ones too), 2004-08 to 2026-03. News = 8-K filings with the second the SEC took them in, known before 9:58 of that day. Earnings = item 2.02.
+Look only at 2005-2014 first. Everything measured against the average stock of the same day. t counted by day.
+Questions:
+ 1. Move from last night's close to 10:00, measured in normal daily swings. With news (earnings / deal / other) against without any filing. What happens 10:00-15:50, the night after, the next 1, 5, 20, 60 days?
+ 2. Does the size of the earnings surprise (SUE, sales surprise) add anything after the first reaction is known? This is what a perfect reader of the report could add.
+ 3. Does reaction and surprise agreeing against disagreeing matter?
+Rule for going on: a trade idea needs on 2005-2014 more than 2x its cost (day 0.04% + 1 cent a share, night or longer 0.07%) and t over 3. At most 3 ideas go to the exam 2015 - March 2026, which is run once.
+NO EXAM TAKEN: nothing on 2005-2014 reached twice its cost with t over 3 for stocks over $50M a day. Round 58 asked the same for small companies.
+(Round 55 does not exist.)
+
+ROUND 53 (written before any run). THE HALF-HOUR PICKER.
+Bob's rhythm: at every half hour from 10:00 to 15:00 look at everything again and hold the strongest ups and the weakest downs.
+Everything known at that minute: the daily facts of round 46 (nights, days, gains, swing, size, distance to the high) plus the day so far: move since last night, since the open, last half hour, last hour,
+place between the day's low and high, volume so far against normal, the same half hours on the days before, what SPY did in the same time. Funds over $50M a day (round 46: by day only funds pay), and single stocks apart.
+Small decision trees (LightGBM), learned again every January on earlier years only, target = move from the first price after the check to 15:50 against the average fund.
+Choose on 2009-2014. Exam 2015 - March 2026 once. Costs 0.04% + 1 cent a share a round trip.
+Questions: (a) does the new line at 10:30, 11:00 ... 15:00 still make money after costs, (b) does changing horses during the day beat holding the 10:00 picks until 15:50, (c) do single stocks pay at any time of day.
+PASS for (b): on 2015-2026 more money a day after costs than holding the 10:00 picks, t of the difference over 2, and better in at least 8 of 11 years.
+FIRST LOOK 2009-2014 (after throwing away a run where the answer had leaked in through a column name): best 5 up and 5 down among funds, held to 15:50, after costs, by the time of the check:
+ 10:00 +7.7bp t 1.5 | 10:30 +7.1 | 11:00 +8.9 t 2.0 | 11:30 +6.3 | 12:00 +8.9 t 2.3 | 12:30 +3.8 | 13:00 +3.1 | 13:30 +0.9 | 14:00 +5.4 t 2.0 | 14:30 -0.2 | 15:00 -1.4.
+ Few wild funds existed to learn from before 2009 (the first 3x funds are from the end of 2008), so the practice period is made longer: practice 2009-2018, exam 2019 - March 2026.
+LONGER PRACTICE 2015-2018: 10:00 +16.8bp t 2.4 | 10:30 +18.4 t 2.7 | 11:00 +11.4 | 11:30 +8.4 | 12:00 +9.3 | 12:30 +8.4 | 13:00 +7.0 | 13:30 +7.4 | 14:00 +3.6 | 14:30 +1.2 | 15:00 -3.7. After 14:00 there is too little day left to pay the costs.
+CHANGING HORSES 2009-2018: hold the 10:00 picks +11.3bp; swap when the model's gain is over 1x the cost of a swap +13.7 (7.7 swaps a day), over 2x +14.7 (4.4 a day, t of the difference 1.7), over 4x +14.4 (1.8 a day, t 1.9). The code allowed swaps up to and including the 14:00 check.
+CHOICE for the exam: swap when the gain is more than 4x the cost, last swap at the 14:00 check (as in the practice runs above; an earlier line of this file said 13:30, that was a slip of the pen, corrected before the exam was run). Exam 2019 - March 2026, once. PASS: t of the difference over 2 and better in at least 5 of 7 full years.
+ADDED BEFORE THE EXAM WAS RUN (only practice years looked at): a second candidate that needs nothing new. The day model that is already live (learned for 10:00) is simply asked again every half hour with the prices of that moment.
+ Same swap test on 2009-2018, same three limits (1x, 2x, 4x the cost). Third candidate: the average of both forecasts. The best of the three on the practice years goes to the one exam; when they are within 1bp a day of each other, the simplest (the live model alone) goes.
+RESULT OF THE THREE CANDIDATES, practice 2009-13 / 2014-18, best 5 up and worst 5 down, last swap at the 13:30 check, after costs, bp a day at full money:
+  L the live model asked again: hold +8.2 / +21.3, swap over 2x the cost +11.2 / +24.4 (1.5 a day), over 4x +10.6 / +24.1 (0.5 a day)
+  H the half-hour model:        hold +4.6 / +18.0, 2x +9.2 / +19.1, 4x +7.9 / +21.0
+  B the average of both:        hold +7.0 / +23.9, 2x +11.4 / +27.2 (t of the difference 2.7 / 1.2), 4x +10.5 / +27.6 (0.65 a day, t of the difference 3.1 / 1.8, better in 10 of 10 years)
+CHOICE (fixed before the exam): B, swap when the forecast gain is more than 4x the cost of the swap (within 1bp of 2x, but far fewer trades and steadier), last swap at the 13:30 check. This replaces the choice above.
+EXAM 2019 - March 2026, once. PASS needs all of it: (1) swapping beats holding the same 10:00 picks with t over 2, better in at least 5 of 7 full years; (2) after costs t over 3 in total. L with 4x is printed next to it: shown, not judged. If B is not clearly better than L in the exam, L gets built, because it needs nothing new.
+
+ROUND 54 (written before any run). BETTER FACTS FOR THE FUND PICKER.
+The live day model looks at 21 facts of each fund alone. New facts it has never seen: (1) every fact measured in the fund's own normal swings, (2) how the fund moves with SPY (its pull) and what SPY, the fear fund, bonds, gold and oil did last night and in the first half hour,
+(3) its family: the funds that move with it or exactly against it on the last 60 days, and what they did, (4) how many stocks are up at 10:00 and how strongly, (5) the news count of the day is not used. Target in normal swings of the fund, picks ranked by expected gain in %.
+Practice 2009-2018 (I may look at as many versions as I like there, at most 12, all written down), exam 2019 - March 2026 once, next to the live model on exactly the same days, funds and costs (0.04% + 1 cent a share).
+PASS: more money a day than the live model, t of the difference over 2 or a sharpe at least 0.3 higher, and not worse in more than 2 of the 7 years.
+PRACTICE 2009-2018 (5 up 5 down, after costs): live model +14.7bp a day (sharpe 1.19). A old facts, funds only +10.7; B + own swings +12.3 (with the live model together +17.5, t of the difference 1.5); C + pull and family +10.5 (together +15.9);
+ D + whole market +7.6 (together +14.3). More facts = worse. Only B together with the live model looks a little better, not enough (t 1.5).
+
+ROUND 56 (written before any run). WHO ELSE DOES THE NEWS HIT? (Bob heard it as: news about NVDA, then buy AMD.)
+For every stock its ten closest relatives: the stocks whose moves, after taking out SPY, went most together with it over the 250 days before that year quarter. At 10:00: how far did the relatives move (in their own normal swings) against how far the stock itself moved = "still owed".
+Does a stock that lags its relatives catch up 10:00-15:50, by the next close, in 5 days? Apart: only when a relative moved over 3 swings on fresh company news (earnings or another filing), and when the stock itself has no news.
+Practice 2009-2014 (relatives need a year of data), exam 2015 - March 2026. Costs 0.04% + 1 cent a share. PASS for the exam only when practice shows more than twice the costs with t over 3.
+PRACTICE 2009-2014: real but far too small. Relatives moved up / down the most: +3.7bp 10:00-15:50 (t 3.1), owed and no own news +3.2bp (t 5.0), after big news of a relative +1.5bp (t 0.9); next day and 5 days: nothing. The costs are 7bp. KILLED, no exam. By 10:00 the relatives have already moved.
+
+ROUND 57 (written before any run). CAN A READER OF HEADLINES PICK UP OR DOWN?
+1.4 million Benzinga headlines with their stock, 2009 - June 2020 (almost all with a date but no clock time, so the trade can only start at 10:00 on the next trading day).
+A word model learns on the first years what words mean good or bad: words of one and two, target = the stock's move on the day of the headline (night + day) against the average stock. It never sees later years. Then: stocks with the best and worst words yesterday, bought / shorted at 10:00 today, out at 15:50, next close or after 5 days.
+Learn 2009-2014, read 2015-2020. Only stocks over $50M a day. The same split by kind: analyst up/downgrade, price target, earnings, other.
+This is weaker than a real AI reader, but it shows if there is anything left in yesterday's news. Useful for the bot only when it makes more than twice the costs with t over 3.
+RESULT: the word model really understands headlines (its score and the stock's move on the same day: correlation 0.29 on years it never saw), but afterwards nothing is left: next day 10:00-15:50 -0.7bp (2015-17), +1.0bp (2018-20), next close and 5 days zero or below; costs 6bp. KILLED.
+Lesson: for stocks over $50M a day yesterday's news is worth nothing. News can only pay in the first minutes, and a bot that looks every half hour is too late for that.
+
+ROUND 58 (written before any run). SMALL STOCKS, where big funds cannot go. All my rounds so far used only stocks over $50M a day. A $10,000 bet fits into much smaller ones, and the published drift after news lives there.
+Universe: US companies trading $3M to $50M a day (20-day average), price over $3, dead ones too, 2005 - March 2026. News = 8-K filings with their second, known before 9:58. Earnings surprise = SUE and sales surprise.
+Costs, both ways together: 0.30% for $3-10M a day, 0.20% for $10-50M a day, plus 1 cent a share. Only buying counts (small stocks often cannot be borrowed); the short side is shown but not used.
+Questions: after which news and first reaction do they keep going, 10:00-15:50, to the next close, 5, 20 and 60 days?
+Practice 2005-2014, exam 2015 - March 2026 once, at most 3 ideas. PASS: after costs t over 3 and up in at least 8 of 11 years.
+PRACTICE 2005-2014 before costs: small companies that report results and are up keep rising 10:00-15:50 (+35 to +45bp, t 5), those that are down keep falling. After costs it is thin and it faded: up 1.5+ swings, out 15:50: 2005 +53bp a trade, 06 +12, 07 +12, 08 +4, 09 -1, 10 +24, 11 +3, 12 -10, 13 +8, 14 -14.
+ Best corner: heavy first half hour (over half a normal day) and up 5% or more. No filing = no drift. The size of the profit surprise adds little once the first reaction is known.
+CHOICE for the exam (one rule): results since yesterday's close, up at least 5% and 2 swings at 10:00, first half hour over half a normal day's volume; buy at 10:00, (a) out at 15:50, (b) out at the next close.
+EXAM 2015 - March 2026 (once): (a) -12.0bp a trade after costs, t -0.9; (b) to the next close +2.8bp, t 0.7. FAILED. The drift after results has gone from small stocks too (before costs only about +15bp is left of +45).
+
+ROUND 59 (written before any run). SKIPPING. Is "no trade" better than the 5th best pick when the forecast is weak?
+Practice 2009-2018 only, model B of round 53 (average of the live day model and the half-hour model), funds, 10:00 check, out at 15:50, after costs.
+(a) picks sorted by the size of their forecast against the cost of the trade: do weak ones lose money? (b) days sorted by the distance between best and worst picks: do quiet days lose money? (c) fear: VIX above or under its middle of the last year is known the evening before, does the book pay in both?
+A skip rule is only taken when the skipped trades lost money after costs in BOTH halves of the practice years (2009-13 and 2014-18). Then it goes into the one exam of round 53 as an extra line, judged by: the skipped trades lose or earn nothing there too.
+FIRST TABLE: picks whose forecast is smaller than their own cost lost money in both halves (-9.2 and -3.8bp a trade); over 4x the cost they made +4 to +48 and +38 to +82bp. Quiet days (small distance between best and worst) did not lose.
+So the natural rule, with no number to choose: put the funds in line by the forecast AFTER the cost of the trade, and leave a place empty when even the best one left does not pay its cost. Tested next on the same practice years.
+PRACTICE 2009-2018, all ten years, bp a day after costs at full money (L = the live day model asked again every half hour, B = average with the half-hour model):
+  L: hold the 10:00 picks (the live bot today) +14.7 | line after costs with empty places +17.2 (t of the difference 3.1) | and swap over 4x cost +19.6 (t 3.8, better in 10 of 10 years) | swap over 2x +20.1 (t 3.4)
+  B: +15.5 | +17.0 | +20.2 | +19.9.   B is not better than L (+0.5bp, t 0.3), so by the rule of round 53 the simple one goes: L.
+FINAL CHOICE, fixed before the exam: the LIVE day model, asked again at 10:00, 10:30 ... 13:30. Funds are put in line by forecast minus cost; at most 5 up and 5 down; a place stays empty when the forecast does not pay the cost;
+ at every check the weakest held fund is swapped when the best fund outside has a forecast better by more than 4x the cost of the swap; an empty place is filled only by a forecast over 4x its cost; everything out at 15:50. No down-bet on a fund already down 9.5%.
+EXAM 2019 - March 2026, once. PASS needs both: (1) better than holding the live bot's 10:00 picks with t over 2 and in at least 5 of the 7 full years; (2) t over 3 after costs in total. B is printed next to it, not judged.
+EXAM 2019 - March 2026 (run once), bp a day after costs at full money:
+  L, final choice +27.0bp, t 5.2, 72% of months up, 8 of 8 years up (19 +34, 20 +234, 21 +59, 22 +45, 23 +40, 24 +103, 25 +148, 26 to March +20), worst drop 39% at full money (35% yearly swing).
+  Holding the live bot's 10:00 picks: +25.6bp, t 4.6, worst drop 46%. Difference +1.4bp, t 0.7, better in 4 of 7 full years.
+  Point (2) PASSED (t 5.2). Point (1) FAILED: the swaps and empty places do not add a proven gain. They do no harm (a bit less swing, smaller worst drop).
+  B (shown, not judged): +32.4bp t 5.7; B minus L +5.3bp, t 1.8, better in 6 of 8 years; on the practice years it was +0.5. Not proven, stays on the list of ideas.
+So: the picking works on years it has not seen; changing horses during the day is worth almost nothing.
+
+ROUND 60 (written before any run). NOT THE SAME BET TWICE, and a far stop.
+The five ups are often one bet (3x chips up, 2x NVDA up, 3x tech up) and the five downs the mirror of it (3x chips-down fund). Ten places, maybe three ideas.
+Rule: walk down the line (rule of round 59, model L); skip a fund when its last 60 days moved together with a fund already chosen, counted in the direction of the bet (a down-bet on the opposite fund is the same bet): limit on the correlation .95 / .90 / .80 / .70, or at most 2 of the same bet.
+Practice 2009-2018. Taken only if the sharpe is better by 0.15 or more in BOTH halves (2009-13, 2014-18) for the chosen limit and its neighbour; the middle one of the good limits is chosen. Then one look at 2019 - March 2026: must be better there too in sharpe and worst drop.
+Second question, same years: a stop at 5 / 8 / 12 / 20% against the pick (checked on half-hour highs and lows, filled at the stop or at the bar's open if that is worse). V3.5 has a 5% stop today. A stop stays only if it costs less than 1bp a day; otherwise the widest one goes in, as a seat belt.
+Third: money by swing (less money in wilder funds) instead of equal money. Taken only with the same +0.15 sharpe in both halves.
+PRACTICE (sharpe 2009-13 / 2014-18): plain 0.90 / 1.95. Correlation limit .95 0.76 / 1.78, .90 0.77 / 1.83, .80 0.78 / 2.07, .70 0.80 / 2.00, .60 1.00 / 1.77, .50 1.20 / 1.59. No limit is better by 0.15 in both halves: NOT TAKEN. The picker is right to double up on its strongest idea.
+Money by swing 0.77 / 2.00: NOT TAKEN.
+Stops, cost a day: 3% -0.8 / -4.5bp, 5% (V3.5 today) -1.9 / -1.9, 8% -0.4 / -0.7, 12% -0.7 / -0.8, 20% -0.1 / +0.3. By the rule 5% goes out and 8% may stay (it costs less than 1bp a day in both halves and hits 4% of the picks).
+ONE LOOK 2019 - March 2026: plain +25.5bp, sharpe 1.80. Correlation limit .80 +9.0bp, sharpe 1.07: much worse, so leaving it out was right. Stops: 5% -1.8bp a day, 8% -1.4bp, 12% +0.6, 20% +0.3.
+DECISION: no limit, equal money, and the 5% stop of V3.5 goes to 12% for picks from the line (a seat belt; with 3% of the money in a pick it is a third of a percent of the account).
+
+ROUND 61 (written before any run). WHO MAY STAND IN THE LINE? Same live day model at 10:00, line after costs, 5 up and 5 down, empty places allowed, out at 15:50.
+(a) funds only, (b) funds + Bob's old V3.5 stocks, (c) funds + the 29 wild stocks of config.py, (d) funds + all stocks of config.py, (e) only the stocks of config.py, (f) every name over $50M a day, (g) funds without gold, silver, miners and government bonds (Bob: "I don't want a gold, government").
+Practice 2009-2018, then 2019 - March 2026. Bob wants his old stocks kept: they go in the line unless they cost more than 1bp a day in both periods. Gold and government bonds go out unless that costs more than 2bp a day in both periods.
+(h) for the 2x funds of single stocks (since 2023): is the same bet on the stock itself (NVDA instead of NVDL), with twice the money, as good? If it is within 2bp per pick, the stock can be shown and traded instead.
+RESULT, difference against funds only in bp a day (2009-13 / 2014-18 / 2019-22 / 2023-Mar 26):
+ (b) + old stocks +0.8 / +0.7 / -0.1 / +0.3   (c) + wild stocks +1.3 / +1.2 / +0.6 / +0.2   (d) + all listed stocks +2.5 / +1.2 / +0.2 / +0.2: they do no harm, the worst drop gets smaller. ALL LISTED STOCKS GO IN.
+ (e) listed stocks alone +3.5 / +2.4 / +5.5 / +5.0bp a day after costs: small, but above zero in all four periods. (f) every name: good until 2014, worse than funds after 2023. Not used.
+ (g) without gold and government bonds -2.9 / -4.6 / -1.3 / -0.5: over 2bp only in the old years. By the rule they GO OUT, as Bob wants.
+FINAL LINE = all funds over $50M a day without gold, silver, miners and government bonds + the stocks of config.py.
+THE FINAL PICKER (final line, rule of round 59 with the live day model), bp a day after costs at full money. The model is always trained on earlier years only.
+  2009-2018 +16.9bp t 4.7, 10 of 10 years up. 2019 - March 2026 +27.4bp t 5.4, 71% of months up, 8 of 8 years up (19 +21, 20 +189, 21 +106, 22 +63, 23 +50, 24 +119, 25 +107, 26 to March +20), swing 35% a year, worst drop 32%.
+  51% of single trades won, wins 1.14 times the losses. Swaps add +2.1bp a day over all 18 years (t 2.3, better in 14 of 18), in the exam years alone +2.3 (t 1.3): small and not proven alone.
+  0.05% more cost on every trade: +12.1 and +22.2bp. 0.10% more: +7.3 and +16.9bp. First look only at 11:00: +10.6 and +20.6bp; at 12:00 +9.1 and +11.6; at 13:00 +4.8 and +9.5: starting late costs money but still pays.
+  This is not a clean exam for the whole package: the day model (round 46) and its fund part (round 49) had been looked at on these years before. New here were the line after costs, the empty places, the swaps and the list.
+WHOLE ACCOUNT, 2009 - March 2026: money used = aim / the higher of (swing of today's picks together over the last 60 days, own last 20 results), at most 100%, one pick at most 8.3% of the account (12% stop = 1% of the account).
+  aim 10% +13% a year, worst drop 10% | aim 15% +19%, 14% | aim 20% +25%, 18% | aim 25% +31%, 22%. 71% of months and 80% of quarters up. With aim 15%: 2009-18 +18% a year, 2019 - March 2026 +21%, one day in 17 years under -5%.
+DECISION for V3.5: aim 15%.
+ADDED AFTERWARDS (23 December 2026): IS IT REAL MONEY? Fear: thin funds, where the last price is old and nobody could really buy at it.
+ The research buys at the first trade AFTER the choice, never at the price the choice was made with. Profit a trade by how much the name trades a day, 2009-18 / 2019-26: $50-75M +0.9 / +16.4bp (t 0.2 / 1.8, the worst group both times),
+ $75-120M +20.7 / +24.2, $120-200M +12.9 / +28.5, $200-400M +17.6 / +15.4, $400M-1B +18.9 / +33.4, over $1B +35.5 / +33.5 (the best group both times). So the profit does not come from thin names.
+ Bar raised to $75M a day, the next best takes the place: +12.1 / +13.6 / +22.3 / +25.4 / +26.4 / +25.6 / +34.7bp a day in 2009-11 / 12-14 / 15-18 / 19-20 / 21-22 / 23-24 / 25-26 against +12.6 / +13.1 / +23.0 / +26.5 / +27.1 / +25.6 / +32.5.
+ The same on paper, and safer in real life. TAKEN. The live bot also waits for the first trade after its choice, at most ten minutes, otherwise the place stays empty.
+ WHOLE ACCOUNT with the $75M bar, aim 15%: 2009 - March 2026 +19.2% a year, worst drop 14.4%, 72% of months, 75% of quarters, 59% of weeks, 54% of days up, 17 of 18 years up (2019: -0.2%), worst month -8.7%, worst day -5.4%.
+  2009-18 +17.6% a year, 2019 - March 2026 +21.4%. 42,204 trades: 51.4% won, a win is 1.13 times a loss.
+
+ROUND 62 (written before any run). SELL LATER THAN 15:50?
+The picks go with the trend of the day, and 2x and 3x funds must buy or sell in the last minutes in the direction of the day (they reset their borrowing every evening). So a pick may still earn something between 15:50 and the close.
+For every pick of the final rule (75M bar, round 61): move from 15:50 to the official close, in the direction of the bet. Practice 2009-2018 first, then one look at 2019 - March 2026.
+Taken only if practice shows more than +1.0bp a pick with t over 2.5 (counted by day) and above zero in both halves, and the exam years are above zero with t over 1.5. If taken, the exit goes to 15:58 at the live price (the official close itself needs an order type the paper account does not have), checked with the 15:58 price before it goes in.
+RESULT practice 2009-13 +7.0bp a pick (t 4.5), 2014-18 +1.3bp (t 1.5), together +4.2bp (t 4.7): passed. ONE LOOK 2019 - March 2026: +1.5bp a pick, t 1.4 by day (2019-22 +2.3bp, 2023-26 +0.6bp, t 0.3). I had asked for t 1.5: FAILED, and since 2023 nearly nothing is left. The exit stays at 15:50.
+
+ROUND 63 (written before any run). START EARLIER THAN 10:00? (Bob: "why don't you trade at 5:30", the opening in his time.)
+Every half hour of waiting after 10:00 costs about 3bp a day, so an earlier first look might earn more; but the first minutes are noisy and the gap between buying and selling is wider.
+The same live day model is asked at 9:35 and at 9:45 with the facts of that moment (move since last close and since the open, volume so far, price). Same line, same costs, $75M bar, 5 up and 5 down, held until 15:50, against the first look at 10:00 on the same days.
+The monthly tables do not hold the first price after 9:35 / 9:45, only the last one before it. So every early trade pays 0.03% extra, and the real next-minute price is checked on the names with full minutes.
+Practice 2009-2018. Taken only if one of the two makes at least 2bp a day more than 10:00 with t of the difference over 2 and is better in both halves; then one look at 2019 - March 2026: better there too with t over 1.5.
+RESULT practice 2009-2018, bp a day after costs at full money: 10:00 +14.4 (t 4.2), 9:35 +14.8 (difference +0.4, t 0.2), 9:45 +13.5 (difference -0.9, t -0.5). Even without the extra 0.03% for the early trades 9:35 makes only +3.1 more. NOT TAKEN, no exam. The first look stays at 10:00.
+
+ROUND 64 (written before any run). MORE MONEY ON THE STRONGEST PICKS? Today all ten picks get the same money. In round 59 the picks with the strongest forecast earned the most.
+Same picks as the final rule (first look 10:00, held to 15:50, $75M bar). The total money of a day stays the same as with equal money, only the split changes; no pick gets more than twice or less than half of an equal part:
+ (a) by the forecast after cost, (b) by forecast after cost / usual daily swing of the name, (c) by forecast after cost / swing squared.
+Practice 2009-2018. Taken only if the sharpe is better by 0.15 or more in BOTH halves (2009-13, 2014-18), the same bar as in round 60; then one look at 2019 - March 2026: sharpe and worst drop must be better there too.
+Shown next to it, not judged: how the picks did by their place in the line (1st, 2nd ... 5th), and 3, 4, 7 and 10 names a side instead of 5.
+RESULT practice, sharpe 2009-13 / 2014-18 (bp a day at full money 2009-18): equal money 0.89 / 1.83 (+14.4) | (a) 1.04 / 1.85 (+19.4) | (b) 1.03 / 1.87 (+17.2) | (c) 1.04 / 1.82 (+14.3). 0.15 better in the first half, nothing in the second: NOT TAKEN, no exam. More money on the wildest names brings more gain and just as much more swing.
+ By place in the line, bp a pick after costs, 2009-13: 25, 8, 13, 6, 2. 2014-18: 46, 19, 19, 12, 6. The model really knows who is strongest.
+ Names a side (shown only): 3: 1.09 / 1.87, 4: 1.02 / 1.87, 5: 0.89 / 1.83, 7: 0.70 / 1.74, 10: 0.67 / 1.77. Fewer is not worse, more is. Five stays.
