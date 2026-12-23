@@ -184,3 +184,37 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
 19. OTHER PEOPLE'S BOTS. AI models with real money (nof1 Alpha Arena, 18 October to 3 November 2025, $10,000 each): two of six made money, the others lost 42 to 59%.
     StockBench, 13 AI models on US stocks: -2.8 to +2.5% against +0.4% for just holding. A long-run test of published AI traders (FINSABER): the edge goes away
     over more years and more stocks. A big crypto bot seller's own numbers for 2026: 35 to 58% wins, middle result between 0.01 and 1.8%.
+
+20. COIN AGAINST COIN (rounds 38, 39, 41; plans in research/PREREG28-41.txt). Live as backend/coin_bot.py.
+    Every coin future Binance ever had, dead ones too (928 of them, 2020 - Nov 2026, prices, fees, who was the pushy side; stock and metal futures taken out).
+    Once a day the coins are put in a line. Half of the money buys the best fifth, half bets against the worst fifth, a seventh of the book is renewed each day.
+    Four facts: low betting fee (7 days), pushy buyers (20 days and 3 days), few dollars traded (20 days). Chosen on Jul 2020 - Dec 2023.
+    The first version (with trade size instead of the 3-day buyers) took its exam on 2024 - Nov 2026, once: +19, +33, +22% (whole time +24.7% a year, sharpe 1.10, drop 22%). Passed.
+    The 3-day buyers and the swing limit were added on the old years only; 2024-26 is a second look for them, not a clean exam.
+    The LIVE CODE replayed on all of it (research/coin_replay.py, every trade at 0.08%, jump stop filled 1% worse):
+      Jul 2020 - Nov 2026   +40.6% a year   worst drop 11.1%   sharpe 2.08   71% of months up   2020 +47  2021 +57  2022 +24  2023 +28  2024 +23  2025 +48  2026 +34
+      one day later         +36.3%          13.5%              1.92
+    8,453 single bets, 46% won, profit factor 1.23, 19 days on average. It wins as a group, not coin by coin: 62% of weeks, 71% of months.
+
+21. TRYING TO BREAK IT. Any size line from $5M to $100M a day works in all five periods. Each of the four facts can be taken out and it still works in all five.
+    Eight books of random coins: sharpe -1.4 to +0.25. The research sum and the live code were written separately: 41.0% and 40.6%.
+    What it lives from: before 2025 half from the up-bets, half from the down-bets; since 2025 mostly from falling hyped coins and the fees their buyers pay.
+    Weak spot: with every daily move cut at 30% (no luck with exploding coins) 2025 is +10% and 2026 is below zero in the first version. A year without such days can be flat.
+
+22. THE SAME ON OKX, the exchange the bot really reads (its own prices, dollars and buyers since Feb 2024; its own fees since Sep 2026, Binance's before; only coins it still lists):
+      15 Mar 2024 - 22 Dec 2026, coins over $3M a day   +23.6% a year   worst drop 9.5%   sharpe 1.48   2024 +28  2025 +25  2026 +12
+      a day later +22.4%, at double cost (0.15%) +19.1%, with a $2M / $5M / $10M line +25.3 / +20.8 / +27.9%. Every year up in all of them.
+    This is the number to expect from the bot, not the one in section 20.
+
+23. SAFE BOT ON EVERY COIN (round 35) AND INTEREST (round 32). Same idea as section 4, but all coins instead of ten, best pay first, in above 15% a year, out below 0.
+    Chosen on 2020-2023 (+13.0% a year, 85% wins). Exam 2024 - Nov 2026: +5.1% a year, 75% wins, worst drop 1.1%, every year up (+10.7 +2.0 +2.3); the ten-coin version made +3.1%.
+    Dip bot: cash nobody uses earns the 3-month rate minus 0.5%, as at a real broker. 22 years: +12.3 -> +12.6% a year.
+    THE THREE SIDE BY SIDE, same money each, nothing moved between them:
+      Mar 2024 - Nov 2026, coins on OKX    +13.6% a year   worst drop 8.3%   88% of months up   (Dip alone +11.5%, 17.3%; coins +24.0%, 9.3%; safe +3.6%, 0.7%)
+      Jul 2020 - Nov 2026, all coins       +27.2% a year   worst drop 6.5%   82% of months up
+    Why it works so well: Dip bot and Coin bot do not move together (monthly correlation -0.12).
+
+24. KILLED IN THESE ROUNDS. 28 riding SPY and QQQ's move of the day (exam -2.4% and +0.3% a year; money only in wild years). 36 the same on scared days only (t 1.7).
+    32 selling dips at the same close (-3% a year in 2013-2020). 33 choosing dips by their night and day parts. 34 coin trends (exam +5.6% a year, sharpe 0.78, needed 0.8).
+    37 holding index stocks only overnight (2005-14 +46% a year, 2015-26 +5.9%, drop 39%: traded away). 40 getting paid for crash fear (VIX futures: 2006-15 fine, 2016-26 +2.4% a year,
+    drop 27%). My first print of round 40 looked superb because it used the same day's fear: a leak, thrown away.

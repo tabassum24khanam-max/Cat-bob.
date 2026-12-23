@@ -41,6 +41,7 @@ from trading_engine import get_engine as get_trading_engine, TradingEngine, Posi
 from dataclasses import asdict as _pos_asdict
 import ghost_lab
 import carry_bot
+import coin_bot
 import dip_bot
 from us_calendar import closes_at
 import exam
@@ -1135,6 +1136,7 @@ async def startup():
     asyncio.create_task(_v2_position_monitor())
     asyncio.create_task(_ghost_monitor())
     asyncio.create_task(carry_bot.loop())
+    asyncio.create_task(coin_bot.loop())
     asyncio.create_task(dip_bot.loop())
     asyncio.create_task(exam.loop(fetch_current_price))
     asyncio.create_task(votes.loop(fetch_current_price))
@@ -5513,6 +5515,11 @@ async def stop_all_bots():
         out['safe_bot'] = True
     except Exception as e:
         out['safe_bot'] = f'error {e}'
+    try:
+        coin_bot.stop()       # no new picks; its book runs off within 7 days
+        out['coin_bot'] = True
+    except Exception as e:
+        out['coin_bot'] = f'error {e}'
     out.update(await _v2_box_stop_loops())
     try:
         await frozen_box.stop_process()     # frees ~325 MB of Railway memory; its state stays saved
@@ -5827,6 +5834,23 @@ async def carry_start(request: Request):
 async def carry_stop():
     carry_bot.stop()      # open pairs are still looked after until their fee drops below zero
     return {"ok": True, "open": len(carry_bot.S['positions'])}
+
+
+@app.get("/coins/status")
+async def coins_status():
+    return coin_bot.status()
+
+
+@app.post("/coins/start")
+async def coins_start():
+    coin_bot.start()
+    return {"ok": True}
+
+
+@app.post("/coins/stop")
+async def coins_stop():
+    coin_bot.stop()       # no new picks; the open bets run off within 7 days
+    return {"ok": True, "open": len(coin_bot.S['positions'])}
 
 
 @app.get("/exam")

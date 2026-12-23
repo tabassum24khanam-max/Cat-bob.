@@ -56,12 +56,14 @@
   <div class="card">
     <div class="state" id="state">Loading…</div>
     <div class="note" id="sub"></div>
+    <div class="cash" id="all" hidden></div>
     <div class="btns"><button class="go" id="start">START</button><button class="halt" id="stop">STOP ALL</button></div>
     <p id="msg" style="margin-top:10px"></p>
   </div>
 
   <div class="grid">
     <div class="card bot" id="dip"></div>
+    <div class="card bot" id="coins"></div>
     <div class="card bot" id="carry"></div>
     <div class="card bot" id="v35"></div>
     <div class="card bot" id="v2"></div>
@@ -142,21 +144,32 @@ const opens = l => l.length ? 'Open now: ' + l.map(o => `${esc(o.a)} ${o.d} ${pc
 const on = {};
 
 async function loadDip() {
-  const d = await get('/dip/status'); on.dip = d.enabled;
+  const d = await get('/dip/status'); on.dip = d.enabled; free.dip = [d.cash_out_now, d.start_equity];
   const k = d.scan, when = t => new Date(t * 1000).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'});
   const saw = !k ? '' : `Last check ${when(k.t)}: ` + (k.bought.length ? 'bought ' + k.bought.map(esc).join(', ') : k.left_alone.length ? `${k.left_alone.length} stock dip${k.left_alone.length > 1 ? 's' : ''} left alone, because stock dips don't bounce in a calm market.` : k.dips.length ? 'nothing new to buy.' : 'no hard dip.');
   card('dip', 'Dip bot', d.enabled, money(d.equity), [`Checks ${d.watching} stocks and ${d.funds} funds just before the US close. Buys hard dips, sells after the bounce. No AI.`,
     k && k.vix ? `Mood: <b>${k.scared ? 'scared' : 'calm'}</b>. ${k.scared ? 'It hunts dips, waiting money stays cash.' : k.rest ? 'Money no dip needs owns SPY.' : 'But SPY is weak, so waiting money stays cash.'}` : '',
-    d.open.length ? opens(d.open.map(o => ({a:o.asset, d:'BUY', p:o.pct}))) : '', d.resting ? `Waiting in SPY: ${money(d.resting.usd)} ${pct(d.resting.pct)}` : '', saw, d.enabled && d.next_check ? 'Next check: ' + when(d.next_check) : '',
+    d.open.length ? opens(d.open.map(o => ({a:o.asset, d:'BUY', p:o.pct}))) : '', d.resting ? `Waiting in SPY: ${money(d.resting.usd)} ${pct(d.resting.pct)}` : '', d.bank >= 1 ? `Bank interest on waiting cash: ${usd(d.bank)}` : '', saw, d.enabled && d.next_check ? 'Next check: ' + when(d.next_check) : '',
     d.killed ? '<b>Stopped buying: down 25% from its best. Press START to allow it again.</b>' : '', d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
   if (d.open.length || d.resting) $('dip').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
 }
+const usd = v => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString([], {maximumFractionDigits: 0})}</span>`;
+const free = {};   // the three free bots, for the line that adds them up
+async function loadCoins() {
+  const d = await get('/coins/status'), o = d.open, up = o.filter(x => x.side === 'UP').length; on.coins = d.enabled; free.coins = [d.equity, d.start_equity];
+  const one = x => `${esc(x.coin)} ${x.side.toLowerCase()} ${usd(x.result_usd)}`;
+  card('coins', 'Coin bot', d.enabled, money(d.equity), ['Bets on the good coins and against the bad ones, so it does not matter if the market goes up or down. No AI.',
+    o.length ? `Open now: <b>${up}</b> up, <b>${o.length - up}</b> down. Today ${usd(d.today_usd)}` : d.enabled ? 'Reading every coin. The first check takes about a minute…' : '',
+    o.length > 1 ? `Best: ${one(o[0])}. Worst: ${one(o[o.length - 1])}` : '',
+    d.fees_total ? `Fees the crowd paid us: ${usd(d.fees_total)}` : '', d.running_off ? 'Stopped: takes no new bets, the open ones are closed within 7 days.' : '',
+    d.killed ? '<b>Stopped by itself: down 25% from its best. Press START to allow it again.</b>' : '', d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
+}
 async function loadCarry() {
-  const d = await get('/carry/status'); on.carry = d.enabled;
+  const d = await get('/carry/status'); on.carry = d.enabled; free.carry = [d.equity, d.start_equity];
   const best = Object.entries(d.fees_per_year || {}).sort((a, b) => b[1] - a[1])[0];
   const wait = !d.enabled ? '' : d.open.length ? 'Open now: ' + d.open.map(o => `${esc(o.coin)} ${o.result_usd >= 0 ? '+' : '−'}$${Math.abs(o.result_usd).toFixed(2)}`).join(', ')
     : best ? `Waiting for better pay. Best now: ${esc(best[0])} at ${best[1].toFixed(1)}% a year, needs ${d.open_above}%` : 'Reading the market…';
-  card('carry', 'Safe bot', d.enabled, money(d.equity), ['Gets paid fees by crypto traders. No AI, no guessing.', wait, d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
+  card('carry', 'Safe bot', d.enabled, money(d.equity), ['Watches every coin and gets paid fees by crypto traders. No AI, no guessing.', wait, d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
 }
 async function loadV35() {
   const d = await get('/autotrader/status'); on.v35 = d.enabled;
@@ -181,7 +194,7 @@ async function loadExam() {
   $('exam').innerHTML = '<table><tr><th>Who</th><th>Calls marked</th><th>Right</th><th>Avg per call</th></tr>' + order.map(k => `<tr><td>${k === 'claude' || k === 'bot' ? '<b>' + c[k].label + '</b>' : c[k].label}</td><td>${c[k].marked}<span class="note"> of ${c[k].calls}</span></td><td>${plain(c[k].right_pct)}</td><td>${pct(c[k].avg_pct)}</td></tr>`).join('') + '</table>';
 }
 async function loadScore() {
-  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Dip bot','dip'],['Safe bot','carry'],['V3.5 AI','v35'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
+  const b = (await get('/ledger/stats')).boxes || {}, rows = [['Dip bot','dip'],['Coin bot','coins'],['Safe bot','carry'],['V3.5 AI','v35'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
   $('score').innerHTML = '<table><tr><th>Bot</th><th>Trades</th><th>Wins</th><th>Avg per trade</th></tr>' + rows.filter(([, k]) => b[k] || k !== 'botv2').map(([n, k]) => { const x = b[k] || {n:0};
     return `<tr><td><b>${n}</b></td><td>${x.n}${x.n < 30 ? ' <span class="note">of 30</span>' : ''}<div class="track"><div class="fill" style="width:${Math.min(100, x.n / 30 * 100)}%"></div></div></td><td>${plain(x.win_rate)}</td><td><b>${pct(x.avg_return_pct)}</b>${x.n ? `<div class="note" style="font-size:12px">win ${pct(x.avg_win_pct, 1)}<br>loss ${pct(x.avg_loss_pct, 1)}</div>` : ''}</td></tr>`; }).join('') + '</table>';
 }
@@ -194,21 +207,23 @@ async function loadExtras() {
 async function loadVotes() {
   const d = await get('/votes'), row = (n, checked, right, p, cls) => `<tr><td>${n}</td><td>${checked}</td><td>${right}</td><td><span class="pill ${cls}">${p}</span></td></tr>`;
   $('votes').innerHTML = '<table><tr><th>Who</th><th>Checked</th><th>Right</th><th>Power</th></tr>'
-    + d.proven.map(x => row(`<b>${esc(x.name)}</b><div class="note">Dip bot</div>`, x.checked.toLocaleString(), x.right + '%', 'FULL', 'on')).join('')
+    + d.proven.map(x => row(`<b>${esc(x.name)}</b><div class="note">${esc(x.bot)}</div>`, x.checked.toLocaleString(), x.right + '%', 'FULL', 'on')).join('')
     + d.voters.map(v => row(`${esc(v.name)}<div class="note">V3.5</div>`, (v.before_calls ? v.before_calls.toLocaleString() : '—') + `<div class="note">new: ${v.calls} of ${d.needs_calls}</div>`,
       (v.before_calls ? v.before_right + '%' : '—') + (v.calls ? `<div class="note">new: ${plain(v.right_pct)}</div>` : ''), v.power ? Math.round(v.power * 100) + '%' : '0', v.power ? 'on' : '')).join('')
     + d.useless.map(x => row(esc(x.name), x.checked.toLocaleString(), x.right + '%', '0', '')).join('') + '</table>';
 }
-const LOADERS = {votes:loadVotes, dip:loadDip, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
+const LOADERS = {votes:loadVotes, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadExam, score:loadScore};
 async function refresh() {
   await Promise.all(Object.entries(LOADERS).map(async ([k, f]) => { try { await f(); } catch (e) { if ($(k) && !$(k).innerHTML.includes('money')) $(k).innerHTML = '<div class="note">Could not load, trying again…</div>'; } }));
-  const names = {dip:'Dip bot', carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
-  $('state').textContent = r.length ? 'Running' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Dip bot and the Safe bot, both free. V3.5 and V2 have their own switch below.';
+  const names = {dip:'Dip bot', coins:'Coin bot', carry:'Safe bot', v35:'V3.5', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
+  $('state').textContent = r.length ? 'Running' : 'Everything is stopped'; $('sub').textContent = r.length ? r.join(', ') : 'START runs the Dip bot, the Coin bot and the Safe bot. All three are free. V3.5 and V2 have their own switch below.';
+  const f = Object.values(free), now = f.reduce((a, x) => a + x[0], 0), first = f.reduce((a, x) => a + x[1], 0);
+  if (f.length === 3) { $('all').hidden = false; $('all').innerHTML = `The three free bots together: <b>${money(now)}</b> ${pct((now / first - 1) * 100)}`; }
   try { await loadExtras(); } catch (e) {}
 }
 $('start').onclick = async () => {
   $('start').disabled = true; $('msg').textContent = 'Starting…';
-  $('msg').textContent = (await Promise.all([post('/dip/start'), post('/carry/start')])).every(Boolean) ? 'Started.' : 'Something did not start. Press START again.'; $('start').disabled = false; refresh();
+  $('msg').textContent = (await Promise.all([post('/dip/start'), post('/coins/start'), post('/carry/start')])).every(Boolean) ? 'Started.' : 'Something did not start. Press START again.'; $('start').disabled = false; refresh();
 };
 let busy = false;
 document.addEventListener('click', async e => {

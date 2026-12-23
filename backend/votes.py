@@ -40,7 +40,9 @@ VOTERS = {
     'quality': ('Quality score 7 or more', 19563, 48),
 }
 # measured on old prices, after costs: docs_edge_search.txt sections 15 and 16
-PROVEN = [('Stock dips while the market is scared', 3483, 65), ('Index fund dips', 323, 72), ('Sector fund dips', 1490, 67)]
+PROVEN = [('Stock dips while the market is scared', 3483, 65, 'Dip bot'), ('Index fund dips', 323, 72, 'Dip bot'), ('Sector fund dips', 1490, 67, 'Dip bot'),
+          ('Coins with pushy buyers', 336, 59, 'Coin bot, weeks'), ('Coins with a low betting fee', 336, 56, 'Coin bot, weeks'),
+          ('Its four facts together', 336, 62, 'Coin bot, weeks')]
 USELESS = [('32 chart signals (RSI, MACD, trend and so on)', 105457, 'about 50')]
 
 S = {'open': {}, 'days': {}}       # open: 'voter|asset' -> [side, price, time].  days: voter -> {day: [calls, right, sum of % after fees]}
@@ -143,5 +145,5 @@ def push(calls: dict, direction: str) -> float:
 
 def report() -> dict:
     return {'voters': [{'id': v, 'name': n, 'before_calls': c, 'before_right': r, **record(v)} for v, (n, c, r) in VOTERS.items()],
-            'proven': [{'name': n, 'checked': c, 'right': r} for n, c, r in PROVEN], 'useless': [{'name': n, 'checked': c, 'right': r} for n, c, r in USELESS],
+            'proven': [{'name': n, 'checked': c, 'right': r, 'bot': b} for n, c, r, b in PROVEN], 'useless': [{'name': n, 'checked': c, 'right': r} for n, c, r in USELESS],
             'needs_calls': MIN_CALLS, 'waiting': len(S['open'])}

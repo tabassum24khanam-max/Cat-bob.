@@ -70,6 +70,14 @@ fresh(); B.buy([(a, 1.) for a in V.SP500[:9]], {a: {'price': 10.} for a in V.SP5
 B.save(); eq = B.S['equity']; B.S.update(equity=1, positions={}, park=None); B.load(); ok('the waiting money survives a restart', abs(B.S['park']['size'] - 10000) < 1); ok('survives a restart', B.S['equity'] == eq and len(B.S['positions']) == 9 and B.S['killed']); B.start(); ok('START lifts the block', not B.S['killed'])
 ok('calm market: stock dips left alone', B.pick({'KO': bars([10 + i / 9 for i in range(250)] + [37., 36., 35.], 34.)}, False) == ([], [('KO', B.rsi2([10 + i / 9 for i in range(250)] + [37., 36., 35., 34.]))]))
 
+# ── bank interest on the cash nobody uses ──
+fresh(enabled=True); B.S.update(bank=0.0, bank_t=0); t0 = at('2026-12-21', '15:50'); IRX = {'price': 4.15, 'c': [4.15]}
+ok('interest: the first check only starts the clock', B.bank(IRX, t0) == 0 and B.S['equity'] == 1e5)
+B.S['positions']['KO'] = {'size': 30000., 'entry': 10., 'now': 10., 't': t0, 'day': '2026-12-21'}; B.S['park'] = {'size': 20000., 'entry': 1., 'now': 1.}
+x = B.bank(IRX, t0 + 86400); ok('interest: one day on the idle half only, rate minus half a percent', abs(x - 50000 * .0365 / 365) < 1e-9 and abs(B.S['equity'] - 1e5 - x) < 1e-9 and abs(B.S['bank'] - x) < 1e-9, x)
+B.S['bank_t'] = int(t0); e = B.S['equity']; ok('interest: a weekend pays three days, a long break one, a broken rate nothing', abs(B.bank(IRX, t0 + 3 * 86400) / x - 3) < .01 and B.bank({'price': None, 'c': [4.15]}, t0 + 90 * 86400) / x < 1.01 and B.bank({'price': 400., 'c': []}, t0 + 91 * 86400) == 0 and B.bank(None, t0 + 92 * 86400) == 0)
+B.S.update(positions={}, park=None, bank=0.0, bank_t=0)
+
 # ── the clock: the real loop through Christmas week 2026 (half day Thursday, closed Friday, weekend) with a fake clock and a made-up market ──
 import asyncio, types
 fresh(enabled=True); clock, log = [at('2026-12-23', '08:00')], []

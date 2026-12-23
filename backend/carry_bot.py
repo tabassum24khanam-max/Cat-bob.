@@ -5,13 +5,14 @@ Idea: buy a coin and at the same moment bet the same amount AGAINST it with its 
 future. Price moves cancel out. When most traders are betting up, the exchange makes them pay
 a fee to the other side every few hours; this book sits on the side that gets paid.
 
-Tested before it was built (docs_edge_search.txt): rules fixed on 2020-2023, then run once on
-2024-01..2026-11, which had not been looked at: 40 trades, 82.5% winners, +3.1% a year, worst
-drop 0.16%. It is small, and in quiet markets it earns almost nothing (2026: +0.2%).
+Tested before it was built (docs_edge_search.txt, sections 7 and 23): rules fixed on 2020-2023, then run once on 2024-01..2026-11,
+which had not been looked at: +5.1% a year, 75% winners, worst drop 1.1% (2024 +10.7%, 2025 +2.0%, 2026 +2.3%). The first version
+watched ten big coins only: +3.1% a year. It is small and steady; in quiet markets there is little to collect.
 NOT in those numbers: the exchange itself failing, or being forced out during a crash.
 
 Rules (do not tune on 2024-2026 again, that exam is used up):
-  open  when the 7-day average fee is above 10% a year
+  every coin OKX trades both ways, from MIN_PERP dollars a day in the future and MIN_SPOT in the coin itself; best pay first
+  open  when the 7-day average fee is above 15% a year
   close when the 7-day average fee is below 0
   each coin gets 1/10 of the money, and 1.5x the position is set aside as backing
   cost 0.40% of the position for the full round trip (4 fills)
@@ -25,12 +26,12 @@ import httpx
 
 import trade_ledger
 
-COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'LINK', 'AVAX', 'LTC']
-OPEN_ABOVE, CLOSE_BELOW = 10.0, 0.0      # % a year, 7-day average
+SLOTS, MIN_PERP, MIN_SPOT = 10, 3e6, 1e6   # at most so many coins at once; dollars traded in the last 24 hours
+OPEN_ABOVE, CLOSE_BELOW = 15.0, 0.0      # % a year, 7-day average
 CAPITAL_X, ROUND_TRIP = 1.5, 0.0040
 OKX = 'https://www.okx.com'
 STATE_FILE = os.path.join(trade_ledger.STORAGE_DIR, 'carry_state.json')
-TICK_S = 900
+TICK_S = 3600
 
 S = {'enabled': False, 'start_equity': 100000.0, 'equity': 100000.0, 'positions': {},
      'fees': {}, 'last_tick': 0, 'last_error': '', 'closed': 0}
@@ -64,23 +65,27 @@ async def _get(client, path, **params):
 
 
 async def market() -> dict:
-    """{coin: {'spot', 'perp', 'events': [(ts_ms, rate)] newest first}} for coins with complete data."""
+    """{coin: {'spot', 'perp', 'events': [(ts_ms, rate)] newest first}} for the coins it owns and every coin that trades enough."""
     async with httpx.AsyncClient() as c:
-        sw, sp = await asyncio.gather(_get(c, '/api/v5/market/tickers', instType='SWAP'),
-                                      _get(c, '/api/v5/market/tickers', instType='SPOT'))
-        perp = {x['instId']: float(x['last'] or 0) for x in sw}
-        spot = {x['instId']: float(x['last'] or 0) for x in sp}
+        inst, sw, sp = await asyncio.gather(_get(c, '/api/v5/public/instruments', instType='SWAP'), _get(c, '/api/v5/market/tickers', instType='SWAP'),
+                                            _get(c, '/api/v5/market/tickers', instType='SPOT'))
+        real = {x['instId'] for x in inst if x.get('instCategory', '1') == '1' and x['state'] == 'live'}       # no stocks or metals dressed up as coins
+        num = lambda x, k: float(x.get(k) or 0)
+        perp = {x['instId'][:-10]: (num(x, 'last'), num(x, 'volCcy24h') * num(x, 'last')) for x in sw if x['instId'].endswith('-USDT-SWAP') and x['instId'] in real}
+        spot = {x['instId'][:-5]: (num(x, 'last'), num(x, 'volCcy24h')) for x in sp if x['instId'].endswith('-USDT')}
         out = {}
-        for coin in COINS:
+        for coin in sorted(set(perp) & set(spot)):
+            (b, bq), (a, aq) = perp[coin], spot[coin]
+            if not a or not b or (coin not in S['positions'] and (bq < MIN_PERP or aq < MIN_SPOT)):
+                continue
             try:
-                ev = await _get(c, '/api/v5/public/funding-rate-history', instId=f'{coin}-USDT-SWAP', limit=100)
+                ev = await _get(c, '/api/v5/public/funding-rate-history', instId=f'{coin}-USDT-SWAP', limit=400)
                 events = [(int(x['fundingTime']), float(x.get('realizedRate') or x['fundingRate'])) for x in ev]
-                a, b = spot.get(f'{coin}-USDT', 0), perp.get(f'{coin}-USDT-SWAP', 0)
-                if a and b and events:
+                if events:
                     out[coin] = {'spot': a, 'perp': b, 'events': events}
             except Exception as e:
                 S['last_error'] = f'{coin}: {str(e)[:100]}'
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(0.22)
         return out
 
 
@@ -97,12 +102,13 @@ def value(p, m=None) -> float:
 
 def step(mk: dict, now: float) -> list:
     """One decision round on given market data (pure: no network, so it can be tested)."""
-    notes = []
-    for coin, m in mk.items():
-        avg = yearly(m['events'], now * 1000)
-        S['fees'][coin] = round(avg, 2)
-        p = S['positions'].get(coin)
+    notes, full = [], (now - 7 * 86400) * 1000
+    pay = {coin: yearly(m['events'], now * 1000) for coin, m in mk.items()}
+    S['fees'] = {coin: round(v, 2) for coin, v in pay.items()}
+    for coin in sorted(mk, key=lambda k: (k not in S['positions'], -pay[k])):              # first what it owns, then the best pay
+        m, avg, p = mk[coin], pay[coin], S['positions'].get(coin)
         if p:
+            p['seen'] = int(now)
             for t, r in m['events']:
                 if t > p['paid_until']:
                     p['fees'] += r * p['size']
@@ -119,12 +125,24 @@ def step(mk: dict, now: float) -> list:
                     'size_usd': p['size'], 'pnl_usd': round(pnl, 2), 'pnl_pct_net': round(pnl / p['size'] * 100, 4),
                     'exit_reason': 'fee_below_zero', 'ai_mode': 'none', 'fees_usd': round(p['fees'], 2)})
                 notes.append(f'CLOSE {coin} {pnl:+.2f}')
-        elif S['enabled'] and avg > OPEN_ABOVE:
-            size = round(S['equity'] / len(COINS) / CAPITAL_X, 2)
+        elif S['enabled'] and avg > OPEN_ABOVE and len(S['positions']) < SLOTS and m['events'][-1][0] <= full + 86400_000:
+            size = round(S['equity'] / SLOTS / CAPITAL_X, 2)
             S['positions'][coin] = {'id': f'carry_{int(now)}_{coin}', 't': int(now), 'size': size,
                                     'spot': m['spot'], 'perp': m['perp'], 'spot_now': m['spot'], 'perp_now': m['perp'],
-                                    'fees': 0.0, 'paid_until': int(now * 1000)}
+                                    'fees': 0.0, 'paid_until': int(now * 1000), 'seen': int(now)}
             notes.append(f'OPEN {coin} fee {avg:.1f}%/yr')
+    for coin, p in list(S['positions'].items()):                                           # taken off the exchange: closed at the last prices seen
+        if coin not in mk and now - p.setdefault('seen', int(now)) > 3 * 86400:
+            pnl = value(p) - p['size'] * ROUND_TRIP / 2
+            S['equity'] += pnl
+            S['closed'] += 1
+            del S['positions'][coin]
+            trade_ledger.record({
+                'id': p['id'], 'box': 'carry', 'asset': coin, 'side': 'CARRY',
+                'entry_time': p['t'], 'exit_time': int(now), 'entry_price': p['spot'], 'exit_price': p['spot_now'],
+                'size_usd': p['size'], 'pnl_usd': round(pnl, 2), 'pnl_pct_net': round(pnl / p['size'] * 100, 4),
+                'exit_reason': 'delisted', 'ai_mode': 'none', 'fees_usd': round(p['fees'], 2)})
+            notes.append(f'CLOSE {coin} delisted {pnl:+.2f}')
     S['last_tick'] = int(now)
     return notes
 
