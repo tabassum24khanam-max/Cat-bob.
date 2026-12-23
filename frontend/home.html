@@ -20,6 +20,7 @@
   button:disabled { opacity:.5; }
   .sw { align-self:flex-start; font-weight:700; margin-top:auto; } .sw.go, .sw.halt { padding:10px 20px; }
   .cash { background:#f1f4f9; border-radius:10px; padding:9px 12px; font-size:14px; }
+  .cash .pos, .cash .neg { white-space:nowrap; }
   .btns button { flex:1; font-weight:700; font-size:17px; min-height:52px; }
   .go { background:var(--green); border-color:var(--green); color:#fff; } .halt { background:var(--red); border-color:var(--red); color:#fff; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -188,7 +189,7 @@ async function loadCarry() {
 async function loadV35() {
   const d = await get('/autotrader/status'), P = d.picks || {open:[], stopped_by_ai:[], total:{}}, T = P.total, own = new Set(P.open.map(o => o.asset)), when = t => new Date(t * 1000).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}); on.v35 = d.enabled;
   const ai = (d.position_health || []).filter(h => !own.has(h.asset)), sum = P.open.reduce((a, o) => a + o.usd, 0);
-  card('v35', 'V3.5', d.enabled, money((d.heartbeat || {}).equity), ['Puts about 480 funds and stocks in one line every half hour, bets on the 5 strongest and against the 5 weakest. The AI reads the news of each one. All sold before the market closes.',
+  card('v35', 'V3.5', d.enabled, money((d.heartbeat || {}).equity), ['Puts about 400 funds and stocks in one line every half hour, bets on the 5 strongest and against the 5 weakest. The AI reads the news of each one. All sold before the market closes.',
     P.open.length ? `Open now: <b>${P.open.length}</b> picks, together ${usd(sum)}` : ''].filter(Boolean));
   const add = h => $('v35').insertAdjacentHTML('beforeend', h), note = h => add(`<div class="note">${h}</div>`);
   if (P.open.length) add('<table class="picks">' + P.open.map(o => `<tr><td><b>${esc(o.bet)}</b><div class="note">${o.side === 'UP' ? 'owns' : 'bets against'} ${esc(o.asset)}${o.fund ? ', a ' + esc(o.fund) : ''}${o.ai_view && o.news ? '. News: ' + esc(o.news) : ''}</div></td><td>${pct(o.pct, 1)}<div class="note">${usd(o.usd)}</div></td></tr>`).join('') + '</table>');

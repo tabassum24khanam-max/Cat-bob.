@@ -1,7 +1,7 @@
 """
 HOW V3.5 CHOOSES WHAT GOES UP AND WHAT GOES DOWN. Paper money only.
 
-  10:00 New York (6 PM Riyadh)   About 480 funds and stocks ($75M traded a day or more) are put in one line, from "will rise most until 15:50" to "will fall most". Funds of 2x and 3x on Nvidia, Tesla, chips
+  10:00 New York (6 PM Riyadh)   About 400 funds and stocks ($75M traded a day or more) are put in one line, from "will rise most until 15:50" to "will fall most". Funds of 2x and 3x on Nvidia, Tesla, chips
                                  and so on are in it, all stocks of the app too. Gold, silver, gold miners and government bonds are left out.
   what it buys                   Up to 5 from the top (up) and up to 5 from the bottom (down). A name only counts when the expected move is bigger than its own trading cost.
                                  Nothing good enough = the place stays empty.
@@ -502,7 +502,7 @@ def status(engine) -> dict:
     for p in picks(engine):
         x, price, a = about(p.asset), price_of(p), S['ai'].get(p.asset) or {}
         rows.append({'asset': p.asset, 'side': 'UP' if side_of(p) > 0 else 'DOWN', 'bet': pick_news.bet(p.asset, side_of(p), x), 'times': abs(x['x']), 'fund': pick_news.fund_text(p.asset, x['x']), 'size': p.size, 'since': p.entry_time,
-                     'pct': round(side_of(p) * (price / p.entry_price - 1) * 100, 2), 'usd': round(p.size * gain(p, price), 2), 'news': a.get('why') or '', 'ai_view': a.get('view', 0) * (1 if x['x'] > 0 else -1) * side_of(p)})
+                     'pct': round(gain(p, price) * 100, 2), 'usd': round(p.size * gain(p, price), 2), 'news': a.get('why') or '', 'ai_view': a.get('view', 0) * (1 if x['x'] > 0 else -1) * side_of(p)})
     L = S['last']
     return {'open': sorted(rows, key=lambda r: -r['usd']), 'next': next_look(time.time()), 'last_look': L.get('t'), 'line': L.get('line'), 'use': round(S['use'] * 100), 'today_usd': round(today_result(engine), 2) if S['day'] == day_of(time.time()) else 0,
             'stopped_by_ai': [x for x in S['stopped_by_ai'] if x['day'] == S['day']], 'days': S['days'][-10:], 'total': S['total'], 'over': S['over'] == day_of(time.time()), 'last_error': S['last_error'] or None}

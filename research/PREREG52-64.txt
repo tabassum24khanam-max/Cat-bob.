@@ -119,3 +119,25 @@ ADDED AFTERWARDS (23 December 2026): IS IT REAL MONEY? Fear: thin funds, where t
  The same on paper, and safer in real life. TAKEN. The live bot also waits for the first trade after its choice, at most two minutes, otherwise the place stays empty.
  WHOLE ACCOUNT with the $75M bar, aim 15%: 2009 - March 2026 +19.2% a year, worst drop 14.4%, 72% of months, 75% of quarters, 59% of weeks, 54% of days up, 17 of 18 years up (2019: -0.2%), worst month -8.7%, worst day -5.4%.
   2009-18 +17.6% a year, 2019 - March 2026 +21.4%. 42,204 trades: 51.4% won, a win is 1.13 times a loss.
+
+ROUND 62 (written before any run). SELL LATER THAN 15:50?
+The picks go with the trend of the day, and 2x and 3x funds must buy or sell in the last minutes in the direction of the day (they reset their borrowing every evening). So a pick may still earn something between 15:50 and the close.
+For every pick of the final rule (75M bar, round 61): move from 15:50 to the official close, in the direction of the bet. Practice 2009-2018 first, then one look at 2019 - March 2026.
+Taken only if practice shows more than +1.0bp a pick with t over 2.5 (counted by day) and above zero in both halves, and the exam years are above zero with t over 1.5. If taken, the exit goes to 15:58 at the live price (the official close itself needs an order type the paper account does not have), checked with the 15:58 price before it goes in.
+RESULT practice 2009-13 +7.0bp a pick (t 4.5), 2014-18 +1.3bp (t 1.5), together +4.2bp (t 4.7): passed. ONE LOOK 2019 - March 2026: +1.5bp a pick, t 1.4 by day (2019-22 +2.3bp, 2023-26 +0.6bp, t 0.3). I had asked for t 1.5: FAILED, and since 2023 nearly nothing is left. The exit stays at 15:50.
+
+ROUND 63 (written before any run). START EARLIER THAN 10:00? (Bob: "why don't you trade at 5:30", the opening in his time.)
+Every half hour of waiting after 10:00 costs about 3bp a day, so an earlier first look might earn more; but the first minutes are noisy and the gap between buying and selling is wider.
+The same live day model is asked at 9:35 and at 9:45 with the facts of that moment (move since last close and since the open, volume so far, price). Same line, same costs, $75M bar, 5 up and 5 down, held until 15:50, against the first look at 10:00 on the same days.
+The monthly tables do not hold the first price after 9:35 / 9:45, only the last one before it. So every early trade pays 0.03% extra, and the real next-minute price is checked on the names with full minutes.
+Practice 2009-2018. Taken only if one of the two makes at least 2bp a day more than 10:00 with t of the difference over 2 and is better in both halves; then one look at 2019 - March 2026: better there too with t over 1.5.
+RESULT practice 2009-2018, bp a day after costs at full money: 10:00 +14.4 (t 4.2), 9:35 +14.8 (difference +0.4, t 0.2), 9:45 +13.5 (difference -0.9, t -0.5). Even without the extra 0.03% for the early trades 9:35 makes only +3.1 more. NOT TAKEN, no exam. The first look stays at 10:00.
+
+ROUND 64 (written before any run). MORE MONEY ON THE STRONGEST PICKS? Today all ten picks get the same money. In round 59 the picks with the strongest forecast earned the most.
+Same picks as the final rule (first look 10:00, held to 15:50, $75M bar). The total money of a day stays the same as with equal money, only the split changes; no pick gets more than twice or less than half of an equal part:
+ (a) by the forecast after cost, (b) by forecast after cost / usual daily swing of the name, (c) by forecast after cost / swing squared.
+Practice 2009-2018. Taken only if the sharpe is better by 0.15 or more in BOTH halves (2009-13, 2014-18), the same bar as in round 60; then one look at 2019 - March 2026: sharpe and worst drop must be better there too.
+Shown next to it, not judged: how the picks did by their place in the line (1st, 2nd ... 5th), and 3, 4, 7 and 10 names a side instead of 5.
+RESULT practice, sharpe 2009-13 / 2014-18 (bp a day at full money 2009-18): equal money 0.89 / 1.83 (+14.4) | (a) 1.04 / 1.85 (+19.4) | (b) 1.03 / 1.87 (+17.2) | (c) 1.04 / 1.82 (+14.3). 0.15 better in the first half, nothing in the second: NOT TAKEN, no exam. More money on the wildest names brings more gain and just as much more swing.
+ By place in the line, bp a pick after costs, 2009-13: 25, 8, 13, 6, 2. 2014-18: 46, 19, 19, 12, 6. The model really knows who is strongest.
+ Names a side (shown only): 3: 1.09 / 1.87, 4: 1.02 / 1.87, 5: 0.89 / 1.83, 7: 0.70 / 1.74, 10: 0.67 / 1.77. Fewer is not worse, more is. Five stays.

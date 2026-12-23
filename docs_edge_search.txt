@@ -280,9 +280,9 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     (e) the calendar of big US news days was empty (web page blocked) and read with wrong names; now from the free weekly file, and the judge is told what comes within 24 hours.
     No more chart signals: 32 were tested and none beat luck.
 
-34. HOW V3.5 CHOOSES UP OR DOWN NOW (23 December 2026, rounds 52 to 61, plans and all numbers in research/PREREG52-61.txt). backend/picker.py and backend/pick_news.py.
+34. HOW V3.5 CHOOSES UP OR DOWN NOW (23 December 2026, rounds 52 to 64, plans and all numbers in research/PREREG52-64.txt). backend/picker.py and backend/pick_news.py.
     BEFORE: the AI was asked about four fixed names. 1,785 old calls: 49.6% right. When it was 60% sure or more: 38%. A coin.
-    NOW: about 480 funds and stocks stand in one line at every half hour from 10:00 to 13:30, from "rises most until 15:50" to "falls most". Up to 5 from the top, up to 5 from the bottom, only when the expected
+    NOW: about 400 funds and stocks stand in one line at every half hour from 10:00 to 13:30, from "rises most until 15:50" to "falls most". Up to 5 from the top, up to 5 from the bottom, only when the expected
     move pays its own cost. Everything out at 15:50. The line is the day model of the Night & Day bot (section 25), asked again every half hour. All stocks of config.py are in it, gold, silver and government bonds are not.
       whole account, after costs, the model always trained on earlier years only
       2009 - March 2026   +19% a year   worst drop 14%   72% of months up   17 of 18 years up (2019: -0.2%)   worst day -5.4%
@@ -296,4 +296,6 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     day nothing is left. 58 small companies after their results: paid well in 2005, less and less since, -12bp a trade in the exam. 54 more facts for the model
     (its own swings, its family of funds, the whole market): worse. 60 "never the same bet twice": much worse. 59 swapping during the
     day: almost nothing (+2bp), kept only when it pays 4 times its cost. V3.5's 5% stop costs money on wild funds, 12% does not.
+    62 selling at the close instead of 15:50: +4bp a pick until 2018, +0.6bp since 2023. 63 first look at 9:35 or 9:45 instead of 10:00: the same money. 64 more money on the strongest picks: more gain, just as
+    much more swing. (The 1st place of the line earns 25 to 46bp a pick, the 5th 2 to 6bp: the line knows who is strongest.)
     Tests: research/test_picker.py (20 real days of the research give the same picks, then whole made-up trading days through main.py).
