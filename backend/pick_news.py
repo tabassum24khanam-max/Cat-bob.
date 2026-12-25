@@ -97,6 +97,11 @@ def about(ticker: str, long_name: str = '') -> dict:
     return {**out, 'what': plain, 'find': f'"{plain}"', 'words': [plain.lower()]}
 
 
+def company(info: dict) -> str:
+    """The one company this name follows (itself, or the company of a 2x fund). Nothing for funds on many companies."""
+    return info['what'] if info['stock'] or info['what'] in COMPANIES.values() else ''
+
+
 def fund_text(ticker: str, x) -> str:
     """'2x up-fund', '3x down-fund', or nothing for a normal stock or fund."""
     return '' if x == 1 else f'{abs(x):g}x {"up" if x > 0 else "down"}-fund' if abs(x) != 1 else 'down-fund'

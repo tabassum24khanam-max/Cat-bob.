@@ -1,5 +1,5 @@
 """V3.5's picks: the rule on 20 real days of the research, then whole trading days on a made-up market through the real main.py. No network, no AI money, fake clock.
-python research/test_picker.py [day] [switches] [trouble] [broken] [waiting] [claude]"""
+python research/test_picker.py [day] [switches] [trouble] [broken] [waiting] [twins] [claude]"""
 import asyncio, json, os, re, shutil, sys, tempfile, time
 from datetime import datetime, timedelta
 from email.utils import formatdate
@@ -17,7 +17,7 @@ def check(name, cond, more=''):
     OK, BAD = OK + bool(cond), BAD + (not cond); print(('ok   ' if cond else 'FAIL ') + name + (f'   [{str(more)[:600]}]' if not cond else ''))
 
 CLOCK = {'t': 1.79e9}; REAL = time.time; time.time = lambda: CLOCK['t']
-import main, night_bot as N, picker as P, pick_news, votes, trade_ledger, claude_bot, rounds
+import main, night_bot as N, picker as P, pick_news, votes, trade_ledger, claude_bot, claude_menu, rounds
 from us_calendar import closes_at
 main._STATE_DIR = trade_ledger.STORAGE_DIR; main._STATE_FILE = os.path.join(main._STATE_DIR, 'bot_state.json')
 assert trade_ledger.STORAGE_DIR.startswith(T) or not os.path.isdir('/data'), 'never test on the real memory'
@@ -37,6 +37,18 @@ L = {'A': (.02, .001, 0.), 'B': (.01, .001, 0.), 'C': (.0005, .001, 0.), 'D': (-
 check('too small = left out. No down-bet on something that already fell 10%', P.choose(L, {}, True) == ([], [(1, 'A'), (1, 'B'), (-1, 'E')]), P.choose(L, {}, True))
 check('a blocked name is left out, a held one is not bought twice', P.choose(L, {(1, 'B'): 1}, True, {(1, 'A'), (-1, 'A')}) == ([], [(-1, 'E')]))
 check('later looks need 4 times the cost', P.choose({'A': (.0039, .001, 0.), 'B': (.0041, .001, 0.)}, {}, False) == ([], [(1, 'B')]))
+
+# never two bets that undo each other: by the last 60 days, for young funds by the company behind them
+_r = np.random.default_rng(3); _m = _r.normal(0, .04, 71); bars = lambda m, n=71: {'days': [f'd{i:03}' for i in range(71)][-n:], 'o': np.full(n, 100.), 'c': 100. * (1 + m[-n:])}
+B = {'X2': bars(_m), 'XM2': bars(-_m + _r.normal(0, .001, 71)), 'Z': bars(_r.normal(0, .04, 71)), 'Y2': bars(_m, 20), 'YM2': bars(-_m, 20), 'V': bars(_r.normal(0, .04, 71))}; nm = {a: {'name': n} for a, n in (('Y2', 'Tradr 2X Long SNDK Daily ETF'), ('YM2', 'Tradr 2X Short SNDK Daily ETF'), ('X2', 'Some Fund'), ('XM2', 'Other Fund'), ('Z', 'Z Fund'), ('V', 'V Fund'))}
+clear = lambda l, held=(), first=True, out=(): P.choose_clear({a: (f, .001, 0.) for a, f in l.items()}, held, first, out, B, nm)
+check('up on x2 and up on x-2 of the same thing: only the stronger one', clear({'X2': .02, 'XM2': .015, 'Z': .01}) == ([], [(1, 'X2'), (1, 'Z')], ['XM2']), clear({'X2': .02, 'XM2': .015, 'Z': .01}))
+check('down on both (24 December, SNXX and SNDQ): the same', clear({'X2': -.02, 'XM2': -.025}) == ([], [(-1, 'XM2')], ['X2']), clear({'X2': -.02, 'XM2': -.025}))
+check('up on x2 and down on x-2 is one bet twice, that is allowed', clear({'X2': .02, 'XM2': -.015}) == ([], [(1, 'X2'), (-1, 'XM2')], []))
+check('young funds: known by the company behind them', clear({'Y2': -.02, 'YM2': -.015, 'V': -.01}) == ([], [(-1, 'Y2'), (-1, 'V')], ['YM2']) and clear({'Y2': -.02, 'YM2': .015})[2] == [], clear({'Y2': -.02, 'YM2': -.015, 'V': -.01}))
+check('what is held stays, the new one has to wait', clear({'X2': .02, 'XM2': .006, 'Z': .01}, {(1, 'XM2'): 1}, False) == ([], [(1, 'Z')], ['X2']), clear({'X2': .02, 'XM2': .006, 'Z': .01}, {(1, 'XM2'): 1}, False))
+many = {f'M{i}': .03 - i / 1000 for i in range(8)}; B.update({a: bars(_r.normal(0, .04, 71)) for a in many}); B['M1'] = bars(-_m); B['M0'] = bars(_m); B['M5'] = bars(-_m); nm.update({a: {'name': a} for a in many})
+check('the next in line takes the free place, five stay five', clear(many) == ([], [(1, f'M{i}') for i in (0, 2, 3, 4, 6)], ['M1', 'M5']), clear(many))
 
 # ── 2. a made-up market ──
 rng = np.random.default_rng(11); CAL, d = [], datetime(2025, 9, 1)
@@ -182,16 +194,36 @@ def waiting():      # names that trade only now and then
     AGE[o.asset] = 3000; LAST.pop(b); W = [dict(x) for x in P.S['wait']]; run(d0, '10:03', '10:04'); check('the old one is halted: no swap', o.status == 'open' and b not in {p.asset for p in opened()} and not P.S['wait'])
     AGE.pop(o.asset); P.S['wait'] = [{**W[0], 'since': int(CLOCK['t'])}]; run(d0, '10:04', '10:05'); check('both trade: the old one is sold and the new one bought at the same moment', o.status == 'closed' and ledger()[-1]['exit_reason'] == 'swapped' and b in {p.asset for p in opened()} and len(opened()) == 10 and abs(o.exit_time - next(p for p in opened() if p.asset == b).entry_time) <= 1, (ledger()[-1:], b))
 
-def claude():      # trades the same names, blind
-    C = claude_bot; C.S.update(enabled=True, equity=1e5, positions={}, closed=[], last={}, mark=['x', 1e5]); fresh(); run(d0, '09:20', '09:40'); b = do(main.claude_brief()); check('before the first look there is nothing for Claude', b['assets'] == [] and '10:00' in b['say'], b)
-    run(d0, '09:40', '10:02'); names = P.names_for_claude(); check('Claude gets both ends mixed, by name', len(names) == 10 and names == sorted(names) and main._claude_assets() == names, names)
-    main.fetch_candles = lambda a, iv, n: _sleep(0, [{'time': int(CLOCK['t']) - 60 * i, 'close': 100. + i} for i in range(n, 0, -1)]); b = do(main.claude_brief()); r = b['assets'][0]
-    check('with the thing behind each fund, its news, cost and stop, and without telling what V3.5 did', len(b['assets']) == 10 and all(x['what'] and x['news'] and 2 <= x['stop_pct'] <= 10 and x['cost_pct'] < .1 for x in b['assets']) and not re.search('V3.5|pick|line', json.dumps(b['assets'])), b['assets'][:1])
-    r = do(C.trade([dict(asset=names[0], do='SHORT', conf=60, why='test'), dict(asset='S5', do='LONG')], main._claude_assets(), main._claude_price, '', P.terms)); p = C.S['positions'].get(names[0]); check('it trades at the same price and cost as V3.5', p and abs(p['entry'] / price(names[0], CLOCK['t']) - 1) < 1e-6 and abs(p['fee'] - (4 + 100 / p['entry'])) < .01 and .02 <= p['stop'] <= .1 and r['refused'][0]['asset'] == 'S5', (r, p))
+def twins():       # the same through a whole look: the two strongest ups are made opposites
+    fresh(); run(d0, '09:20', '09:59'); book, now, line = do(P.read_line(d0, 1)); a, b = [n for n in sorted(line, key=lambda n: -(line[n][0] - line[n][1]))][:2]; real = N.likeness
+    def like(names, book):
+        C = real(names, book)
+        if a in names and b in names: C[names.index(a), names.index(b)] = C[names.index(b), names.index(a)] = -.99
+        return C
+    N.likeness = like; run(d0, '10:00', '10:01'); up = [p.asset for p in opened() if p.direction == 'BUY']; st = P.status(E()); check('two opposites at the top: the stronger is bought, the other left out, still five up and five down', len(opened()) == 10 and len(up) == 5 and a in up and b not in up and st['twins'] == [b], (a, b, up, st['twins']))
+    n = len(ledger()); run(d0, '10:01', '12:01'); check('later looks do not let it in either', all(p.asset != b or p.direction != 'BUY' for p in opened() + [type('x', (), {'asset': r['asset'], 'direction': 'BUY' if r['side'] == 'LONG' else 'SELL'}) for r in ledger()]), [r['asset'] for r in ledger()]); N.likeness = real
+
+def claude():      # thinks for itself about the same names
+    C, M = claude_bot, claude_menu; M.BASE, M.QUIET = NAMES, 0.; M.T.update(day='', early=False, names={}, last={}, now={}, at=0, error=''); C.S.update(enabled=True, equity=1e5, positions={}, closed=[], last={}, mark=['x', 1e5]); fresh()
+    main.fetch_candles = lambda a, iv, n: _sleep(0, [{'time': int(CLOCK['t']) - 60 * i, 'close': 100. + i} for i in range(n, 0, -1)]); brief = lambda ask='': do(main.claude_brief(ask)); W = sorted({a for a in FUND if int(a[1:] if a[1:].isdigit() else 4) % 10 not in (4, 5, 9)} | set(STOCKS))
+    CLOCK['t'] = ny(d0, '09:20'); b = brief(); check('before the open there is nothing for Claude', b['assets'] == [] and 'Do nothing' in b['say'], b)
+    CLOCK['t'] = ny(d0, '09:35'); n = NET['n']; b = brief(); L = b['menu']; check('at 9:35 the whole menu is there, long before the first look of V3.5', len(L) >= 40 and b['assets'] == [] and set(M.T['names']) >= set(W) - set(list(P.S['what'])) and P.S['look'] == -1 and M.T['early'], (len(L), b.get('problem'), len(M.T['names'])))
+    check('one short line for each thing, wildest first, its own moves, no opinion of V3.5', all(re.fullmatch(r'.+: [+-][\d.]+ today \([\d.]+ usual days\)(, [+-][\d.]+ since the open)?(, [+-][\d.]+ since the last brief)?, [+-][\d.]+ in 5 days, [+-][\d.]+ in 20 \| .+', x) for x in L) and [float(re.search(r'\((.+?) usual', x).group(1)) for x in L] == sorted((float(re.search(r'\((.+?) usual', x).group(1)) for x in L), reverse=True) and len(json.dumps(L)) < 12000 and not re.search('pick|expected|forecast', json.dumps(L)), L[:3])
+    x = next(x for x in L if x.startswith('chip makers')); m = float(re.search(r': ([+-][\d.]+) today', x).group(1)); f = x.split('| ')[1].split(',')[0].split(' ')[0]; i = CAL.index(d0); check('a 3x fund is shown as the move of the thing itself', '3x' in x and abs(m - 100 * (price(f, CLOCK['t']) / Cl[i - 1, J[f]] - 1) / 3) < .06, (x, f))
+    CLOCK['t'] = ny(d0, '10:05'); k = NET['n']; b = brief(); check('read again once after 9:50, and what moved since the last brief', not M.T['early'] and 'since the last brief' in b['menu'][0] and NET['n'] - k > 200, (NET['n'] - k, b['menu'][:1])); k = NET['n']; brief(); check('after that only the prices of now', NET['n'] - k < 40, NET['n'] - k)
+    a, s2, y = f, STOCKS[0], next(z for z in W if z[0] == 'F' and z[1:].isdigit() and int(z[1:]) % 10 == 1); b = brief(f'{a.lower()}, {s2} {y},S5,NOPE'); r = {q['asset']: q for q in b['assets']}
+    check('asked for details: the thing behind it, news, prices, cost, stop and biggest size', list(r) == [a, s2, y] and b['not_on_the_menu'] == ['S5', 'NOPE'] and 'menu' not in b and all(q['news'] and len(q['last_15m_closes']) == 28 and 2 <= q['stop_pct'] <= 10 and q['cost_pct'] < .1 and 10 <= q['biggest_size_pct'] <= 20 for q in b['assets']) and 'rises when chip makers rises' in r[a]['what'] and 'falls when' in r[y]['what'], (b['assets'][:1], b.get('not_on_the_menu')))
+    order = lambda *o: do(C.trade(list(o), main._claude_assets(), main._claude_price, 'test', M.terms)); usual = M.T['names'][a]['usual']; AGE[y] = 900; z = order(dict(asset=a, do='SHORT', size_pct=20, conf=60, why='test'), dict(asset='S5', do='LONG'), dict(asset=y, do='LONG'), dict(asset=s2, do='LONG', conf=55)); p, q = C.S['positions'].get(a), C.S['positions'].get(s2); AGE.clear()
+    check('it may trade any name of the menu, at the price of now and the cost of V3.5', p and abs(p['entry'] / price(a, CLOCK['t']) - 1) < 1e-6 and abs(p['fee'] - (4 + 100 / p['entry'])) < .01 and p['stop'] == round(min(.1, max(.02, usual)), 4) and {x['asset']: x['why'] for x in z['refused']} == {'S5': 'unknown asset or order', y: 'nobody traded it for ten minutes'}, (z, p))
+    check('its own size, but 1% of the account at the stop at most; 10% when it names none', abs(p['size'] - min(20000, 1000 / p['stop'])) < 40 and abs(q['size'] - min(10000, 1000 / q['stop'])) < 40, (p, q))
+    many = [w for w in W if w not in (a, s2, y)][:12]; order(*[dict(asset=w, do='LONG', size_pct=20) for w in many]); used = sum(x['size'] for x in C.S['positions'].values()); check('all together never more than the account', 97000 < used <= 1e5, used)
+    b = brief(); check('its own open trades come with their details, and their lines first', {x['asset'] for x in b['assets']} == set(C.S['positions']) and b['money_in_trades_pct'] > 95 and any(a in x for x in b['menu'][:len(C.S['positions'])]), b['money_in_trades_pct'])
+    n = votes.record('claude')['calls']; CLOCK['t'] = ny(d0, '15:55'); do(C.sell_all(main._claude_price)); rec = C.record(); check('sold before the close: every trade is a marked call and in its own record', not C.S['positions'] and votes.record('claude')['calls'] - n == len(C.S['closed']) == rec['trades'] and rec['won'] == sum(x['pnl_usd'] > 0 for x in C.S['closed']) and abs(rec['usd'] - (C.S['equity'] - 1e5)) < .2, (rec, votes.record('claude')))
+    NET['down'] = True; M.T['day'] = ''; run(d1, '09:20', '09:36') if False else None; CLOCK['t'] = ny(d1, '10:05'); b = brief(); check('Yahoo down: it says so and trades nothing', not b.get('menu') and b.get('problem') and not b['assets'], b); NET['down'] = False
     g = do(main.ghost_lab.report_all(E(), main.fetch_current_price)); check('the picks are not counted as AI trades', g['main']['open'] == 0 and g['main']['closed'] == 0, g['main'])
     do(main.autotrader_reset()); check('factory reset forgets the picks too', not P.S['total'] and not P.S['day'] and not opened())
 
 T0 = REAL()
-for part in (day, switches, trouble, broken, waiting, claude):
+for part in (day, switches, trouble, broken, waiting, twins, claude):
     if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]: part()
 print(f'\n{OK} ok, {BAD} FAIL, {REAL() - T0:.0f} s'); shutil.rmtree(T, ignore_errors=True); sys.exit(BAD)

@@ -1,0 +1,98 @@
+THINKING SESSION OF 25 DECEMBER 2026. Written before any run. Bob: "why is it not 20 out of 20?"
+All rounds: the picks of V3.5 as they are live (funds + listed stocks, $75M a day, no gold and government bonds, 5 up and 5 down after costs, empty places allowed, costs 0.04% + 1 cent a share),
+first look at 10:00, held to 15:50, because later looks add almost nothing (round 59). The model of each year has only seen earlier years.
+Practice 2009-2018 in two halves (2009-13, 2014-18). Exam 2019 - March 2026, one look, only for an idea that passed the practice years. Last word: April - December 2026 (Yahoo, days no model has seen), shown for every idea that goes in.
+"Better" = sharpe (profit for the swing), because the money used is set by the swing. Same bar as in rounds 60 and 64 for changes of the rule: +0.15 in BOTH halves.
+An idea that only takes away nonsense (round 65) has a softer bar: not worse than -0.05 in either half and better over all ten years, because it also makes every day easier to understand and saves costs.
+
+ROUND 65. BETS THAT CANCEL EACH OTHER OUT. On 24 December V3.5 bet against SNXX (SanDisk x2) and against SNDQ (SanDisk x-2): +$1,455 and -$1,637. Two places, two fees, nothing to win.
+ A pair = two chosen names whose last 60 days moved together or against each other so that the two BETS are opposite: correlation x side x side under -0.90 (also shown: -0.80 and -0.95).
+ First: how often does it happen, what did such pairs make together after costs, by year?
+ (a) the stronger one stays, the weaker one is skipped and the next in line takes the place; (b) both are skipped (the line does not know the direction); compare with today's rule.
+
+ROUND 66. THE FAMILY VOTES. Every company or index has one true direction. Its funds (2x up, 2x down, 3x up ...) each get their own forecast from the model, every one with its own noise.
+ New forecast of a fund = the average forecast of its whole family, measured in each fund's own normal swing and turned into its direction. Family = names whose last 60 days moved together or against each other by at least .90 (also .80, .95).
+ Full vote (family average) and half vote (half its own forecast, half the family's). Cancelling pairs disappear by themselves. This is not round 60 (which forbade the same bet twice) and not round 54 (which gave the model more facts).
+
+ROUND 67. CONVICTION OF THE DAY. Money used today = 15% / swing, whatever the line promises. Idea: more on days when the picks promise more for their swing, less when they promise little.
+ S = (sum of the forecasts after costs of today's picks) / (their swing together over 60 days). Money x clip(S / its middle value of the last 250 days, 0.5, 1.5), and a second version x clip(..., 0, 2). Never over 100% of the account, 8.3% a name.
+
+ROUND 68. WHY NOT 20 OUT OF 20? Not an idea to build, a table for Bob: sell each pick as soon as it is up 0.3 / 0.5 / 1 / 2% (half-hour highs and lows; when both could have happened inside a bar the bad one counts for the stop, the good one for the target).
+ Shown: share of winners and money a year next to today's rule.
+
+ROUND 69. WAIT FOR A BETTER PRICE. Instead of buying at once: a waiting order a little better than the price at 10:00 (0.1, 0.2, 0.3 of the name's normal daily swing), good until 10:30; not filled = bought at the price of 10:30. Filled only when the price went THROUGH it by 0.05%.
+
+ROUND 70. HOW FAST DOES THE BRAIN GET OLD? The model that has not learned for 1, 2, 3 years against the one of this January, 2012 - March 2026. If old brains are clearly worse, the bot has to learn from its own new days soon.
+
+ROUND 65, PRACTICE 2009-2018: bets that cancel each other out (correlation under -0.90) stood in the line on 727 of 2,516 days (29%); such a pair made -11.5bp together after costs (t -2.3).
+ Sharpe 2009-13 / 2014-18: today's rule 0.88 / 1.83 | stronger one stays: .80 0.91 / 1.88, .90 0.98 / 1.91, .95 1.07 / 1.91 (+1.7bp a day, t of the difference 3.5) | both out .90 0.88 / 1.87.
+ CHOICE, fixed before the exam: the stronger one stays, limit .95 (that is "the same thing the other way round" and nothing else; .90 starts to forbid banks down with small companies up).
+ In the live bot also by name: two funds on the same company in opposite directions, for funds that are too young for a correlation.
+ROUND 66, PRACTICE: sharpe full vote .80 1.04 / 1.76, .90 1.21 / 1.62, .95 1.11 / 1.59; half vote .80 1.12 / 1.95, .90 1.10 / 1.83, .95 1.12 / 1.82. Better in the first half, nothing in the second: NOT TAKEN.
+ (Rounds 67 to 70 stand on the rule of round 65.)
+ROUND 65, EXAM 2019 - March 2026 (one look): +21.7 against +21.6bp a day in 2019-22, +29.7 against +30.4 in 2023-26; sharpe 1.61 / 2.10 against 1.62 / 2.15: no gain and no harm. Such pairs were rarer (6% of the days).
+ All 17 years: +0.9bp a day, t of the difference 2.8, sharpe of the whole account 1.49 against 1.39. TAKEN as a clean-up, not as a money maker.
+ROUND 67, PRACTICE: sharpe with conviction 1.36 against 1.46 without; with the promise alone 1.49. KILLED: the line does not know which days are good.
+
+ROUND 71 (written before any run). LUCK OF THE WHOLE MARKET. The ten picks often lean one way (24 December: tech down). Split every day's result in two: the lean of the picks towards SPY and QQQ (measured on the 60 days before)
+ times what SPY and QQQ did from 10:00 to 15:50, and the rest. If the first part has a much lower sharpe than the rest (less than half) in BOTH halves of the practice years, take it out with an SPY / QQQ position (cost 0.04% + 1 cent a share on it),
+ full or half. Taken only with +0.15 sharpe after costs in both halves, then one look at 2019 - March 2026.
+ROUND 71, PRACTICE: the market part of the picks earns too (sharpe 0.53 / 0.85, the rest 0.95 / 1.91), so it is not "less than half in both halves", and taking it out costs more than it brings: sharpe after costs 1.45 -> 0.30 (full), 1.20 (half). KILLED.
+ (Note: until 2011 QQQ was called QQQQ, those days counted as zero in this table. It does not change the answer: 2014-18 alone says the same, 1.91 -> 0.65 / 1.62.)
+ROUND 68, TABLE (17 years, rule of round 65; nothing to build): hold to 15:50: 52.2% of the picks win, a win is 1.09x a loss, sharpe 1.49, +15.2% a year, drop 13%.
+ Out as soon as +0.3%: 84.6% win, but a loss is 11 times a win: -18.5% a year, drop 97%. +0.5%: 79%, -16%. +1%: 70%, -11%. +2%: 60%, -3%. +3%: 56%, +2.6%. With a stop as well: also negative or far worse.
+ So a high share of winners is for sale any time, and it costs the whole account. All 10 right happens on 4% of the days because the picks move together.
+ROUND 69, PRACTICE: waiting for a better price makes it worse at every distance (1.07 -> -0.05 ... 0.54 and 1.91 -> 0.99 ... 1.45): the winners run away at once and are missed (+124bp), the losers are filled (-24bp). KILLED.
+ROUND 70: the brain ages very slowly. 2012 - March 2026, bp a day / sharpe: learned until this January 21.0 / 1.79, 1 year older 20.0 / 1.66, 2 years 21.0 / 1.72, 3 years 20.0 / 1.65; all four together 21.6 / 1.77 (t +0.6).
+ So learning again every day or every month from the newest trades cannot bring anything visible; once a year is enough. (Averaging four ages of the same brain: nothing either.)
+
+UNSEEN DAYS (34 of the task list; the live code itself on Yahoo prices, the brain has seen nothing after March 2026):
+ 1 October - 24 December 2026 exactly as live (half-hour bars, all looks): -4.8% for the account in 60 days, worst drop 9.7%, 46.5% of 677 picks won, a win 1.01x a loss, 27% of the money used. October +4.3, November -9.0, December 0.0.
+  The replay of 24 December gives the same ten picks as the live bot. Two days (19 and 20 November, SPY -2.9% and -3.3% after the open, chips x3 -16% and -27%) cost 5.9% of the account: on both days all picks were one bet, "market up".
+ April - 24 December 2026 (hourly bars, one look at 10:30): +5.2% in nine months, worst drop 9.0%, 50.4% of 1,846 picks won, 1.05x, +12.5bp a pick (t 0.6). April-September +9.9%, October-December -4.2%.
+ In the 17 years a pick made +22 (2009-) to +30bp. So the bot is alive but weaker than on the old years.
+
+The next rounds were written after these unseen days had been looked at. Practice stays 2009-2018 in two halves, exam 2019 - March 2026.
+
+ROUND 72. LEARNING FROM ITS OWN PAST CALLS (Bob: "every day I want to improve from every previous trade"). For every name: how well did the brain's calls on THIS name do in the last 20 / 60 / 120 days (sign of the forecast x move, in its own swings)?
+ And: did the last pick of this name and side win or lose? Do picks with a good record earn more than those with a bad one? Taken only when the worst third earns less than the best third in BOTH halves with t over 2 together;
+ then as a rule: names with a bad record are skipped (worst third), sharpe +0.15 in both halves.
+ROUND 73. HOT AND COLD HANDS. Does the whole bot do better after good weeks? Next day's result by the sign and size of its own last 20 / 60 / 120 days. Money x 0.5 after bad, x 1 after good, if sharpe +0.15 in both halves.
+ROUND 74. HOW MUCH MONEY. Today: money = 15% / the higher of the 60-day swing of today's picks and the last 20 results. Others: faster swing (20 days, 10 days, the days weighted with half-life 10), softer (money ~ 1 / square root of the swing), VIX of last night against its last 60 days.
+ All brought to the same average money used. Judge: sharpe of the account +0.10 in both halves, worst drop not bigger.
+ROUND 75. FEAR FUNDS (UVXY, UVIX, VXX, SVXY, SVIX ...) AND THE FEAR CURVE. Known from papers (Simon and Campasano 2014): betting against fear pays when near fear is cheaper than later fear (VIX under VIX3M) and loses when the curve is upside down.
+ VIX and VIX3M of last night. Do the picks "down on fear" lose when VIX > VIX3M (or > 0.95 x VIX3M)? Rule: no bet against fear then; no bet on fear otherwise. Taken when the skipped picks lose money after costs in both halves (VIX3M begins December 2007).
+
+ROUND 72, PRACTICE: nothing to learn from single trades. By the record of the name (worst / middle / best third, bp a pick, 2009-13 | 2014-18): 60 days +11 +13 +12 | +17 +28 +21; last pick of this name lost / middle / won: +22 +5 +13 | +37 +19 +20.
+ A name it just lost on does as well as the others, or better. Skipping names with a bad record costs money every time (sharpe 1.46 -> 1.18 to 1.45). KILLED.
+ROUND 73, PRACTICE: no hot or cold hands. After bad 5 days +16 | +25bp, after good ones +9 | +16. Half money after bad weeks: 1.46 -> 1.25 (5 days), 1.41 (20), 1.45 (60), 1.54 (120 days, +0.13 | +0.03). Not 0.15 in both halves: NOT TAKEN.
+ROUND 74, PRACTICE: sharpe of the account 2009-13 | 2014-18: today 1.18 | 1.75; only the 60-day swing 1.22 | 1.87; own last 20 0.87 | 1.60; half-life 10 0.99 | 1.61; with VIX 1.21 | 1.81; root of the swing 1.18 | 1.84; same money always 1.07 | 1.91 (drop 21%). Nothing +0.10 in both: NOT TAKEN.
+ROUND 75, PRACTICE: bets against fear with the curve upside down (VIX > VIX3M): -6bp (75 picks) | +53bp (221). They do not lose in both halves: NOT TAKEN. Fear funds are 16% of the picks and carry much of the profit: without them 1.46 -> 1.07.
+
+ROUND 76 (written before any run). MANY BRAINS INSTEAD OF ONE. The line is made by one kind of brain (900 small trees, one target, one set of names). Every single brain has its own noise; the average of brains that were taught differently should have less.
+ Brains, all walk-forward, taught in January of every second year on all days before (round 70: age does not matter), used for two years:
+  L0 the live one (as it is) | OWN: target in the name's own normal swings, forecast turned back into % | WILD: learned only on wild names (normal day over 2.5%) | DEEP: bigger trees (127 leaves, at least 1,000 rows) | FRESH: newer days count more (half-life 3 years) |
+  STRAIGHT: no trees, a straight-line model (ridge) on the ranks and the ranks x swing | HALF: the half-hour model of round 53 where it exists (funds)
+ No choosing: the average of ALL of them (each in % until 15:50) against L0 alone, line after costs, new rule of round 65, 10:00 to 15:50.
+ PASS: sharpe +0.15 in both practice halves. Also shown: every brain alone, average without one. Then one look at 2019 - March 2026: better sharpe and more money with t of the difference over 1.5. Last word: the unseen days of 2026.
+ROUND 76, PRACTICE: one brain is as good as seven. Sharpe 2009-13 | 2014-18: the live one alone 1.07 | 1.91, all seven together 0.93 | 1.67, only the five made of trees 1.06 | 1.87, each other one alone 0.23 to 1.07 | 0.77 to 1.93; share of winning picks 52.0% against 51.9%.
+ The brains see the same facts, so they make the same mistakes; the weaker ones only pull the good one down. KILLED before the exam years (their brains were not taught to the end).
+
+The last three rounds of this session (written before any run). They ask something else than "a better line": who judges the picks, when to stop a day, when in the day the money comes.
+ROUND 77. THE JUDGE. A second small model that sees only the best ten candidates of each end of the line and learns WHEN the brain is right: size of the promise against the cost, place in the line, side, wildness, volume, all 21 facts of the name turned into the direction of the bet,
+ how far the whole line is spread today, how many candidates go the same way, what the average name did in the first half hour, VIX of last night. Taught in January of every year on the candidates of all years before (from 2009), so it can judge 2012 - 2018 (practice: 2012-14 | 2015-18).
+ Three ways to use it: (a) the judge chooses the five of each side from the ten; (b) picks he expects to lose are left out; (c) half his opinion, half the brain's. PASS: sharpe +0.15 in both practice parts for one way, then one look at 2019 - March 2026.
+ROUND 78. A BRAKE FOR THE DAY. Once the ten picks together are down 0.5 / 1 / 1.5 / 2 of their usual days at a half-hour mark, everything is sold for the day. And the other way: up 0.5 / 1 / 1.5 / 2 usual days, take the win.
+ PASS: sharpe +0.15 in both halves, or a worst drop smaller by a quarter for at least the same money in both halves.
+ROUND 79. THE CLOCK OF THE MONEY. What does every half hour from 10:00 to 15:50 bring to the held picks? If the last or a middle stretch brings nothing or a loss in both halves, sell earlier (11:00, 12:00, 13:00, 14:00, 15:00). PASS: sharpe +0.15 in both halves.
+
+ROUND 78, PRACTICE: no brake helps. Sharpe today 1.07 | 1.91; out after a loss of 0.5 / 1 / 1.5 / 2 usual days 0.89 | 1.58, 0.89 | 1.79, 1.06 | 1.87, 1.08 | 1.91; take the win at 0.5 / 1 / 1.5 / 2: 0.39 | 1.71, 1.00 | 1.91, 1.05 | 1.86, 1.05 | 1.90. A bad morning says nothing about the afternoon. KILLED.
+ROUND 79, PRACTICE: the money comes all day long. bp a day for every half hour from 10:00, 2009-13: +4.0 +1.0 +2.4 +0.1 +2.4 +2.8 +0.7 -3.1 +1.4 +1.8 -0.3 +5.7 (last 20 minutes); 2014-18: +3.8 +3.4 +0.7 +2.5 +1.4 +0.4 +0.3 +2.2 +3.4 +1.7 +2.6 +3.4.
+ Selling at 10:30 / 11 / 12 / 13 / 14 / 15:00 / 15:30 is worse every time (t of the difference -3.9 to -5.6). The first half hour and the last twenty minutes bring the most. KILLED: hold to 15:50 is right.
+ROUND 77, PRACTICE (2012-14 | 2015-18): the brain alone 1.90 | 1.74; (a) the judge chooses 2.01 | 1.97; (b) out when he expects a loss 2.26 | 1.85; (c) half and half 1.99 | 1.84. Better every time, but no way has +0.15 in both parts: NOT PASSED.
+ What he looks at first is the number of names in the line, and that is only a calendar in disguise (it grows every year). A mistake in the design, so ONE corrected try, written before the run, with a higher bar because it is a second try:
+ROUND 77-2. The number of names goes out; the spread of the line is measured against its own last 250 days; new for the judge: what the five other brains of round 76 say about this bet (their average in the direction of the bet, how many agree, how far they are apart).
+ Same three ways, same years. PASS: sharpe +0.20 in both parts for one way. If not, the judge is dead.
+ROUND 77-2, PRACTICE: the brain alone 1.90 | 1.74; (a) 2.19 | 1.86, (b) 2.52 | 1.92 (+0.62 | +0.18), (c) 2.00 | 1.84. The bar was +0.20 in both parts: NOT PASSED, by a hair. The rule was written before the run, so it counts: NOT TAKEN, and no look at the exam years.
+ It is the closest miss of the whole session (better in both parts in all three ways and in both designs). When there are fresh months to judge on, this is the first idea to look at again: leave out picks a second model expects to lose; what it looks at first is fear (VIX against its last 60 days) and how far the line is spread.
+SUMMARY OF THE SESSION: rounds 65 to 79, fifteen ideas, one taken (65, no two bets that cancel each other).
