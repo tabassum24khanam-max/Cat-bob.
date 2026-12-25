@@ -61,8 +61,11 @@ async def charts(names, days=400):
         if CAL[i] == today: c[-1] = price(a, t); v[-1] *= .8
         out[a] = {'days': CAL[w], 'o': o, 'h': np.maximum(o, c) * 1.002, 'l': np.minimum(o, c) * .998, 'c': c, 'v': v, 'fund': a[0] == 'F', 'price': float(c[-1]), 'events': EV.get(a, [])}
     return out
-async def quotes(names, today):
-    CALLS.append(('quotes', len(names))); return {a: float(price(a, CLOCK['t'])) for a in names if a in N and a not in GONE and a not in MISSING}
+TRADES = {}                                                                # name: the second of its next trade (all others trade every second)
+async def quotes(names, today, since=0):
+    CALLS.append(('quotes', len(names))); t = CLOCK['t']; return {a: float(price(a, t)) for a in names if a in N and a not in GONE and a not in MISSING and (not since or TRADES.get(a, 0) <= t)}
+async def nap(s): CLOCK['t'] += s
+B._nap = nap
 async def newcomers(today): B.S['extra_day'] = today
 B.charts, B.quotes, B.newcomers = charts, quotes, newcomers
 B.NAMES, B.SP500, B.VOLATILE = N, [], []
@@ -84,6 +87,9 @@ check('10:00 five up and five down, funds only', len(P) == 10 and all(a[0] == 'F
 use = B.S['run']['day']['use']; check('the same amount of each, never over 100%', len({p['size'] for p in P.values()}) == 1 and abs(P[next(iter(P))]['size'] - 1e5 * use / 10) < .01 and 0 < use <= 1, use)
 check('bought at the price of that moment', all(abs(p['entry'] / price(a, ny(d0, '10:00', 4)) - 1) < 1e-9 for a, p in P.items()))
 line, F = B.line_up(asyncio.run(charts(N)), asyncio.run(quotes(N, d0)), 1, True); check('the ten really are the ends of the line of funds', set(P) == set([a for a, _ in line if a[0] == 'F'][:5] + [a for a, _ in line if a[0] == 'F' and F[a]['dn'] > B.NO_SHORT][-5:]))
+a, b = list(P)[:2]; fresh(); B.start(); at(d0, '09:57', 12); TRADES.update({a: ny(d0, '10:00', 21), b: 9e9}); at(d0, '10:00', 4); Q = B.S['day']; TRADES.clear()
+check('a name that trades again only 17 seconds later is bought at that price, one that does not trade for a minute is left out', set(Q) == set(P) - {b} and all(abs(p['entry'] / price(x, p['t']) - 1) < 1e-4 for x, p in Q.items()) and 17 <= Q[a]['t'] - ny(d0, '10:00', 4) <= 25, (len(Q), Q.get(a), b))
+fresh(); B.start(); at(d0, '09:57', 12); at(d0, '10:00', 4)
 at(d0, '10:06'); at(d0, '12:00'); check('nothing is bought twice', len(B.S['day']) == 10 and not B.S['night'] and B.status()['open'][0]['part'] == 'day')
 CALLS.clear(); w = at(d0, '15:29', 35); check('15:29 second big reading, wakes up at 15:50', ('charts', 420) in CALLS and w <= 300, (CALLS, w))
 at(d0, '15:50', 4); L = ledger('day'); exp = {a: p['side'] * (price(a, ny(d0, '15:50', 4)) / p['entry'] - 1) - .0004 - .01 / p['entry'] for a, p in P.items()}
@@ -97,26 +103,27 @@ saved = json.load(open(B.STATE_FILE)); B.S.update(night={}, equity=1.0); B.load(
 
 # ── the next morning: one name had a 2:1 split, one a dividend, one does not open ──
 a2, a3, a4 = list(Q)[:3]; j = N.index(a2); O0 = O.copy(); C0 = C.copy(); O[:, j] /= 2; C[:, j] /= 2; EV[a2] = [(ny(d1, '09:30'), 'split', 2.0)]; EV[a3] = [(ny(d1, '09:30'), 'dividend', 1.0)]; GONE.add(a4); e0 = B.S['equity']
-at(d1, '09:31', 2); L = {r['asset']: r for r in ledger('night')}; i = CAL.index(d1)
-check('09:31 all are sold at the official open, except the one that does not trade', len(L) == 39 and set(B.S['night']) == {a4}, len(L))
+w = at(d1, '09:31', 2); check('09:31 the opening prices are not final yet: it waits', len(B.S['night']) == 40 and 0 < w <= 300, w)
+at(d1, '09:45', 2); L = {r['asset']: r for r in ledger('night')}; i = CAL.index(d1)
+check('09:45 all are sold at the official open, except the one that does not trade', len(L) == 39 and set(B.S['night']) == {a4}, len(L))
 check('at exactly that price, 0.07% costs', all(abs(L[a]['pnl_pct_net'] / 100 - (O0[i, N.index(a)] / Q[a]['entry'] - 1 - .0007)) < 1e-6 for a in L if a not in (a2, a3)))
 check('a split is not a loss', abs(L[a2]['pnl_pct_net'] / 100 - (O0[i, j] / Q[a2]['entry'] - 1 - .0007)) < 1e-6, L[a2])
 check('a dividend is paid', abs(L[a3]['pnl_pct_net'] / 100 - (O0[i, N.index(a3)] / (Q[a3]['entry'] - 1) - 1 - .0007)) < 1e-6, L[a3])
-w = at(d1, '09:33'); check('the late one is asked for again every minute', w <= 60, w)
-GONE.discard(a4); at(d1, '09:40'); check('and sold when it opens', not B.S['night'] and len(ledger('night')) == 40 and len(B.S['own']['night']) == 1)
+w = at(d1, '09:47'); check('the late one is asked for again every minute', w <= 60, w)
+GONE.discard(a4); at(d1, '09:50'); check('and sold when it opens', not B.S['night'] and len(ledger('night')) == 40 and len(B.S['own']['night']) == 1)
 O[:], C[:] = O0, C0; EV.clear()
 
 # ── STOP ──
 at(d1, '09:58'); at(d1, '10:00', 5); check('second morning: ten again', len(B.S['day']) == 10)
 B.stop(); at(d1, '15:50', 4); check('after STOP the day bets are still closed at 15:50, nothing new', not B.S['day'] and not B.S['night'] and len(ledger('day')) == 20)
-B.start(); at(d2, '15:50', 4); check('started late: buys the night without the 15:30 reading', len(B.S['night']) == 40 and not B.S['day']); B.stop(); at(CAL[D0 + 3], '09:32'); check('STOP over night: still sold at the open', not B.S['night'])
+B.start(); at(d2, '15:50', 4); check('started late: buys the night without the 15:30 reading', len(B.S['night']) == 40 and not B.S['day']); B.stop(); at(CAL[D0 + 3], '09:46'); check('STOP over night: still sold at the open', not B.S['night'])
 
 # ── trouble ──
 fresh(); B.S['enabled'] = True; at(d0, '09:58'); at(d0, '10:00', 5); P = {a: dict(p) for a, p in B.S['day'].items()}; MISSING.update(P); at(d0, '15:51'); check('no prices at 15:50: day bets wait, the night does not start yet', len(B.S['day']) == 10 and not B.S['night'])
 at(d0, '15:53'); check('two minutes later the night goes ahead without them', len(B.S['night']) == 40 and len(B.S['day']) == 10); n = len(ledger('day')); at(d0, '16:21'); L = ledger('day')[n:]
 check('left over day bets get the official close of their day', len(L) == 10 and all(abs(r['exit_price'] / C[D0, N.index(r['asset'])] - 1) < 1e-9 for r in L), len(L))
 fresh(); B.S['enabled'] = True; at(d0, '09:58'); at(d0, '10:00', 5); at(d1, '09:35'); check('a day bet forgotten over night: closed at the close of its own day', not B.S['day'] and all(abs(r['exit_price'] / C[D0, N.index(r['asset'])] - 1) < 1e-9 for r in ledger('day')[-10:]))
-fresh(); B.S['enabled'] = True; at(d0, '15:51'); a = list(B.S['night'])[0]; GONE.add(a); [at(CAL[D0 + k], '09:35') for k in (1, 2, 3)]; check('a vanished stock is kept', list(B.S['night']) == [a]); e = B.S['night'][a]['entry']; B.open_all('night', {'names': 1, 'up': [a], 'down': [], 'swing': .1}, {a: 5.0}, CAL[D0 + 3], CLOCK['t']); check('and not bought a second time while it is still there', B.S['night'][a]['entry'] == e); at(CAL[D0 + 5], '09:35'); check('and closed at its last price after six days', not B.S['night'] and ledger('night')[-1]['exit_reason'] == 'no_price')
+fresh(); B.S['enabled'] = True; at(d0, '15:51'); a = list(B.S['night'])[0]; GONE.add(a); [at(CAL[D0 + k], '09:46') for k in (1, 2, 3)]; check('a vanished stock is kept', list(B.S['night']) == [a]); e = B.S['night'][a]['entry']; B.open_all('night', {'names': 1, 'up': [a], 'down': [], 'swing': .1}, {a: 5.0}, CAL[D0 + 3], CLOCK['t']); check('and not bought a second time while it is still there', B.S['night'][a]['entry'] == e); at(CAL[D0 + 5], '09:46'); check('and closed at its last price after six days', not B.S['night'] and ledger('night')[-1]['exit_reason'] == 'no_price')
 fresh(); B.S['enabled'] = True; GONE.update(N[100:]); 
 for s in (0, 20, 40, 55):
     try: at(d0, '15:52', s)
@@ -127,10 +134,27 @@ fresh(); B.S['enabled'] = True; at(d0, '09:58'); at(d0, '10:00', 5)
 for p in B.S['day'].values(): p['size'] = 60000.0; p['entry'] *= 1 + .02 * p['side']
 at(d0, '11:00'); check('3% lost in a day: the day bets are closed at once', not B.S['day'] and ledger('day')[-1]['exit_reason'] == 'bad_day', B.worth()); at(d0, '15:51'); check('and nothing new that day', not B.S['night'] and 'tomorrow' in B.S['last']['why'][1]); at(d1, '15:51'); check('the next day it goes on', len(B.S['night']) == 40)
 fresh(); B.S.update(enabled=True, own={'night': [.05, -.05] * 10, 'day': []}); at(d0, '15:51'); check('wild results lately: small bets', abs(B.S['run']['night']['use'] - .10 / (np.std([.05, -.05] * 10, ddof=1) * 252 ** .5)) < 1e-9, B.S['run'])
-h = '2026-11-27'; fresh(); B.S['enabled'] = True; at(h, '09:58'); at(h, '10:00', 5); at(h, '12:29', 35); check('half day: nothing at 12:29 yet', len(B.S['day']) == 10 and not B.S['night']); at(h, '12:50', 4); check('half day: all of it at 12:50', not B.S['day'] and len(B.S['night']) == 40); at('2026-11-30', '09:32'); check('sold on Monday', not B.S['night'])
+h = '2026-11-27'; fresh(); B.S['enabled'] = True; at(h, '09:58'); at(h, '10:00', 5); at(h, '12:29', 35); check('half day: nothing at 12:29 yet', len(B.S['day']) == 10 and not B.S['night']); at(h, '12:50', 4); check('half day: all of it at 12:50', not B.S['day'] and len(B.S['night']) == 40); at('2026-11-30', '09:46'); check('sold on Monday', not B.S['night'])
 fresh(); B.S['enabled'] = True; at('2026-11-26', '15:51') if '2026-11-26' in CAL else None; CLOCK['t'] = ny('2026-11-28', '15:51'); asyncio.run(B.step(CLOCK['t'])); check('closed market: nothing', not B.S['night'] and not CALLS)
 CLOCK['t'] = ny('2026-12-23', '15:55'); B.S['night_done'] = '2026-12-23'; B.S['day_done'] = '2026-12-23'; check('knows the next moment, half day before Christmas', B.next_moment(CLOCK['t']) == (int(ny('2026-12-24', '10:00')), 'day'), B.next_moment(CLOCK['t']))
 B.S['day_done'] = '2026-12-24'; check('and the night of that day at 12:50', B.next_moment(ny('2026-12-24', '10:30')) == (int(ny('2026-12-24', '12:50')), 'night'))
+
+# ── Yahoo's bar of today still shows yesterday's open (24 December 2026, 9:31: 13 of 40 names) ──
+fresh(); B.S['enabled'] = True; at(d0, '15:50', 4); Q = {a: dict(p) for a, p in B.S['night'].items()}; late, right = list(Q)[:13], charts
+async def stale(names, days=400):
+    out = await right(names, days)
+    for a in set(late) & set(out):
+        o = out[a]['o'].copy(); o[-1] = o[-2]; out[a]['o'] = o
+    return out
+B.charts = stale; w = at(d1, '09:45', 2); L = ledger('night'); check("yesterday's open is not taken for today's: these names wait, the others are sold", len(L) == 27 and set(B.S['night']) == set(late) and w <= 60, (len(L), w))
+B.charts = right; at(d1, '09:46', 2); L = ledger('night'); i = CAL.index(d1)
+check("a minute later they are sold at today's real open", len(L) == 40 and not B.S['night'] and all(abs(r['exit_price'] / O[i, N.index(r['asset'])] - 1) < 1e-9 for r in L), len(L))
+check('and the night still counts as one night', len(B.S['own']['night']) == 1)
+fresh(); B.S['enabled'] = True; at(d0, '15:50', 4); B.charts = stale; at(d1, '09:45', 2); at(d1, '10:31'); check('really the same open two days in a row: sold after an hour', not B.S['night'] and len(ledger('night')) == 40, len(B.S['night']))
+fresh(); CLOCK['t'] = ny(d1, '09:57', 12); n = []
+async def once(names, days=400):
+    n.append(len(names)); return await (stale if len(n) == 1 else right)(names, days)
+B.charts = once; x = asyncio.run(B._read_names(d1)); check('the morning reading asks once more for names with an old open', n == [420, 13] and all(x[a]['o'][-1] == O[CAL.index(d1), N.index(a)] for a in N), n); B.charts = right
 
 # ── one Yahoo answer ──
 t0 = int(ny('2026-10-02', '09:30')); t1 = int(ny('2026-10-05', '09:30')); y = {'meta': {'instrumentType': 'ETF', 'regularMarketPrice': 11.5}, 'timestamp': [t0, t1, t1 + 3600], 'events': {'splits': {'1': {'date': t1, 'numerator': 1, 'denominator': 10}}},

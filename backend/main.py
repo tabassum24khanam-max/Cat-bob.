@@ -5,6 +5,7 @@ All prediction logic, database queries, API orchestration
 import asyncio
 import json
 import os
+import re
 import time
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Request
@@ -49,6 +50,7 @@ import picker
 from us_calendar import closes_at
 import exam
 import claude_bot
+import claude_menu
 import rounds
 import auto
 import votes
@@ -2236,9 +2238,9 @@ async def _autotrader_loop():
 
                 # VOTING POWER (V3): every opinion is written down with this price, the market marks it a day later (votes.py)
                 said = votes.said(result) if pipe_version >= 3 else {}
-                if said and claude_bot.view(asset_name):
-                    said['claude'] = claude_bot.view(asset_name)      # what Claude holds right now sits at the same table and has to earn its power too
                 votes.note(asset_name, price, said)
+                if said and claude_bot.view(asset_name):
+                    said['claude'] = claude_bot.view(asset_name)      # what Claude holds right now sits at the same table. Its finished trades are its marks (claude_bot.py), so it is not noted here a second time
 
                 # ── ADX, chop and PQS size rules: V2 only. On 107,750 old moments a high score was right as often as a low one (47-55%), so in V3
                 # they have no say in the size of a bet.
@@ -6102,33 +6104,60 @@ async def claude_status():
 
 
 @app.get("/claude/brief")
-async def claude_brief():
+async def claude_brief(ask: str = ''):
+    """Without ask: the whole menu, the market, Claude's own trades. With ask=NVDA,KOLD: the details of these names (at most 8)."""
     if not claude_bot.S['enabled']:
         return {"enabled": False, "say": "Switched off or market closed. Do nothing."}
-    assets = list(dict.fromkeys([*claude_bot.S['positions'], *_claude_assets()]))[:16]
-    if not assets:
-        return {"enabled": True, "assets": [], "say": "V3.5 has not lined up the names of today yet (first time at 10:00 New York). Nothing to trade now. Do nothing."}
-    out = await claude_bot.brief(assets, await exam.brief(fetch_candles, _claude_news, assets), fetch_candles, picker.terms)
+    now, menu, market, problem = {}, [], {}, ''
+    want = [a for a in dict.fromkeys(re.findall(r'[A-Z0-9.^=-]{1,12}', ask.upper())) if a][:8]
+    try:
+        now = await claude_menu.prices()
+        if not want:
+            menu, market = claude_menu.lines(now, tuple(claude_bot.S['positions'])), await claude_menu.market()
+    except Exception as e:
+        problem = f'the menu could not be read: {str(e)[:100] or type(e).__name__}'
+    can = _claude_assets()
+    unknown = [a for a in want if a not in can]
+    show = [a for a in want if a in can] if want else list(claude_bot.S['positions'])
+    if not menu and not want:
+        show = list(dict.fromkeys([*show, *([*_autotrader['assets'], *picker.names_for_claude()] if _picks_on() else _autotrader['assets'])]))[:16]      # no menu: V3.5's names, as before
+    if not menu and not show:
+        return {"enabled": True, "assets": [], "say": "No prices of today yet. Nothing to trade now. Do nothing.", "problem": problem or claude_menu.T['error'] or None}
+    out = await claude_bot.brief(await exam.brief(fetch_candles, _claude_news, show) if show else {'assets': []}, fetch_candles, claude_menu.terms)
     for r in out['assets']:
-        if r['asset'] in picker.S['what']:
-            r['what'] = picker.explain(r['asset'])
+        if r['asset'] in now or r['asset'] in picker.S['what']:
+            x = pick_news.about(r['asset'], now[r['asset']]['name']) if r['asset'] in now else picker.about(r['asset'])
+            fund = pick_news.fund_text(r['asset'], x['x'])
+            r['what'] = f"{fund} on {x['what']}: it {'falls' if x['x'] < 0 else 'rises'} when {x['what']} rises" if fund else x['what']
+    if unknown:
+        out['not_on_the_menu'] = unknown
+    if menu:
+        out.update(market=market, menu=menu, how_to_read_the_menu='One line for each thing, the most unusual move first. Moves are those of the thing itself in %, not of its 2x or 3x fund. After the | the tickers: "SOXS -3x" rises three times as much as chip makers fall. '
+                   'Quiet things are not listed, but every fund or stock V3.5 may trade can be asked for and traded.',
+                   how_more='GET /claude/brief?ask=NVDA,KOLD (up to 8 tickers) gives news, 15-minute prices, costs, the stop and the biggest size. Look at the details before you open a trade.')
+    out['problem'] = problem or claude_menu.T['error'] or None
     return out
 
 
 def _claude_assets() -> list:
-    """What Claude may trade: V3.5's coins and the best candidates of V3.5's last look, both ends of the line mixed. It is not told which end a name came from."""
-    return [*_autotrader['assets'], *(picker.names_for_claude() if _picks_on() else [])]
+    """What Claude may trade: everything on its menu (the same names V3.5 chooses from), V3.5's coins, and V3.5's own best names when the menu could not be read."""
+    return list(dict.fromkeys([*_autotrader['assets'], *(claude_menu.T['names'] if claude_menu.T['day'] == picker.day_of(time.time()) else []), *(picker.names_for_claude() if _picks_on() else [])]))
 
 
 async def _claude_price(asset: str) -> dict:
-    """The price of now. Funds and stocks from the line: read the same way as V3.5's picks."""
-    x = (await picker.live([asset])).get(asset) if asset in picker.S['what'] else None
-    return {'price': x['price']} if x else await fetch_current_price(asset)
+    """The price of now. Funds and stocks from the menu: read the same way as V3.5's picks, with the age of the price in seconds."""
+    x = (await picker.live([asset])).get(asset) if asset in picker.S['what'] or claude_menu.knows(asset) else None
+    return {'price': x['price'], 'age': x['age']} if x else await fetch_current_price(asset)
 
 
 async def _claude_news(asset, name, kind):
     """News about the thing a fund follows, not about the fund."""
-    return await pick_news.headlines(asset, picker.about(asset), 8) if asset in picker.S['what'] else await fetch_asset_news(asset, name, kind)
+    if asset in picker.S['what']:
+        return await pick_news.headlines(asset, picker.about(asset), 8)
+    if claude_menu.knows(asset):
+        q = claude_menu.T['now'].get(asset) or {}
+        return await pick_news.headlines(asset, pick_news.about(asset, q.get('name', '')), 8)
+    return await fetch_asset_news(asset, name, kind)
 
 
 @app.post("/claude/trade")
@@ -6141,7 +6170,11 @@ async def claude_trade(request: Request):
     body = await request.json()
     if not isinstance(body, dict) or not isinstance(body.get('orders'), list) or not all(isinstance(c, dict) for c in body['orders']):
         raise HTTPException(400, 'expected {"note":"...","orders":[...]}')
-    return await claude_bot.trade(body['orders'], _claude_assets(), _claude_price, body.get('note', ''), picker.terms)
+    try:
+        await claude_menu.ready()
+    except Exception as e:
+        print(f'CLAUDE MENU: {e}')
+    return await claude_bot.trade(body['orders'], _claude_assets(), _claude_price, body.get('note', ''), claude_menu.terms)
 
 
 @app.get("/export/summary.txt")

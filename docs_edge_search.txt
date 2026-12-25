@@ -300,3 +300,26 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     62 selling at the close instead of 15:50: +4bp a pick until 2018, +0.6bp since 2023. 63 first look at 9:35 or 9:45 instead of 10:00: the same money. 64 more money on the strongest picks: more gain, just as
     much more swing. (The 1st place of the line earns 25 to 46bp a pick, the 5th 2 to 6bp: the line knows who is strongest.)
     Tests: research/test_picker.py (20 real days of the research give the same picks, then whole made-up trading days through main.py).
+
+35. WHY NOT 20 OUT OF 20? THINKING SESSION OF 25 DECEMBER 2026 (rounds 65 to 79, plans written first, all numbers in research/PREREG65-79.txt).
+    THE QUESTION. V3.5 won 12 of its first 20 picks. Of the 8 others 5 were flat and lost about their fees, 3 were real losers. SNXX and SNDQ are opposite funds on SanDisk: one of them always loses.
+    THE TABLE (39,426 picks of 17 years, half-hour prices, after costs). A high share of winners is for sale, and it costs the account:
+      hold to 15:50      52% win   a win is 1.09 times a loss    +15% a year
+      sell at +3%        56%                                     +3% a year
+      sell at +2%        60%                                     -3% a year
+      sell at +1%        70%                                     -11% a year
+      sell at +0.5%      79%                                     -16% a year
+      sell at +0.3%      85%       a loss is 11 times a win      -18% a year, the account loses 97%
+      With 52% the chance of 20 of 20 is about 1 in 440,000; 12 or more of 20 happens every third time.
+    TAKEN: 65 no two bets that undo each other (60 days of daily moves together above .95 the wrong way round; funds younger than 40 days: two funds on the same company). The stronger stays, the next in line takes the place.
+      2009-2018 sharpe 0.88 -> 1.07 and 1.83 -> 1.91, 2019 - March 2026 the same money; whole account 1.39 -> 1.49. A clean-up, not a money maker.
+    KILLED, all on 2009-2018 with the pass mark written before: 66 the family of a fund votes. 67 more money on "sure" days. 69 waiting for a better price (the winners run away, the losers get filled). 71 taking the market's
+      direction out. 72 learning from its own last trades with a name (a name it just lost on does as well as the others). 73 less money after bad weeks. 74 other ways to size the money. 75 fear funds and the fear curve.
+      76 seven brains instead of one (they see the same facts and make the same mistakes: 51.9% against 52.0% right). 78 stopping a day after a loss, or taking the day's win. 79 selling earlier: every half hour of the day brings money,
+      the first and the last twenty minutes the most. 77 a judge over the picks: better in both halves in every version, but under the pass mark (+0.62 and +0.18, asked was +0.20): the first idea to look at again on fresh months.
+    70 HOW FAST THE BRAIN AGES: very slowly. Three years old it still makes 20.0 against 21.0bp a day. Learning again every day brings nothing, once a year is enough.
+    HONEST: THE UNSEEN DAYS. The brain has seen nothing after March 2026. April to 24 December 2026: +5.2%, worst drop 9.0%, 50.4% of 1,846 picks won, +12.5bp a pick (t 0.6). October to 24 December exactly as live:
+      -4.8% in 60 days, 46.5% won; two crash days in November cost 5.9%. The 17 years promised +22 to +30bp a pick. So: alive, but weaker than its test, and two good days prove nothing.
+    BUILT NEXT TO IT: Claude's menu (backend/claude_menu.py): all names V3.5 may pick, one line for each thing they follow, without V3.5's opinion. Details on demand (GET /claude/brief?ask=NVDA,KOLD). Claude names its size:
+      at most 1% of the account at the stop, 20% in one trade, 100% together. Its finished trades are marks for the voter 'claude'. Night & Day: the night is booked at the official open read at 9:45, a name that still shows
+      yesterday's open is asked again; the day half buys at the first real trade after the choice.

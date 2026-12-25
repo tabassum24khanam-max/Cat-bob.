@@ -196,6 +196,7 @@ async function loadV35() {
   if (ai.length) note(opens(ai.map(h => ({a:h.asset, d:h.direction, p:h.unrealized_pnl_pct}))));
   if ((P.waiting || []).length) note('Buys at the next real trade: ' + P.waiting.map(esc).join(', '));
   if ((P.left_out || []).length) note('Not bought, nobody traded it for ten minutes: ' + P.left_out.map(esc).join(', '));
+  if ((P.twins || []).length) note('Left out, it would undo another pick: ' + P.twins.map(esc).join(', '));
   for (const x of P.stopped_by_ai) note(`The AI stopped ${esc(x.asset)}: ${esc(x.why)}`);
   if (P.over) note('<b>Lost 5% today, so it sold everything. It starts again tomorrow.</b>');
   if (P.looking) note('<b>Reading prices and news right now. New picks in 1 to 3 minutes.</b>');
@@ -218,7 +219,7 @@ async function loadV2() {
 }
 async function loadClaude() {
   const d = await get('/claude/status'), at = t => new Date(t * 1000).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}); on.claude = d.enabled;
-  card('claude', 'Claude', d.enabled, money(d.equity), ['Trades the same names as V3.5, every half hour, with its own head and its own paper money.', opens(d.open.map(o => ({a:o.asset, d:o.side, p:o.pct}))),
+  card('claude', 'Claude', d.enabled, money(d.equity), ['Looks at the same 400 names as V3.5 every half hour, thinks for itself and has its own paper money.', opens(d.open.map(o => ({a:o.asset, d:o.side, p:o.pct}))),
     d.of ? `Won ${d.wins} of its last ${d.of} trades` : '', d.last_seen ? 'Last looked: ' + at(d.last_seen) : '', d.last_error ? 'Problem: ' + esc(d.last_error) : ''].filter(Boolean));
   if (d.open.length) $('claude').insertAdjacentHTML('beforeend', `<div class="cash">If you cash out now, after fees: <b>${money(d.cash_out_now)}</b><br><span class="note">The big number counts finished trades only.</span></div>`);
   const rows = [...d.open.map(o => [o.asset, o.side, o.usd, o.why, 'open']), ...d.closed.slice().reverse().map(r => [r.asset, r.side === 'LONG' ? 'UP' : 'DOWN', r.pnl_usd, r.why, at(r.exit_time)])];

@@ -30,6 +30,8 @@ async def go():
     OPEN['SPY'] = False; r = await o('SPY', 'LONG'); ok('market closed: refused', r['refused'][0]['why'] == 'market closed'); OPEN['SPY'] = True
     r = await C.trade([dict(asset='DOGE', do='LONG'), dict(asset='BTC', do='ALL IN')], AS, price); ok('unknown orders refused', len(r['refused']) == 2)
     await o('BTC', 'LONG'); C.S['last']['BTC']['t'] -= 6000; ok('an old opinion is no vote', C.view('BTC') == 0)
+    r = await o('SPY', 'LONG', size_pct=500); ok('a size of 500% becomes 20% of the account', abs(C.S['positions']['SPY']['size'] - C.worth() * .2) < 30, (r, C.S['positions']['SPY'])); await C.trade([dict(asset='SPY', do='OUT')], AS, price); C.S['last']['SPY']['traded'] = 0; await o('SPY', 'OUT')
+    ok('a size that is no number is refused and changes nothing', (await o('SPY', 'LONG', size_pct='all'))['refused'] and 'SPY' not in C.S['positions']); C.S['positions'].pop('SPY', None); C.S['last'].pop('SPY', None)
     C.S['mark'] = ['d1', C.worth() + 2100]; r = await o('SPY', 'LONG'); ok('lost 2% today: nothing new', 'SPY' not in C.S['positions'] and 'lost 2%' in r['refused'][0]['why'], r)
     async def broken(a): raise RuntimeError('feed down')
     ok('a price that fails sells nothing at a wrong price', await C.sell_all(broken) == 1); ok('sells all at the end', await C.sell_all(price) == 0 and not C.S['positions'])

@@ -4,7 +4,7 @@ HOW V3.5 CHOOSES WHAT GOES UP AND WHAT GOES DOWN. Paper money only.
   10:00 New York (6 PM Riyadh)   About 400 funds and stocks ($75M traded a day or more) are put in one line, from "will rise most until 15:50" to "will fall most". Funds of 2x and 3x on Nvidia, Tesla, chips
                                  and so on are in it, all stocks of the app too. Gold, silver, gold miners and government bonds are left out.
   what it buys                   Up to 5 from the top (up) and up to 5 from the bottom (down). A name only counts when the expected move is bigger than its own trading cost.
-                                 Nothing good enough = the place stays empty.
+                                 Nothing good enough = the place stays empty. Never two bets that undo each other (a 2x fund and its opposite): the stronger one stays.
   every half hour until 13:30    The same line again with new prices. An empty place is filled only by something that promises 4 times its cost. A pick is swapped only when a new one
                                  promises that much more than the old one.
   15:50                          Everything is closed. Nothing stays over night.
@@ -17,6 +17,7 @@ How much money: the picks together aim at a swing of 15% a year. Money used = 15
 Tested on old prices after costs (0.04% + 1 cent a share), the model always trained on earlier years only (docs_edge_search.txt, section 34):
      2009 - March 2026   +19% a year, worst drop 14%, 72% of months up, 17 of 18 years up (2019: -0.2%), worst day -5.4%
      single trades       won 51.4%, a win is 1.13 times a loss: it wins as a group, not one by one
+On days nobody had seen (April to 24 December 2026, section 35): +5.2%, worst drop 9%, 50.4% won. Alive, but weaker than the test.
 """
 import asyncio
 import json
@@ -37,6 +38,7 @@ from trading_engine import cost_bps
 from us_calendar import closes_at
 
 EACH, SWAP = 5, 4.0                                      # places for up and for down; how many times its cost a later pick must promise
+MIRROR = .95                                             # two names that moved together (or against each other) this much over 60 days are the same thing
 AIM, MAX_ONE, STOP, BAD_DAY = .15, .083, 12.0, .05       # swing a year; biggest part of the account in one pick; stop in %; down 5% in one day = all out, nothing new until tomorrow
 FIRST, EVERY, BEFORE = 10 * 3600 + 3, 1800, 100          # New York, seconds of the day: first look, every half hour, and the rehearsal 100 seconds before each look
 LAST_LOOK, OUT, SETTLE = 9000 - 3, 600 - 3, 1200         # seconds before the close: last look (13:30), everything out (15:50). Seconds after the close: leftovers get the official closing price
@@ -91,6 +93,28 @@ def choose(line: dict, held, first: bool, barred=()) -> tuple:
             if a in line and side * (line[best[i]][0] - line[a][0]) > SWAP * line[best[i]][1]:
                 sell.append((side, a)); has.pop((side, a)); has[(side, best[i])] = None; buy.append((side, best[i])); i += 1
     return sell, buy
+
+
+def cancel(x: tuple, y: tuple, alike: float, now: dict) -> bool:
+    """Do these two bets (side, name) undo each other? Down on SanDisk x2 and down on SanDisk x-2: two fees and nothing to win."""
+    if np.isfinite(alike):
+        return x[0] * y[0] * alike < -MIRROR
+    p, q = (pick_news.about(a, (now.get(a) or {}).get('name') or S['what'].get(a, '')) for a in (x[1], y[1]))              # too young to compare: two names on the same company
+    return bool(pick_news.company(p)) and pick_news.company(p) == pick_news.company(q) and x[0] * y[0] * p['x'] * q['x'] < 0
+
+
+def choose_clear(line: dict, held, first: bool, out, book: dict, now: dict) -> tuple:
+    """choose() without bets that undo each other: the stronger one stays (one that is held already always stays) and the next in line takes the other's place. Gives back (sell, buy, names left out for this)."""
+    skip, worth = set(out), lambda k: k[0] * line[k[1]][0] - line[k[1]][1]
+    for _ in range(6 * EACH):
+        sell, buy = choose(line, held, first, skip)
+        bets = [k for k in held if k not in sell and k[1] in book] + buy
+        alike = N.likeness([a for _, a in bets], book)
+        weaker = [min((k for k in (x, bets[j]) if k in buy), key=worth) for i, x in enumerate(bets) for j in range(i) if (x in buy or bets[j] in buy) and cancel(x, bets[j], alike[i, j], now)]
+        if not weaker:
+            break
+        skip.add(max(weaker, key=worth))                 # from the strongest down, as in the research
+    return sell, buy, sorted(a for _, a in skip - set(out))
 
 
 def allowed(a: str, x: dict, q: dict, today: str) -> bool:
@@ -243,7 +267,7 @@ async def rehearse(hands, today: str, weekday: int, first: bool):
     new_day(hands.engine(), today)
     book, now, line = await read_line(today, weekday)
     held = {(side_of(p), p.asset) for p in picks(hands.engine())}
-    _, buy = choose(line, held, first, barred())
+    _, buy, _ = choose_clear(line, held, first, barred(), book, now)
     spare = barred() | set(buy)
     for s in (1, -1):                                    # and the next best on each side, in case the order changes
         best = sorted((a for a, (f, c, dn) in line.items() if (s, a) not in spare | held and (s == 1 or dn > N.NO_SHORT) and s * f > c), key=lambda a: -(s * line[a][0] - line[a][1]))
@@ -258,16 +282,16 @@ async def look(hands, today: str, weekday: int, k: int) -> list:
     first = S['look'] < 0
     book, now, line = await read_line(today, weekday)
     mine = {(side_of(p), p.asset): p for p in picks(engine)}
-    sell, buy = choose(line, mine, first, barred())
+    sell, buy, twins = choose_clear(line, mine, first, barred(), book, now)
     for _ in range(3):
         if not await news_check(hands, buy, now, line, 10):
             break
-        sell, buy = choose(line, mine, first, barred())                                      # one was stopped: the next best takes its place
+        sell, buy, twins = choose_clear(line, mine, first, barred(), book, now)              # one was stopped: the next best takes its place
     use = money_used(buy, book) if first else (S['use'], S['swing'])
     if not hands.on():
         return []                                        # switched off in the meantime
     since, old = int(time.time()), {s: [a for x, a in sell if x == s] for s in (1, -1)}
-    S.update(look=k, done=False, use=use[0], swing=use[1], last_error='', wait=[], last={'t': since, 'line': len(line), 'market': len(now), 'sold': [], 'bought': [], 'left_out': [], 'top': [top(line, 1), top(line, -1)]})
+    S.update(look=k, done=False, use=use[0], swing=use[1], last_error='', wait=[], last={'t': since, 'line': len(line), 'market': len(now), 'sold': [], 'bought': [], 'left_out': [], 'twins': twins, 'top': [top(line, 1), top(line, -1)]})
     for s, a in reversed(buy):                           # the last new names of each side are its swaps
         S['wait'].insert(0, {'side': s, 'asset': a, 'since': since, 'seen': now[a]['price'], 'out': old[s].pop() if old[s] else '', 'expected_pct': round(s * line[a][0] * 100, 3), 'cost_pct': round(line[a][1] * 100, 3), 'today_pct': round(line[a][2] * 100, 2), 'look': k})
     for a in {*S['last']['top'][0], *S['last']['top'][1], *(a for _, a in buy)}:
@@ -526,7 +550,7 @@ def status(engine) -> dict:
         rows.append({'asset': p.asset, 'side': 'UP' if side_of(p) > 0 else 'DOWN', 'bet': pick_news.bet(p.asset, side_of(p), x), 'times': abs(x['x']), 'fund': pick_news.fund_text(p.asset, x['x']), 'size': p.size, 'since': p.entry_time,
                      'pct': round(gain(p, price) * 100, 2), 'usd': round(p.size * gain(p, price), 2), 'news': a.get('why') or '', 'ai_view': a.get('view', 0) * (1 if x['x'] > 0 else -1) * side_of(p)})
     L = S['last']
-    return {'open': sorted(rows, key=lambda r: -r['usd']), 'looking': _looking, 'next': next_look(time.time()), 'last_look': L.get('t'), 'line': L.get('line'), 'use': round(S['use'] * 100), 'waiting': [f"{pick_news.bet(x['asset'], x['side'], about(x['asset']))} ({x['asset']})" for x in S['wait']], 'left_out': L.get('left_out') or [], 'today_usd': round(today_result(engine), 2) if S['day'] == day_of(time.time()) else 0,
+    return {'open': sorted(rows, key=lambda r: -r['usd']), 'looking': _looking, 'next': next_look(time.time()), 'last_look': L.get('t'), 'line': L.get('line'), 'use': round(S['use'] * 100), 'waiting': [f"{pick_news.bet(x['asset'], x['side'], about(x['asset']))} ({x['asset']})" for x in S['wait']], 'left_out': L.get('left_out') or [], 'twins': L.get('twins') or [], 'today_usd': round(today_result(engine), 2) if S['day'] == day_of(time.time()) else 0,
             'stopped_by_ai': [x for x in S['stopped_by_ai'] if x['day'] == S['day']], 'days': S['days'][-10:], 'total': S['total'], 'over': S['over'] == day_of(time.time()), 'last_error': S['last_error'] or None}
 
 
@@ -535,8 +559,8 @@ async def dry() -> dict:
     t, now = time.time(), datetime.now(N.NY)
     today = now.strftime('%Y-%m-%d')
     book, px, line = await read_line(today, now.isoweekday())
-    took, (_, buy) = round(time.time() - t, 1), choose(line, {}, True)
+    took, (_, buy, twins) = round(time.time() - t, 1), choose_clear(line, {}, True, (), book, px)
     use, swing = money_used(buy, book)
-    return {'day': today, 'took_s': took, 'reading_s': N.SHARED.get('took'), 'market': len(px), 'line': len(line), 'use': round(use * 100), 'swing': round(swing * 100, 1),
+    return {'day': today, 'took_s': took, 'reading_s': N.SHARED.get('took'), 'market': len(px), 'line': len(line), 'use': round(use * 100), 'swing': round(swing * 100, 1), 'twins': twins,
             'picks': [{'asset': a, 'side': 'UP' if s > 0 else 'DOWN', 'bet': pick_news.bet(a, s, pick_news.about(a, px[a]['name'])), 'expected_pct': round(s * line[a][0] * 100, 2), 'cost_pct': round(line[a][1] * 100, 2),
                        'today_pct': round(line[a][2] * 100, 2)} for s, a in buy]}

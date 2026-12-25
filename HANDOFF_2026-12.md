@@ -26,7 +26,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 | Box | What it is |
 |---|---|
 | V3.5 (`/bot`, home page) | `backend/picker.py` chooses what goes up and what goes down: about 400 funds and stocks in one line every half hour from 10:00 to 13:30 New York, up to 5 bets on the top and up to 5 against the bottom, all out at 15:50. No AI in the choice. `backend/pick_news.py` asks DeepSeek one question about all picks: it can stop one on a hard fact, its opinion counts only after it has earned voting power (`backend/votes.py`, `/votes`). Status `/picks/status`; `/picks/look` shows what it would pick now (buys nothing, asks no AI). STOP = no new picks, open ones are still sold at 15:50. Coins are extra and only when chosen in Settings: they still go through the old AI pipeline (judge, analyst, news desk). Ledger: box `v35`, `kind: pick`; own line `v35_picks` in `/ledger/stats`. Results: section 34 |
-| Claude (home page) | `backend/claude_bot.py`: a scheduled Claude chat trades the same names as V3.5 every half hour with its own $100,000 of paper money. GET `/claude/brief`, POST `/claude/trade`, status `/claude/status`. Section 31 |
+| Claude (home page) | `backend/claude_bot.py` and `backend/claude_menu.py`: a scheduled Claude chat looks at everything V3.5 may pick (about 400 names, one line for each thing they follow) every half hour and trades with its own $100,000 of paper money. GET `/claude/brief` (menu), `/claude/brief?ask=NVDA,KOLD` (details), POST `/claude/trade` (with `size_pct`), status `/claude/status`. Sections 31 and 35 |
 | AUTO (home page) | `backend/auto.py`: starts V3.5 (picks only) and Claude at the US open, sells everything and switches them off 5 minutes before the close, every trading day until STOP ALL. Status `/auto/status` |
 | Dip bot (home page) | `backend/dip_bot.py`: buys dips when the market is scared, owns SPY when it is calm. No AI, no AI cost. Results: `docs_edge_search.txt` sections 11 and 15 |
 | Night & Day bot (home page) | `backend/night_bot.py`: buys the best 40 stocks at 15:50 New York and sells them at the next open; from 10:00 to 15:50 it bets on the 5 best and against the 5 worst funds. A saved model (`night_model.npz`) puts the names in a line. No AI. Status `/night/status`, `/night/look` shows what it would buy (reads for about a minute, buys nothing). After STOP it still sells what it owns on time. Results: sections 25-29 |
@@ -60,7 +60,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 - **Telegram:** not set up (optional). If set, a daily trade file is sent at 00:10 UTC.
 
 ## Tests (all offline, no AI calls)
-- `research/test_picker.py [day] [switches] [trouble] [broken] [waiting] [claude]`: V3.5's picks. 20 real days of the research must give the same picks, then whole made-up trading days through `main.py`. The parts can run side by side.
+- `research/test_picker.py [day] [switches] [trouble] [broken] [waiting] [twins] [claude]`: V3.5's picks. 20 real days of the research must give the same picks, then whole made-up trading days through `main.py`. The parts can run side by side.
 - `research/test_v35_offline.py`: the old AI pipeline of V3.5 (coins) with a fake AI and fake prices.
 - `research/test_votes.py`: voting power rules and a luck simulation.
 - `research/test_news.py`: the news desk on made-up feeds.
@@ -83,4 +83,5 @@ Read this first. The owner wants short, simple answers and real tests before any
 2. The Night & Day names list (`night_names.json`) is from December 2026. New names are added by themselves every day from Yahoo's screens; make the list new once a year. Train the model again once a year.
 3. V3.5's old way (the AI asked about four fixed names) was right in 49.6% of 1,785 calls. Since 23 December 2026 it picks from the line (section 34). Expect about 51% of single picks to win: judge the ten together, day by day, never single picks. After 30 trading days compare with section 34.
    V2 has shown no edge and costs AI money.
-4. Ideas still alive: section 29, last lines.
+4. Ideas still alive: section 29, last lines; section 35, round 77 (a judge over the picks).
+5. `docs_daily_log.md`: what every trading day showed, newest first. Research plans with their pass marks: `research/PREREG52-64.txt`, `research/PREREG65-79.txt`.

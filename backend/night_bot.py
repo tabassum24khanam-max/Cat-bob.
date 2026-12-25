@@ -48,6 +48,7 @@ FEWEST = 300                                             # fewer names than this
 
 # New York time, seconds of the day
 OPEN, READ_1, MORNING, TOO_LATE = 9 * 3600 + 31 * 60, 9 * 3600 + 57 * 60 + 10, 10 * 3600 + 3, 10 * 3600 + 25 * 60
+BOOKED = 9 * 3600 + 45 * 60                              # the night is booked at the official opening price. In the first minutes Yahoo does not have it for every name yet
 READ_2, EVENING, LAST = 30 * 60 + 30, 600 - 3, 100       # seconds before the close: second reading, the evening trade, too late for it
 TICK_S = 300
 NY = ZoneInfo('America/New_York')
@@ -183,6 +184,23 @@ def together(names: list, sides: list, part: str, book: dict) -> float:
     return float(M.mean(axis=1).std(ddof=1) * 252 ** .5) if len(days) > 1 else np.nan
 
 
+def likeness(names: list, book: dict) -> np.ndarray:
+    """How these names moved by day over the last 60 days before today: 1 = always together, -1 = always against each other. nan = fewer than 40 days in common."""
+    days = sorted({d for a in names for d in book[a]['days'][-LOOK - 1:]})[:-1][-LOOK:]
+    at, M = {d: i for i, d in enumerate(days)}, np.full((len(days), len(names)), np.nan)
+    for j, a in enumerate(names):
+        for d, x in zip(book[a]['days'][-LOOK - 1:], moves(book[a])[1][-LOOK - 1:]):
+            if d in at:
+                M[at[d], j] = x
+    out = np.eye(len(names))
+    for i in range(len(names)):
+        for j in range(i):
+            both = np.isfinite(M[:, i]) & np.isfinite(M[:, j])
+            x, y = M[both, i], M[both, j]
+            out[i, j] = out[j, i] = np.corrcoef(x, y)[0, 1] if both.sum() >= 40 and x.std() > 0 and y.std() > 0 else np.nan
+    return out
+
+
 def power(part: str, swing: float) -> float:
     """The part of the money it uses, 0..1."""
     own = S['own'][part][-OWN:]
@@ -296,15 +314,25 @@ def adjust(p: dict, x: dict):
             p['seen'] = t
 
 
+def old_open(x: dict, i: int = -1) -> bool:
+    """Yahoo's bar of day i carries exactly the opening price of the day before. In the first minutes after the bell that is usually yesterday's price that has not been replaced yet
+    (24 December 2026, 9:31: 13 of 40 names, up to 12% wrong). Two equal opens in a row are possible, but rare."""
+    i = i % len(x['o'])
+    return i > 0 and abs(x['o'][i] / x['o'][i - 1] - 1) < 1e-6
+
+
 def settle(part: str, charts: dict, today: str, now: float, after_close: bool) -> list:
     """Closes from the daily bars. Night: the first official open after the buy. Day (only what is left over, for example after a restart):
     the close of its own day. Both prices stay the same whenever they are read."""
-    notes = []
+    notes, ny = [], datetime.fromtimestamp(now, NY)
+    early = ny.hour * 3600 + ny.minute * 60 < OPEN + 3600                         # after an hour an equal open is believed
     for a, p in list(S[part].items()):
         x = charts.get(a)
         if x:
             adjust(p, x)
             later = [i for i, d in enumerate(x['days']) if (d > p['day'] if part == 'night' else d == p['day'] and (d < today or after_close))]
+            if later and part == 'night' and early and x['days'][later[0]] == today and old_open(x, later[0]):
+                continue                                 # asked again in a minute
             if later:
                 notes.append(f"{a} {close_one(part, a, float(x['o' if part == 'night' else 'c'][later[0]]), now, 'open' if part == 'night' else 'close'):+.2f}")
                 continue
@@ -381,18 +409,34 @@ async def charts(names: list, days: int = 400) -> dict:
     return {a: x for a, x in out.items() if x['days']}
 
 
-async def quotes(names: list, today: str) -> dict:
-    """The price right now, 20 names in one question. Names that did not trade today are left out."""
+async def quotes(names: list, today: str, since: float = 0) -> dict:
+    """The price right now, 20 names in one question. Names that did not trade today (or not since that second) are left out."""
     def use(d):
         out = {}
         for x in d['spark']['result']:
             m = (x.get('response') or [{}])[0].get('meta') or {}
-            if m.get('regularMarketPrice') and datetime.fromtimestamp(m.get('regularMarketTime') or 0, NY).strftime('%Y-%m-%d') == today:
+            t = m.get('regularMarketTime') or 0
+            if m.get('regularMarketPrice') and t >= since and datetime.fromtimestamp(t, NY).strftime('%Y-%m-%d') == today:
                 out[x['symbol']] = float(m['regularMarketPrice'])
         return out
     parts = [names[i:i + 20] for i in range(0, len(names), 20)]
     got, _ = await _many([(i, '/v7/finance/spark', {'symbols': ','.join(p), 'range': '1d', 'interval': '1d'}, use) for i, p in enumerate(parts)])
     return {a: x for g in got.values() for a, x in g.items()}
+
+
+_nap = asyncio.sleep
+
+
+async def next_trades(names: list, today: str, since: float) -> dict:
+    """{name: (price, second)}: the first real trade of each name after that second, asked for up to a minute. A name nobody trades in that time is left out: its last price can be minutes old and nobody could buy at it any more."""
+    out = {}
+    for i in range(13):
+        got = await quotes([a for a in names if a not in out], today, since)
+        out.update({a: (p, int(time.time())) for a, p in got.items()})
+        if len(out) == len(names) or i == 12:
+            break
+        await _nap(5)
+    return out
 
 
 async def newcomers(today: str):
@@ -432,6 +476,9 @@ async def _read_names(today: str) -> dict:
     live = {a: x for a, x in got.items() if x['days'][-1] == today}
     if len(live) < len(names) / 2:
         raise RuntimeError(f'only {len(live)} of {len(names)} names could be read')
+    again = [a for a, x in live.items() if old_open(x)][:400]                      # an open that may still be yesterday's: ask once more, two facts of the model hang on it
+    if again:
+        live.update({a: x for a, x in (await charts(again)).items() if x['days'][-1] == today})
     return live
 
 
@@ -464,9 +511,14 @@ async def trade(part: str, today: str, weekday: int) -> list:
     now = await quotes(list(book), today)
     if len(now) < len(book) * .8:
         raise RuntimeError(f'only {len(now)} of {len(book)} prices could be read')
+    since = int(time.time())
     pick = await asyncio.to_thread(pick_night if part == 'night' else pick_day, book, now, weekday)
-    fresh = {**now, **await quotes(pick['up'] + pick['down'], today)}        # the picking took a few seconds: buy at the price of now
-    return open_all(part, pick, fresh, today, time.time())
+    got = await next_trades(pick['up'] + pick['down'], today, since)
+    notes = open_all(part, pick, {a: p for a, (p, _) in got.items()}, today, time.time())
+    for a, p in S[part].items():
+        if a in got and p['day'] == today:
+            p['t'] = p['seen'] = got[a][1]               # each name at its own second
+    return notes
 
 
 async def look() -> dict:
@@ -489,7 +541,7 @@ async def look() -> dict:
 def times(shut: int) -> list:
     """The moments of a market day (seconds of the day, New York). shut = the minute the market closes."""
     s = shut * 60
-    return [OPEN, READ_1, MORNING, s - READ_2, s - EVENING, s + 1200]
+    return [OPEN, BOOKED, READ_1, MORNING, s - READ_2, s - EVENING, s + 1200]
 
 
 async def step(now: float) -> int:
@@ -501,7 +553,7 @@ async def step(now: float) -> int:
         if not S['mark'] or S['mark'][0] != today:
             S['mark'] = [today, S['equity']]             # finished trades up to yesterday: tonight's sale counts for today
         old = [a for a, p in S['night'].items() if p['day'] < today]
-        if old and sec >= OPEN:                          # sell at the open
+        if old and sec >= BOOKED:                        # sold at the open
             notes += settle('night', await charts(old, 12), today, now, False)
             wait = 60 if any(p['day'] < today for p in S['night'].values()) and sec < OPEN + 3600 else wait
         left = [a for a, p in S['day'].items() if p['day'] < today or sec >= s + 1200]
