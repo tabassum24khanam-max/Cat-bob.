@@ -5,7 +5,8 @@ Read this first. The owner wants short, simple answers and real tests before any
 
 ## Where things live
 - **Repo:** GitHub `tabassum24khanam-max/cat-bob.`. Work on the session's branch, then merge `--no-ff` into `main`. Railway auto-deploys `main`.
-- **Live server:** the owner gives the URL in chat. It is deliberately not written in the repo, because the app's control endpoints have no login.
+- **Live server:** the owner gives the URL in chat. It is deliberately not written in the repo: the repo is public.
+- **The lock** (`backend/app_lock.py`): one secret link for the whole app, nobody types a password. A browser that opened the link once stays in. A Claude chat asks the owner for the link and sends the part after `#` as a header: `X-App-Key: <key>`. `GET /lock` says whether it is shut and whether you are in. Never write the key into the repo; only its fingerprint stands there. The owner's condition: it may only be shut while the owner, their Chrome and their Claude chats can all get in. Emergency exit: Railway variable `APP_LOCK=off`.
   - `/home`: simple control page
   - `/bot`: V3.5
   - `/v2o/bot`: V2 FROZEN
@@ -71,6 +72,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 - `research/coin_replay.py <market.pkl>`: replays the live Coin bot code on saved exchange history.
 - `research/test_core.py`, `test_stale_memory.py`, `test_close_survives_restart.py`, `test_dip.py <folder with old prices>`.
 - `research/test_home_buttons.js`: clicks the home page on a local server.
+- `research/test_lock.py`: the lock, every address of the app asked with and without the key. `research/test_lock_browser.js`: the same with real browsers on a local server with a made-up key.
 - `python frozen_v2/verify_frozen.py` must print OK.
 
 ## Known facts / history

@@ -6,7 +6,7 @@
 <title>ULTRAMAX</title>
 <style>
   :root { --bg:#f5f6f8; --card:#fff; --line:#e3e6eb; --text:#1b2330; --muted:#5f6b7c; --green:#12804a; --red:#c9302c; --amber:#8a5700; --blue:#1559c1; }
-  * { box-sizing:border-box; margin:0; padding:0; }
+  * { box-sizing:border-box; margin:0; padding:0; } [hidden] { display:none !important; }
   body { background:var(--bg); color:var(--text); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
   .wrap { max-width:960px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:14px; }
   header { display:flex; align-items:center; justify-content:space-between; }
@@ -63,6 +63,7 @@
     <div class="cash" id="autoline" hidden></div>
     <div class="btns"><button class="go" id="start">START</button><button class="halt" id="stop">STOP ALL</button></div>
     <p id="msg" style="margin-top:10px"></p>
+    <div class="cash row" id="lock" style="margin-top:10px" hidden></div>
   </div>
 
   <div class="grid">
@@ -130,7 +131,7 @@ let newMoney = false;   // true only when the Money box was changed: otherwise a
 $('iv').onchange = save; $('eq').onchange = () => { newMoney = true; save(); };
 function chips() { for (const [id, list, set, least] of [['chips', COINS, coins, 0], ['old', OLD, sel, 1]]) { $(id).innerHTML = ''; list.forEach(c => { const b = document.createElement('button'); b.className = 'chip' + (set.has(c) ? ' sel' : ''); b.textContent = c;
   b.onclick = () => { set.has(c) ? set.delete(c) : set.add(c); if (set.size < least) set.add(c); save(); chips(); }; $(id).appendChild(b); }); } }
-const get = async u => { const r = await fetch(u, {signal: AbortSignal.timeout(25000)}); if (!r.ok) throw new Error(r.status); return r.json(); };
+const get = async u => { const r = await fetch(u, {signal: AbortSignal.timeout(25000)}); if (r.status === 401) location.reload(); if (!r.ok) throw new Error(r.status); return r.json(); };
 const post = async (u, b) => { try { return (await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b || {})})).ok; } catch (e) { return false; } };
 const money = v => v == null ? '—' : '$' + Math.round(v).toLocaleString();
 const pct = (v, d = 2) => v == null ? '—' : `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}%</span>`;
@@ -231,6 +232,19 @@ async function loadAuto() {
   $('autoline').innerHTML = (d.on ? `<b>AUTO is on.</b> ${d.next_what === 'open' ? 'Starts' : 'Sells and stops'} by itself: ${at(d.next)}` : 'AUTO starts V3.5 and Claude when the US market opens, and sells and stops them before it closes. Every trading day.')
     + (L ? `<br>Last day (${esc(L.day)}): V3.5 ${usd(L.v35)}, Claude ${usd(L.claude)}` : '') + (d.last_error ? `<br>Problem: ${esc(d.last_error)}` : '');
 }
+let secret = '';
+async function loadLock() {   // only a device that is in with the secret link sees this
+  let d; try { d = await get('/lock'); } catch (e) { return; }
+  $('lock').hidden = d.in_by !== 'browser'; if (d.in_by !== 'browser') return;
+  secret = d.link; const t = d.shut ? 'Locked. Only devices that opened your secret link get in.' : 'This device has your secret link. The app is still open for everybody.';
+  if ($('lock').dataset.is !== t) { $('lock').dataset.is = t; $('lock').innerHTML = `<span style="flex:1 1 220px">${t}</span><button data-lock="copy">Copy secret link</button><button data-lock="${d.shut ? 'open' : 'shut'}">${d.shut ? 'Take the lock off' : 'Lock the app'}</button>`; }
+}
+document.addEventListener('click', async e => {
+  const k = e.target.dataset && e.target.dataset.lock; if (!k) return;
+  if (k === 'copy') { try { await navigator.clipboard.writeText(secret); $('msg').textContent = 'Copied. Whoever has this link gets in, so give it only to your own devices and your Claude chats.'; } catch (x) { prompt('Your secret link:', secret); } return; }
+  if (!confirm(k === 'shut' ? 'Lock the app?\n\nOnly devices and Claude chats that have your secret link get in.' : 'Take the lock off?\n\nEverybody with the address of the app gets in again.')) return;
+  $('msg').textContent = await post('/lock', {shut: k === 'shut'}) ? (k === 'shut' ? 'Locked.' : 'The lock is off.') : 'That did not work. Press it again.'; loadLock();
+});
 async function loadScore() {
   const b = (await get('/ledger/stats')).boxes || {}, rows = [['Night side','night'],['Day side','day'],['Dip bot','dip'],['Coin bot','coins'],['Safe bot','carry'],['V3.5 new picks','v35_picks'],['V3.5 before','v35'],['Claude','claude'],['V4','v35_ghost_v4'],['V2 (original)','v2_frozen'],['BOT / HYBRID','botv2']];
   $('score').innerHTML = '<table><tr><th>Bot</th><th>Trades</th><th>Wins</th><th>Avg per trade</th></tr>' + rows.filter(([, k]) => b[k] || k !== 'botv2').map(([n, k]) => { const x = b[k] || {n:0};
@@ -250,7 +264,7 @@ async function loadVotes() {
       (v.before_calls ? v.before_right + '%' : '—') + (v.calls ? `<div class="note">new: ${plain(v.right_pct)}</div>` : ''), v.power ? Math.round(v.power * 100) + '%' : '0', v.power ? 'on' : '')).join('')
     + d.useless.map(x => row(esc(x.name), x.checked.toLocaleString(), x.right + '%', '0', '')).join('') + '</table>';
 }
-const LOADERS = {votes:loadVotes, night:loadNight, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadClaude, autoline:loadAuto, score:loadScore};
+const LOADERS = {votes:loadVotes, night:loadNight, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadClaude, autoline:loadAuto, lock:loadLock, score:loadScore};
 async function refresh() {
   await Promise.all(Object.entries(LOADERS).map(async ([k, f]) => { try { await f(); } catch (e) { if ($(k) && !$(k).innerHTML.includes('money')) $(k).innerHTML = '<div class="note">Could not load, trying again…</div>'; } }));
   const names = {night:'Night & Day bot', dip:'Dip bot', coins:'Coin bot', carry:'Safe bot', v35:'V3.5', claude:'Claude', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);
