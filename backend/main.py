@@ -51,6 +51,7 @@ from us_calendar import closes_at
 import exam
 import claude_bot
 import claude_menu
+import app_lock
 import rounds
 import auto
 import votes
@@ -1083,6 +1084,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app_lock.load()
+app.add_middleware(app_lock.Lock)      # the outermost layer: added last, asked first
 
 # Mount frontend
 frontend_path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'frontend'))
