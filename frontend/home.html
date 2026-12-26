@@ -242,7 +242,7 @@ async function loadLock() {   // only a device that is in with the secret link s
 document.addEventListener('click', async e => {
   const k = e.target.dataset && e.target.dataset.lock; if (!k) return;
   if (k === 'copy') { try { await navigator.clipboard.writeText(secret); $('msg').textContent = 'Copied. Whoever has this link gets in, so give it only to your own devices and your Claude chats.'; } catch (x) { prompt('Your secret link:', secret); } return; }
-  if (!confirm(k === 'shut' ? 'Lock the app?\n\nOnly devices and Claude chats that have your secret link get in.' : 'Take the lock off?\n\nEverybody with the address of the app gets in again.')) return;
+  if (!confirm(k === 'shut' ? 'Lock the app?\n\nOnly whoever has your secret link gets in. Your Claude chats need it too, without it Claude cannot trade.\n\nEasier: press Cancel and tell Claude "turn the lock on".' : 'Take the lock off?\n\nEverybody with the address of the app gets in again.')) return;
   $('msg').textContent = await post('/lock', {shut: k === 'shut'}) ? (k === 'shut' ? 'Locked.' : 'The lock is off.') : 'That did not work. Press it again.'; loadLock();
 });
 async function loadScore() {
