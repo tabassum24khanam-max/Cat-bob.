@@ -52,6 +52,7 @@ import exam
 import claude_bot
 import claude_menu
 import app_lock
+import friend
 import rounds
 import auto
 import votes
@@ -1154,6 +1155,7 @@ async def startup():
     asyncio.create_task(exam.loop(fetch_current_price))
     asyncio.create_task(claude_bot.loop(_claude_price))
     asyncio.create_task(auto.loop(_Hands))
+    asyncio.create_task(friend.loop(get_trading_engine))
     asyncio.create_task(votes.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
     asyncio.create_task(_event_sentry_loop())
@@ -5591,6 +5593,11 @@ async def stop_all_bots():
         out['night_bot'] = True
     except Exception as e:
         out['night_bot'] = f'error {e}'
+    try:
+        friend.stop()         # buys nothing new; what it holds is sold together with V3.5
+        out['friend'] = True
+    except Exception as e:
+        out['friend'] = f'error {e}'
     out.update(await _v2_box_stop_loops())
     try:
         await frozen_box.stop_process()     # frees ~325 MB of Railway memory; its state stays saved
@@ -5884,6 +5891,44 @@ async def dip_look():
     except Exception as e:
         _dip_look['job'] = None
         return {"error": str(e)[:200]}
+
+
+# ── the friend's Alpaca account (friend.py), practice money ──
+
+@app.get("/broker/status")
+async def broker_status():
+    return friend.status()
+
+
+@app.post("/broker/start")
+async def broker_start():
+    return friend.start()
+
+
+@app.post("/broker/stop")
+async def broker_stop():
+    return friend.stop(sell_all=True)
+
+
+@app.get("/friend/{key}")
+async def friend_page(key: str):
+    if not friend.right(key):
+        raise HTTPException(404)
+    return FileResponse(os.path.join(frontend_path, 'friend.html'), headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex'})
+
+
+@app.get("/friend/{key}/data")
+async def friend_data(key: str):
+    if not friend.right(key):
+        raise HTTPException(404)
+    return friend.status()
+
+
+@app.post("/friend/{key}/stop")
+async def friend_stop(key: str):
+    if not friend.right(key):
+        raise HTTPException(404)
+    return friend.stop(sell_all=True)
 
 
 @app.get("/carry/status")

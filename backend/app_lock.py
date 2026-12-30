@@ -90,7 +90,7 @@ class Lock:
         path, http = scope['path'].rstrip('/'), scope['type'] == 'http'
         if http and path == '/in':
             return await self._in(scope, receive, send, https)
-        if not by and shut():
+        if not by and shut() and not (http and self._friend(scope['path'])):
             return await self._no(scope, receive, send, h)
         if http and path == '/lock':
             return await self._lock(scope, receive, send, by, f"{'https' if https else 'http'}://{h.get('host', '')}/in#{cookie if by == 'browser' else header}")
@@ -102,6 +102,12 @@ class Lock:
                 m = {**m, 'headers': [*m['headers'], _cookie(cookie, https)]}
             await send(m)
         await self.app(scope, receive, longer)
+
+    @staticmethod
+    def _friend(path) -> bool:                # the friend's own page, with its own key: numbers and one stop button, nothing else
+        import friend
+        x = path.split('/')
+        return len(x) in (3, 4) and x[:2] == ['', 'friend'] and x[3:] in ([], ['data'], ['stop']) and friend.right(x[2])
 
     async def _in(self, scope, receive, send, https):
         if scope['method'] != 'POST':
