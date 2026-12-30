@@ -7,9 +7,10 @@ HOW V3.5 CHOOSES WHAT GOES UP AND WHAT GOES DOWN. Paper money only.
                                  Nothing good enough = the place stays empty. Never two bets that undo each other (a 2x fund and its opposite): the stronger one stays.
   every half hour until 13:30    The same line again with new prices. An empty place is filled only by something that promises 4 times its cost. A pick is swapped only when a new one
                                  promises that much more than the old one.
-  15:50                          Everything is closed. Nothing stays over night.
+  15:50                          Everything is closed. Only a pick whose price ran our way by more than half of its usual daily swing since yesterday's close stays until 15:58:30: the 2x and 3x
+                                 funds must buy (or sell) more of the same in the last minutes. Nothing stays over night.
 The line comes from the day model of night_bot.py: 900 small decision trees that see 21 facts about price and volume. The AI does not choose: it reads the news of every pick
-(pick_news.py), can stop one because of a buyout, a halt and the like, and has to prove its own opinion first (votes.py): every opinion is marked at 15:50.
+(pick_news.py), can stop one because of a buyout, a halt and the like, and has to prove its own opinion first (votes.py): every opinion is marked when the last pick is sold.
 
 How much money: the picks together aim at a swing of 15% a year. Money used = 15% / the higher of (what today's picks did together in the last 60 days, the last 20 results), at most
 100%, split into 10 equal parts, never more than 8.3% of the account in one pick. Each pick has a stop at 12%, so one pick can cost about 1% of the account.
@@ -18,6 +19,7 @@ Tested on old prices after costs (0.04% + 1 cent a share), the model always trai
      2009 - March 2026   +19% a year, worst drop 14%, 72% of months up, 17 of 18 years up (2019: -0.2%), worst day -5.4%
      single trades       won 51.4%, a win is 1.13 times a loss: it wins as a group, not one by one
 On days nobody had seen (April to 24 December 2026, section 35): +5.2%, worst drop 9%, 50.4% won. Alive, but weaker than the test.
+The minutes after 15:50 (section 37): +4.5bp for each pick that may stay, on 2019 - March 2026, which was not looked at when the rule was written. About +2% a year.
 """
 import asyncio
 import json
@@ -42,6 +44,7 @@ MIRROR = .95                                             # two names that moved 
 AIM, MAX_ONE, STOP, BAD_DAY = .15, .083, 12.0, .05       # swing a year; biggest part of the account in one pick; stop in %; down 5% in one day = all out, nothing new until tomorrow
 FIRST, EVERY, BEFORE = 10 * 3600 + 3, 1800, 100          # New York, seconds of the day: first look, every half hour, and the rehearsal 100 seconds before each look
 LAST_LOOK, OUT, SETTLE = 9000 - 3, 600 - 3, 1200         # seconds before the close: last look (13:30), everything out (15:50). Seconds after the close: leftovers get the official closing price
+RAN, LATE = .5, 90                                       # a pick that ran our way by more than this many usual daily swings may stay until so many seconds before the close
 TICK, OLD_QUOTE, STRANGE = 30, 600, .6                   # seconds between two price checks; a quote older than this = halted; a move of today bigger than this = probably a share merge, not a move
 LEAST, PATIENCE = 7.5e7, 600                             # a name must trade $75M a day (thinner ones earned the least and are the hardest to buy); how many seconds a chosen name may take until its next real trade
 SPARE, AGAIN = 2, 5400                                    # so many reserves on each side are news-checked before they are needed; news older than this many seconds is read again before a new buy
@@ -53,7 +56,7 @@ OUTSIDE = set(('GLD IAU GLDM SGOL AAAU BAR SLV SIVR GDX GDXJ RING SIL SILJ NUGT 
 NO_KIND = {'gold', 'silver', 'gold miners', 'government bonds'}
 FILE = os.path.join(trade_ledger.STORAGE_DIR, 'picks.json')
 
-S = {'day': '', 'look': -1, 'use': 0.0, 'swing': 0.0, 'over': '', 'low': 0, 'done': True, 'ai': {}, 'views': {}, 'barred': {}, 'what': {}, 'usual': {}, 'last': {}, 'wait': [], 'own': [], 'days': [], 'total': {}, 'stopped_by_ai': [], 'last_error': ''}
+S = {'day': '', 'look': -1, 'use': 0.0, 'swing': 0.0, 'over': '', 'low': 0, 'done': True, 'ai': {}, 'views': {}, 'barred': {}, 'what': {}, 'usual': {}, 'before': {}, 'runs': None, 'last': {}, 'wait': [], 'own': [], 'days': [], 'total': {}, 'stopped_by_ai': [], 'last_error': ''}
 PX = {}                                                  # newest price of every open pick: {name: (price, time)}
 _wake, _busy, _looking = None, asyncio.Lock(), False         # _looking: a look is running right now (one to three minutes)
 
@@ -164,6 +167,19 @@ def picks(engine, only_open: bool = True) -> list:
 def gain(p, price: float) -> float:
     """What this pick has made, as a part of the money in it, costs taken off."""
     return side_of(p) * (price / p.entry_price - 1) - p.fee_bps / 1e4
+
+
+def ran(p) -> bool:
+    """Did it run our way today, since yesterday's close, by more than half of its usual daily swing?"""
+    was, usual = S['before'].get(p.asset), S['usual'].get(p.asset)
+    return bool(was and usual) and side_of(p) * (price_of(p) / was - 1) > RAN * usual
+
+
+def may_stay(now: float) -> set:
+    """The picks nobody has to sell yet, although the day is nearly over (auto.py asks)."""
+    d = datetime.fromtimestamp(now, N.NY)
+    shut = closes_at(d.strftime('%Y-%m-%d'))
+    return set(S['runs'] or ()) if shut and d.hour * 3600 + d.minute * 60 + d.second < shut * 60 - LATE else set()
 
 
 def today_result(engine) -> float:
@@ -296,7 +312,7 @@ async def look(hands, today: str, weekday: int, k: int) -> list:
         S['wait'].insert(0, {'side': s, 'asset': a, 'since': since, 'seen': now[a]['price'], 'out': old[s].pop() if old[s] else '', 'expected_pct': round(s * line[a][0] * 100, 3), 'cost_pct': round(line[a][1] * 100, 3), 'today_pct': round(line[a][2] * 100, 2), 'look': k})
     for a in {*S['last']['top'][0], *S['last']['top'][1], *(a for _, a in buy)}:
         c = book[a]['c']
-        S['what'][a], S['usual'][a] = now[a]['name'], round(N._swing((c[1:] / c[:-1] - 1)[:-1], 20, 15), 4)
+        S['what'][a], S['usual'][a], S['before'][a] = now[a]['name'], round(N._swing((c[1:] / c[:-1] - 1)[:-1], 20, 15), 4), float(c[-2])
     for key, p in mine.items():
         if key not in sell and p.status == 'open':
             if p.asset in now:
@@ -361,7 +377,7 @@ def new_day(engine, today: str):
         return
     if S['day'] and not S['done']:
         finish(engine)                                   # yesterday ended while the server was off
-    S.update(day=today, look=-1, use=0.0, swing=0.0, over='', low=0, done=True, wait=[], ai={}, views={}, barred={}, what={}, usual={})
+    S.update(day=today, look=-1, use=0.0, swing=0.0, over='', low=0, done=True, wait=[], ai={}, views={}, barred={}, what={}, usual={}, before={}, runs=None)
 
 
 # ── the clock ──
@@ -410,7 +426,9 @@ async def step(now: float, hands) -> float:
             if p.asset in px:
                 PX[p.asset] = (px[p.asset]['price'], time.time())
                 p.highest_price, p.lowest_price = max(p.highest_price, PX[p.asset][0]), min(p.lowest_price or PX[p.asset][0], PX[p.asset][0])
-        out = sec >= s - OUT
+        out, late = sec >= s - OUT, sec >= s - LATE
+        if out and S['runs'] is None:
+            S['runs'] = [p.id for p in mine if ran(p)]   # decided once, at 15:50
         S['low'] = S['low'] + 1 if S['day'] == today and today_result(engine) < -BAD_DAY * engine._equity else 0
         lost = S['low'] >= 2                             # two checks in a row, so one wrong quote sells nothing
         for p in mine:
@@ -418,10 +436,11 @@ async def step(now: float, hands) -> float:
                 continue                                 # halted: nobody could sell it now. It gets the official closing price
             low = side_of(p) * (PX[p.asset][0] / p.entry_price - 1) <= -STOP / 100
             p.stop_breach_count = p.stop_breach_count + 1 if low else 0
-            if out or lost or p.stop_breach_count >= 2:
-                if not out and not lost:
+            why = 'end_of_day' if late or out and p.id not in S['runs'] else 'bad_day' if lost else 'stop' if p.stop_breach_count >= 2 else ''
+            if why:
+                if why == 'stop':
                     S['barred'][p.asset] = 'its 12% stop was hit'
-                await close(hands, p, PX[p.asset][0], 'end_of_day' if out else 'bad_day' if lost else 'stop')
+                await close(hands, p, PX[p.asset][0], why)
         if lost and not out:
             S['over'] = today
         if out or lost:
@@ -430,7 +449,7 @@ async def step(now: float, hands) -> float:
         if out or still < len(mine):
             save(); hands.save()
         if out:
-            return 15 if still else .2
+            return .2 if not still else 15 if late else min(15, s - LATE - sec + .2)
     if S['wait']:
         if await fill(hands):
             save(); hands.save()
@@ -499,7 +518,7 @@ def begin(engine):
 
 def reset():
     """Factory reset: V3.5 forgets everything, its picks too."""
-    S.update(day='', look=-1, use=0.0, swing=0.0, over='', low=0, done=True, wait=[], ai={}, views={}, barred={}, what={}, usual={}, last={}, own=[], days=[], total={}, stopped_by_ai=[], last_error='')
+    S.update(day='', look=-1, use=0.0, swing=0.0, over='', low=0, done=True, wait=[], ai={}, views={}, barred={}, what={}, usual={}, before={}, runs=None, last={}, own=[], days=[], total={}, stopped_by_ai=[], last_error='')
     PX.clear()
     save()
 

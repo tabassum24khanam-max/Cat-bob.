@@ -38,3 +38,65 @@ ROUND 88. OLD IDEAS THAT MISSED BY A HAIR. Each gets its one fair last test, wit
 
 ROUND 89. ONE ACCOUNT FOR ALL BOTS. Dip, Coin (OKX and all coins), Safe, Night, V3.5's day half, coin trends. Same money each, against money by swing: every month each bot gets money in proportion to 1 / its own swing of the last 60 days, together never more than there is.
  PASS: sharpe at least 0.2 higher than the same money each, in both halves (July 2020 - June 2023, July 2023 - November 2026), and at the same yearly swing no bigger worst drop.
+
+RESULTS AND ADDITIONS (in the order they came)
+
+ROUND 81 RESULT. DOWN picks with an opposite fund: 10,957 of 21,607. Sold short +30.4bp a pick; the opposite with the most dollars bought instead +18.3bp (+8.4 / +17.3 / +29.5 / +29.6), t 3.1: part (a) PASSED.
+ With the cheapest opposite +22.0bp, t 3.7. Buying the opposite costs more (14 against 8bp) and earns about 6bp less before costs, because the pick itself was the fund that had run too far.
+ Account that only buys: UP only +5.5% a year, sharpe 1.00, drop 12%. UP and the cheapest opposite +9.1%, sharpe 1.02, drop 18%. More money, more risk, not better: part (b) FAILED (asked was +0.2 sharpe).
+ROUND 82 RESULT. A cheaper ticker exists for 12,390 of 39,426 picks: cost for the same swing 8.7 -> 5.3bp, +2.7bp a pick on these (t 3.7; +4.2 / +1.9 / +2.0 / +2.4), before costs no difference. On all picks +0.9bp: under the +2bp I asked.
+ Whole account +15.2 -> +16.1% a year, sharpe 1.49 -> 1.56, drop the same. FAILED by the letter, but it is a saving of known costs and not a forecast.
+ROUND 83 RESULT. (i) The live code on 61 days of January - March 2026 with Yahoo's daily bars: 71% of the picks are the same as in the research, the order of the line agrees to 0.92 (ranks) and 0.97. Where they differ the live code did not do worse. No alarm.
+ (ii) The closest opposite fund earns 85% of what the pick earns before costs, the cheapest same bet 98%: the money is in the thing itself, not in a wrong last price. No alarm.
+ How unusual are the unseen months? In 25% of all stretches of 183 days since 2009 the account made as little as April - 24 December 2026 (+5.2%), in 5% of all stretches of 60 days as little as October - 24 December.
+ To prove +15bp a day with this swing takes about 900 trading days. Two good or two bad months say nothing.
+
+ROUND 84 PRACTICE 2009-2018, 15:30 to the last price before 16:00, going with the day's move, funds, average of a day: over 0.5 swings +6.9bp before and -1.4bp after costs; over 1.0 +7.3 / -1.2; over 1.5 +10.6 / +2.1 (t 0.7). NOT PASSED.
+ Single stocks: nothing (+1bp). Two more limits looked at afterwards: over 2 swings +26.0 / +17.5bp after costs (t 3.0, 2009-13 +13.6, 2014-18 +21.0, on 65 days a year), over 3 +40.6bp (t 2.5, 16 days a year).
+ The bigger the move, the more goes on into the close: that is what forced buyers would look like. For V3.5's own picks the last ten minutes cost nothing extra: when the fund ran our way by more than 0.5 swings,
+ 15:50 -> 16:00 gave +8.6bp a pick (t 5.7; +11.9 / +5.1), when it hardly moved +4.1bp (+7.5 / +0.3).
+ROUND 84-2, written before 2019 - March 2026 was opened for it (I only know from round 62 that ALL picks together got +1.5bp there). One look at both:
+ (a) at 15:30 buy (or sell short) every fund that moved more than 2.0 swings since yesterday's close, with the move, equal money, out at the last price before 16:00. PASS: after costs t over 2, 2019-22 and 2023-26 above zero.
+ (b) V3.5's picks whose fund ran more than 0.5 swings our way by 15:30 stay until the last price before 16:00. PASS: at least +3bp for such a pick, t over 2, both halves above zero.
+ROUND 84-2 RESULT, one look 2019 - March 2026. (a) FAILED: since 2019 nothing is left (+0.1bp before costs, -8.1 after, both halves below zero). KILLED: others got there first.
+ (b) PASSED: +4.5bp a pick, t 2.7, 2019-22 +5.8, 2023-26 +2.9, for 44% of the picks. Small, but it costs nothing: these picks may stay ten minutes longer.
+ROUND 85 PRACTICE 2019-2022. (a) FAILED: buying what owes most and selling what ran too far loses 12bp a day after costs (t -2.7), before costs -5bp. Names that lag behind Bitcoin keep lagging.
+ (b) FAILED in the direction I wrote down: picks that Bitcoin's night speaks against made more, not less (+35.9 against +21.2bp, t -0.6). Of eight looks one stands out, the other way round: picks that go WITH Bitcoin's last 24 hours made 0.0bp (1,014 picks),
+ picks against it +66.6bp (797), t 2.9. ROUND 85-2, written before 2023 - March 2026 is opened: V3.5's picks among names that go with Bitcoin (correlation over 0.5 either way) that follow Bitcoin's last 24 hours are left out.
+ PASS on one look: they earn under 0 after costs, and the difference to the others has t over 2, in 2023-24 and 2025-26 the same sign.
+ROUND 86, changed before any result: the minute file holds only part of the names, so the five facts come from the table that has all of them (first minute, first 5, first 15, first 30 minutes): (1) straight: net move / way through these four points,
+ (2) share of the move made in the first five minutes, (3) price against the average price paid, in normal swings, (4) dollars of minutes 15-30 against minutes 0-15, (5) the first minute's move against the whole range.
+ROUND 85-2 RESULT. 2023 - March 2026: with Bitcoin -0.5bp (1,086 picks), against +71.3bp (960). Same as in practice, but picks of one day move together: counted by day t is only 1.7 (2023-24 -122bp, 2025-26 -28bp). NOT PASSED by the letter (t 2 asked).
+ One more look, at the unseen days April - November 2026, same rule: with Bitcoin -61bp, 43% won (197 picks), against +79bp, 62% won (182), t by day 1.5; read at 10:30, when these picks were made, 1.9. Three times the same direction.
+ It is not Bitcoin itself: betting against its last 24 hours from 10:00 to 15:50 gives nothing in any period.
+ROUND 86 PRACTICE 2009-2018: straight way +8.2bp (t 1.6), first five minutes +8.4 (1.8), average price paid +0.7, rising interest -0.2, first minute -2.4. Nothing near 15bp. FAILED, KILLED. The shape of the first half hour says nothing the brain does not know.
+ROUND 85-3, written before any look. If there is a rule behind 85-2, it is not about Bitcoin: a pick that only follows the last day of its whole market is worth less than one that goes against it, and the brain has never been told what the market did.
+ For all picks with a 60-day correlation over 0.5 (either way) with SPY: does the pick go with SPY's move from 10:00 yesterday to 10:00 today, or against it? Practice 2009-2018. PASS: against beats with by at least 15bp, t by day over 2.5, 2009-13 and 2014-18 the same sign.
+ Then one look at 2019 - March 2026: t by day over 2, both halves the same sign; and the unseen days not against it.
+ROUND 85-3 PRACTICE (2011-2018; the first two years could not be read because of an old ticker name, the answer is clear without them): with SPY's last 24 hours +21.0bp (5,946 picks), against +21.1bp (5,844), t 0.0. FAILED, KILLED.
+ So there is no general rule behind 85-2. The Bitcoin line stays a "maybe": it goes along as a silent voter that has to earn its say on new days, or not at all.
+
+ROUND 100 (topic I, a new one: does the brain get old?), written on 30 December, 22:00 UTC, before any look. In all tests V3.5's brain learned again every January, with everything up to 31 December. The brain in the app knows nothing after December 2025.
+ (a) The picks of year Y at 10:00 (2012 - March 2026) by the brain that learned up to December Y-1, against the brains that are one, two and three years older. (b) One brain, its first three months against its last three months.
+ What follows, fixed now: does the new brain make at least 2bp a pick more than the one that is a year older, on average of all years? Then it must learn 2026 before Monday 4 January, and every January. If not, it learns 2026 too, as in the tests, but without hurry and without a promise.
+ (c) The table of 2026 has two halves: January - March minute data, April - December Yahoo. Before a new brain goes live: on the unseen days October - December, taught on everything before, its order of the names must agree with the brain of today (over 0.90), and its picks must not be worse by more than chance.
+
+ROUND 87 RESULT, a table (a year, in the test / after Alpaca's fees with $50 / $500 / $2,000). 2021 - March 2026: V3.5 UP only +5.2% / -9.6 / +3.7 / +4.9; UP and opposite funds +8.6 / -6.5 / +7.1 / +8.2; the night half (40 names, bought 15:51, sold at the next open) +16.1 / +1.0 / +14.6 / +15.7;
+ the Dip bot +16.1 / +9.3 / +15.4 / +15.9. April - December 2026 (unseen): night +7.1% a year, Dip bot +1.0%. The fees are cents, not percent: 3 cents on a day with a sale, about $7.50 a year for a bot that trades every day, $3.40 to $4 for the Dip bot.
+ With $50 any bot is a test of the wires, not of the money. For a buy-only account that is meant to grow, the night half and the Dip bot fit better than copying V3.5's UP picks.
+ The American day-trading rule ($25,000 for more than 3 day trades in 5 days) is gone since 4 June 2026, at Alpaca too, and an account under $2,000 can use the money of a sale again at once. So copying V3.5 is allowed.
+ROUND 88 RESULTS. 31 (Dip bot, waiting order one normal range under the close): 2005-14 sharpe 1.00 -> 0.96, 2015-26 0.83 -> 0.68. FAILED: the best rebounds never come down to the order. KILLED.
+ 42 (against the crowd, fifth fact of the Coin bot): the table of round 42 answers it, average sharpe 1.76 -> 1.79, asked was +0.15. FAILED, KILLED.
+ROUND 89 RESULT. Dip, Coin, Safe, Night and V3.5: the same money each gives +21.2% a year, sharpe 3.72 | 2.84 (Jul 2020 - Jun 2023 | Jul 2023 - Nov 2026), worst drop 4.8%, 82% of the months up. Money by 1 / swing: sharpe 4.72 | 4.70, +14.1% a year: PASSED by the letter, but only because
+ 78% of the money then sits in the Safe bot, which is close to a savings account. With 10% to 35% for each bot: 4.17 | 3.08, +19.2% a year. NOT BUILT: calmer, but less money, and nobody needs a new program for it.
+ What does count: all bots at the same time. V3.5 alone: 62% of weeks, 73% of months, 77% of quarters up, sharpe 1.55. V3.5 by day and Night with the same dollars by night: +36.9% a year, sharpe 2.26. With Dip, Coin and Safe next to it, a quarter of the money each: +27.0% a year, sharpe 3.24, worst drop 5.9%,
+ 64% of weeks, 82% of months, 92% of quarters up; the unseen months April - November 2026: +6%, 6 of 8 months up. The bots move independently of each other (links between -0.12 and +0.35), that is the whole secret.
+ROUND 84-2(b) ON THE WHOLE ACCOUNT, 10:00 picks: +15.2 -> +17.2% a year, sharpe 1.49 -> 1.64, better in all four periods, drop the same. Unseen, October - 24 December 2026: picks that had run our way by 15:50 made +4.5bp until the last price (274 picks), the others -26bp. BUILT, out at 15:58:30.
+ROUND 100 RESULT. (a) The brain that learned up to last December +24.1bp a pick, one year older +22.1, two years +22.7, three years +21.3 (t of fresh against one year older 1.4, better in 11 of 15 years): it hardly gets old. (b) January - March +35bp, April - June +34, July - September +17, October - December +9.5bp a pick,
+ but the older brains show the same picture, so it is the season and not the age. Over 17 years: first half of the year +31bp a pick, second half +12bp, better in 14 of 17 years (t 2.3, found by looking, so no rule is built on it). December alone -10bp: the live start fell into the weakest month of the year.
+ The rule I fixed asked for +2bp on average of all years; it is +1.5. So: learn 2026, without hurry and without a promise. (Round 70 had found the same before: the brain ages very slowly, once a year is enough.)
+ (c) Minute data to March 2026 plus Yahoo's bars from 1 April to 28 September, looked at on 1 October - 24 December with the live code: the order of the names agrees to 0.944 (worst day 0.887), 82% of the picks are the same,
+ -17.5bp a pick against -40.8 for the brain of today, held to the close (difference +23bp a day, t 1.6). PASSED. The live brain then learned everything to 22 December 2026 the same way (4.88 million rows of minute data, 332,000 of Yahoo).
+ The night brain was not touched: Yahoo's table has no last half hour, one of its facts.
+ROUND 88, 77-2b (the judge), one look at 2019 - March 2026: the brain alone sharpe 1.62 | 2.15 (2019-22 | 2023-26), (b) without the picks the judge expects to lose 1.69 | 2.30, t of the difference -0.2. Asked was +0.20 and t 2. FAILED, KILLED.
+ In practice (2009-2018) it looked like +0.62 and +0.18: that is what looking at many versions does. The judge knows nothing about the result that the brain does not know (0.0603 against 0.0602).

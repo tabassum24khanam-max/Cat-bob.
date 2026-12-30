@@ -327,3 +327,25 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
 36. ONLY THE UP HALF (30 December 2026, round 80, research/PREREG80.txt). For a small real account that can only buy.
     UP only passes: +18.1bp a pick over 17 years, all four periods positive, about +5.5% a year instead of +15.2% with both sides. Never seen days +22.2bp a pick (t 1.0), October to 24 December -35.4bp.
     With $50 the fees, rounded up to a cent a day each, can eat more than it earns: a test of the machine, not a way to earn. The picks of both tests are in research/data for a second pair of eyes.
+
+37. THINKING SESSION OF 30/31 DECEMBER 2026 (rounds 81 to 89 and 100, plans written first, all numbers in research/PREREG81-89.txt).
+    TAKEN:
+      84 The minutes after 15:50. A pick whose fund ran our way by more than half of its usual daily swing since yesterday's close stays until 90 seconds before the close. 2x and 3x funds must buy (or sell) more of the same in the last
+        minutes. +4.5bp for each such pick on 2019 - March 2026 (t 2.7; +5.8 and +2.9 in the two halves), about 4 of 10 picks. Whole account +15.2% -> +17.2% a year, sharpe 1.49 -> 1.64. Unseen autumn 2026: +4.5bp, the others -26bp.
+      100 The January lesson. The day brain (V3.5 and the day half of Night & Day) learned everything to 22 December 2026. A brain hardly gets old (one year: -1.5 to -2bp a pick), so expect little. research/night_model/jan1.py and exp.py; next time January 2028.
+    KILLED:
+      81 DOWN by buying the opposite fund: works alone (+18 to +22bp a pick against +30bp sold short), but UP and opposite together: more money, just as much more risk (sharpe 1.02 against 1.00).
+      82 The cheapest ticker for the same bet: +2.7bp on 3 of 10 picks (t 3.7), +0.9bp on all, asked was +2bp. Account +15.2 -> +16.1% a year. A saving of known costs, the first thing to take if the costs ever hurt.
+      84 Going with the last half hour as a trade of its own: paid until 2018, nothing since 2019.
+      85 What Bitcoin did while the stock market slept: catching up does not work. Picks among coin stocks that follow Bitcoin's last 24 hours earn nothing, picks against it a lot, in all three periods, but counted by day t is 1.7 and 1.5. Not proven, not built.
+      86 The shape of the first half hour (five facts): nothing.
+      88 Old near misses: the judge over the picks (sharpe +0.07 and +0.15, t -0.2), the Dip bot waiting for a lower price (worse: the best rebounds never come down), standing against the crowd in coins (+0.03).
+      89 Money by how much each bot swings: calmer, but less money (+14% to +19% instead of +21% a year).
+    WHAT IS GOOD TO KNOW:
+      83 Is it weaker live? No sign of a fault. The live code with Yahoo's prices makes 71% the same picks as the research, the others are not worse. A twin fund earns the same, so the money is in the thing, not in a wrong last price.
+        One of four stretches of 183 days since 2009 was as weak as April - December 2026. To prove this edge takes about 900 trading days.
+      100 The season: January to June +31bp a pick, July to December +12bp, December alone -10bp (17 years, better first half in 14 of 17, t 2.3). Found by looking, so no rule stands on it. V3.5 started live in its weakest month.
+      89 All bots at once (V3.5 by day, Night with the same dollars by night, Dip, Coin, Safe, a quarter of the money each part), July 2020 - November 2026: +27% a year, worst drop 6%, 64% of weeks, 82% of months, 92% of quarters up.
+        V3.5 alone: 62%, 73%, 77%. The bots do not move together, that is the whole secret. Unseen April - November 2026: +6%, 6 of 8 months up. Old prices are kinder than real life.
+      87 A small account that can only buy, after Alpaca's fees (3 cents on every day with a sale), 2021 - March 2026: with $500 the night half +15%, the Dip bot +15%, V3.5's UP picks +4% a year. With $50: +1%, +9%, -10%.
+        The American day-trading rule ($25,000) is gone since 4 June 2026, at Alpaca too.
