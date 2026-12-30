@@ -63,6 +63,7 @@
     <div class="cash" id="autoline" hidden></div>
     <div class="btns"><button class="go" id="start">START</button><button class="halt" id="stop">STOP ALL</button></div>
     <p id="msg" style="margin-top:10px"></p>
+    <div class="cash row" id="friend" style="margin-top:10px" hidden></div>
     <div class="cash row" id="lock" style="margin-top:10px" hidden></div>
   </div>
 
@@ -233,6 +234,16 @@ async function loadAuto() {
     + (L ? `<br>Last day (${esc(L.day)}): V3.5 ${usd(L.v35)}, Claude ${usd(L.claude)}` : '') + (d.last_error ? `<br>Problem: ${esc(d.last_error)}` : '');
 }
 let secret = '';
+async function loadFriend() {   // only shown when the Alpaca keys are on the server
+  const d = await get('/broker/status'); $('friend').hidden = !d.keys; if (!d.keys) return;
+  const what = d.selling ? 'selling everything' : d.stopped_today ? 'stopped for today, daily loss limit' : d.on ? 'copies V3.5' : 'stopped';
+  $('friend').innerHTML = `<span style="flex:1 1 220px"><b>Friend's Alpaca, ${d.practice ? 'practice money' : `REAL MONEY, at most ${money(d.cap)}`}:</b> ${what}. ${d.last_look ? `${money(d.equity)}, holds ${d.open.length}.` : ''} ${esc(d.last_error || '')}</span><button data-real="${d.practice ? '' : d.cap}" data-friend="${d.on ? 'stop' : 'start'}">${d.on ? 'Stop and sell' : 'Start'}</button>`;
+}
+document.addEventListener('click', async e => {
+  const k = e.target.dataset && e.target.dataset.friend; if (!k || k === 'stop' && !confirm("Stop, and sell everything the bot bought in your friend's account?")) return;
+  if (k === 'start' && e.target.dataset.real && !confirm(`Start with REAL MONEY?\n\nAt most $${e.target.dataset.real} of your friend's account is used. It can be lost.`)) return;
+  e.target.disabled = true; try { const d = await (await fetch('/broker/' + k, {method:'POST'})).json(); $('msg').textContent = d.ok ? 'Done.' : d.say; } catch (x) { $('msg').textContent = 'That did not work. Press it again.'; } loadFriend();
+});
 async function loadLock() {   // only a device that is in with the secret link sees this
   let d; try { d = await get('/lock'); } catch (e) { return; }
   $('lock').hidden = d.in_by !== 'browser'; if (d.in_by !== 'browser') return;
@@ -264,7 +275,7 @@ async function loadVotes() {
       (v.before_calls ? v.before_right + '%' : '—') + (v.calls ? `<div class="note">new: ${plain(v.right_pct)}</div>` : ''), v.power ? Math.round(v.power * 100) + '%' : '0', v.power ? 'on' : '')).join('')
     + d.useless.map(x => row(esc(x.name), x.checked.toLocaleString(), x.right + '%', '0', '')).join('') + '</table>';
 }
-const LOADERS = {votes:loadVotes, night:loadNight, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadClaude, autoline:loadAuto, lock:loadLock, score:loadScore};
+const LOADERS = {votes:loadVotes, night:loadNight, dip:loadDip, coins:loadCoins, carry:loadCarry, v35:loadV35, v2:loadV2, claude:loadClaude, autoline:loadAuto, friend:loadFriend, lock:loadLock, score:loadScore};
 async function refresh() {
   await Promise.all(Object.entries(LOADERS).map(async ([k, f]) => { try { await f(); } catch (e) { if ($(k) && !$(k).innerHTML.includes('money')) $(k).innerHTML = '<div class="note">Could not load, trying again…</div>'; } }));
   const names = {night:'Night & Day bot', dip:'Dip bot', coins:'Coin bot', carry:'Safe bot', v35:'V3.5', claude:'Claude', v2:'V2'}, r = Object.keys(names).filter(k => on[k]).map(k => names[k]);

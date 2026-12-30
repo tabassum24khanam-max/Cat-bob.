@@ -72,6 +72,9 @@ async def go():
         ok('a button works for the phone', code(await phone.post('/ai/mode', json={'mode': 'efficient'})) == 200)
         ok('an old cookie does not open', code(await new(cookie=f'{L.COOKIE}={"y" * 32}').get('/auto/status')) == 401); ok('the cookie is found between others', code(await new(cookie=f'a=1; b="x;y"; {L.COOKIE}={KEY}; c').get('/auto/status')) == 200)
         ok('the lock page itself opens for a new device', code(await stranger.get('/in')) == 200 and code(await stranger.get('/in/')) == 200)
+        import friend; friend.VIEW_HASH = hashlib.sha256(b'v' * 32).hexdigest(); V = '/friend/' + 'v' * 32
+        ok('the friend sees the own page and numbers, also while shut', [code(await stranger.get(V + x)) for x in ('', '/data')] == [200, 200] and code(await stranger.post(V + '/stop')) == 200)
+        ok('the friend key opens nothing else', [code(await stranger.get(x)) for x in (V + '/x', V + '/data/x', '/friend/' + 'w' * 32, '/friend/' + 'w' * 32 + '/data', '/broker/status', '/home')] == [401] * 6 and code(await new(**{'x-app-key': 'v' * 32}).post('/broker/start')) == 401)
         # 4. restart, emergency exit, broken file, off, new key
         L.S.update(shut=False, since=0, seen={}); L.load(); ok('still shut after a restart', L.shut() and code(await stranger.get('/home')) == 401 and code(await phone.get('/home')) == 200)
         os.environ['APP_LOCK'] = 'off'; ok('emergency exit: APP_LOCK=off', code(await stranger.get('/home')) == 200); del os.environ['APP_LOCK']; ok('shut again without it', code(await stranger.get('/home')) == 401)

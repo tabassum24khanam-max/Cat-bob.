@@ -323,3 +323,7 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
     BUILT NEXT TO IT: Claude's menu (backend/claude_menu.py): all names V3.5 may pick, one line for each thing they follow, without V3.5's opinion. Details on demand (GET /claude/brief?ask=NVDA,KOLD). Claude names its size:
       at most 1% of the account at the stop, 20% in one trade, 100% together. Its finished trades are marks for the voter 'claude'. Night & Day: the night is booked at the official open read at 9:45, a name that still shows
       yesterday's open is asked again; the day half buys at the first real trade after the choice.
+
+36. ONLY THE UP HALF (30 December 2026, round 80, research/PREREG80.txt). For a small real account that can only buy.
+    UP only passes: +18.1bp a pick over 17 years, all four periods positive, about +5.5% a year instead of +15.2% with both sides. Never seen days +22.2bp a pick (t 1.0), October to 24 December -35.4bp.
+    With $50 the fees, rounded up to a cent a day each, can eat more than it earns: a test of the machine, not a way to earn. The picks of both tests are in research/data for a second pair of eyes.
