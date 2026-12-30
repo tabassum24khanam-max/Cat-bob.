@@ -2,7 +2,8 @@
 AUTO: one switch for the whole trading day, so nobody has to sit at the screen.
 
   market opens             V3.5 and Claude start, the Night & Day bot and the Dip bot are on
-  5 minutes before close   V3.5 and Claude sell everything and are switched off, the day's result is written down
+  5 minutes before close   V3.5 and Claude sell everything and are switched off, the day's result is written down. Picks of V3.5 that still run our way
+                           are sold 90 seconds before the close (picker.py)
   night, weekend, holiday  nothing is traded. The Night & Day bot and the Dip bot stay on but sleep: they only work at their own times in the
                            trading day, and stopping the Dip bot every night would sell its waiting SPY for nothing.
 Repeats every trading day until STOP ALL. Coin bot and Safe bot are left alone: coins trade day and night (START and STOP ALL are theirs).

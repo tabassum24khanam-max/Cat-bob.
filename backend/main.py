@@ -5153,13 +5153,18 @@ async def _sell_v35(pos, price: float, why: str) -> dict:
 
 @app.post("/autotrader/cashout")
 async def autotrader_cashout():
+    return await _cash_out()
+
+
+async def _cash_out(keep=()) -> dict:
+    """V3.5 off and everything sold. keep: ids of trades that may stay a little longer."""
     _autotrader['enabled'] = False
     _autotrader['status'] = 'stopped'
     engine = get_trading_engine()
     closed = []
     total_pnl = 0.0
     for pos in list(engine.positions.values()):
-        if pos.status != 'open':
+        if pos.status != 'open' or pos.id in keep:
             continue
         try:
             price = await _price_of(pos)
@@ -6115,7 +6120,7 @@ class _Hands:
 
     @staticmethod
     async def close_day():
-        await autotrader_cashout()
+        await _cash_out(keep=picker.may_stay(time.time()))       # the picks that still run are sold by picker.py 90 seconds before the close
         claude_bot.stop()
         return await claude_bot.sell_all(fetch_current_price) + sum(p.status == 'open' for p in get_trading_engine().positions.values())
 
