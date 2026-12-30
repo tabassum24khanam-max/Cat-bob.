@@ -1,0 +1,40 @@
+ROUNDS 81 TO 89, THINKING SESSION OF 30/31 DECEMBER 2026. Written before any result was looked at (only counts: how many DOWN picks have an opposite fund).
+The picks are the live rule of V3.5 at 10:00 New York, held to 15:50, 2009 - March 2026 (39,426 picks, each year's brain learned on earlier years only). Periods: 2009-13, 2014-18, 2019-22, 2023-26. t is counted by day.
+Costs of a round trip: 0.04% + 1 cent a share, on the ticker that is really traded.
+
+ROUND 81. DOWN BY BUYING THE OPPOSITE. A small account can only buy, and many wild funds can not be borrowed. For every DOWN pick: the fund whose daily moves of the 60 days before went most against it (correlation under -0.95) and that trades
+ at least $10M a day; of several the one with the most dollars. Bought at its own first price after 10:00, sold at 15:50, as many dollars as give the same swing.
+ PASS: (a) after costs above zero in all four periods, t over 2; (b) an account with UP picks and opposite-DOWN picks beats UP only in at least 3 of 4 periods, and its sharpe is at least 0.2 higher.
+
+ROUND 82. THE SAME BET WITH THE CHEAPEST TICKER. For every pick: all funds with correlation over 0.95 (same way) or under -0.95 (opposite way, bought instead of sold or sold instead of bought), $10M a day or more, and the pick itself.
+ Taken is the one with the least cost for the same swing. PASS: better than the pick itself in all four periods, on average at least +2bp a pick, t of the difference over 2.
+
+ROUND 83. WHY IS IT WEAKER LIVE? A diagnosis, no pass mark, but two alarms:
+ (i) the live code with Yahoo's daily bars against the research table, January - March 2026, the same half-hour prices for both. Alarm when under 70% of the picks are the same.
+ (ii) is the money in the thing itself or only in the last price of a thin fund? The move of the pick against the move of its closest twin over the same minutes, both for the same swing. Alarm when the twin earns less than half.
+
+ROUND 84. FORCED BUYERS BEFORE THE CLOSE. A 2x or 3x fund must buy after a rise and sell after a fall, in the last minutes of the day; an upside-down fund too, in the same direction. Trade: at 15:30, when the thing has moved more than X of its
+ normal daily swing since yesterday's close, go with the move (buy the 2x/3x fund, or buy its opposite after a fall), out at the last price before 16:00.
+ Names: every fund with a swing over 2.5% and $50M a day, and from 2022 the single stocks that have 2x funds. X = 0.5, 1.0, 1.5. Practice 2009-2018.
+ PASS on practice: after costs above zero in both halves, t over 2.5. Then one look at 2019 - March 2026: t over 2, both halves above zero.
+
+ROUND 85. WHAT BITCOIN DID WHILE THE STOCK MARKET SLEPT. Names whose daily moves of the 60 days before went with Bitcoin (correlation over 0.5; daily, New York close to close). At 10:00: Bitcoin's move since the last close times the name's pull (beta),
+ minus the name's own move since the last close = what it still owes. (a) Buy the ones that owe most, sell the ones that ran too far, best and worst fifth, out 15:50. (b) V3.5's own picks among these names, split by whether Bitcoin agrees.
+ Bitcoin 5-minute prices start October 2018. Practice 2019-2022. PASS (a): after costs t over 2.5. (b): picks that Bitcoin speaks against lose money after costs, and the difference has t over 2.5. Then one look at 2023 - March 2026: same sign, t over 2.
+
+ROUND 86. THE SHAPE OF THE FIRST HALF HOUR. Five facts about the 30 minutes before the pick that the brain has never seen, all turned into the direction of the bet: (1) how straight the way was (net move / sum of all minute moves),
+ (2) share of the move made in the first five minutes, (3) price against the average price paid (VWAP) in normal swings, (4) dollars in rising minutes minus dollars in falling minutes, (5) the largest single minute as share of all movement.
+ For each: better half of the day's picks against the worse half. Practice 2009-13 and 2014-18. PASS: at least 15bp a pick in both halves and t over 2.6 (five tries). Then one look at 2019 - March 2026: same sign, t over 2.
+
+ROUND 87. WHICH BOT FITS A SMALL ACCOUNT THAT CAN ONLY BUY? No pass mark, a table: V3.5 UP only, V3.5 with round 81, the night half of Night & Day, the Dip bot; accounts of $50, $500 and $2,000; smallest order $1;
+ Alpaca's fees as they are: SEC 0.0000206 of what is sold, TAF and CAT per share, each kind added up over the day and rounded up to a cent.
+
+ROUND 88. OLD IDEAS THAT MISSED BY A HAIR. Each gets its one fair last test, with a stricter mark because it was looked at before.
+ 77-2b, the judge (a second brain that leaves out picks it expects to lose): the rule exactly as frozen on 25 December, on 2019 - March 2026, which was never opened for it. PASS: sharpe at least 0.20 higher, better in both halves, t of the difference over 2,
+ and not worse on the unseen days April - 24 December 2026.
+ 31, the Dip bot waiting with a buy order one normal range under the close: on the whole account. PASS: sharpe at least 0.15 higher in 2005-2014 and in 2015-2026, worst drop not bigger.
+ 42, standing against the crowd in coins: as a fifth fact of the Coin bot. PASS: sharpe at least 0.15 higher in both halves of 2021-2023 and in 2024-2026.
+ 30, the night habit: nothing left to test, its facts are inside the night brain already. 34, coin trends: in round 89.
+
+ROUND 89. ONE ACCOUNT FOR ALL BOTS. Dip, Coin (OKX and all coins), Safe, Night, V3.5's day half, coin trends. Same money each, against money by swing: every month each bot gets money in proportion to 1 / its own swing of the last 60 days, together never more than there is.
+ PASS: sharpe at least 0.2 higher than the same money each, in both halves (July 2020 - June 2023, July 2023 - November 2026), and at the same yearly swing no bigger worst drop.
