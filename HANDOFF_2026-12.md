@@ -74,7 +74,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 - `research/coin_replay.py <market.pkl>`: replays the live Coin bot code on saved exchange history.
 - `research/test_core.py`, `test_stale_memory.py`, `test_close_survives_restart.py`, `test_dip.py <folder with old prices>`.
 - `research/test_home_buttons.js`: clicks the home page on a local server.
-- `research/test_friend.py`: the connector (`backend/friend.py`), offline against a made-up Alpaca. It copies V3.5's picks into the Alpaca account of the owner's friend, **practice money only**: the live address is not in the code and needs the owner's plain words. Keys: Railway variables `FRIEND_ALPACA_KEY`, `FRIEND_ALPACA_SECRET`. It starts only while the app lock is shut. The friend's page is `/friend/<view key>`. The older `_alpaca_order` in `trading_engine.py` never closes a trade: do not use it.
+- `research/test_friend.py`: the connector (`backend/friend.py`), offline against a made-up Alpaca. It copies V3.5's picks into the Alpaca account of the owner's friend, practice money by default. Real money needs `FRIEND_REAL_MONEY=yes`, the keys of the real account and START again, and never uses more than `REAL_CAP` ($50); raising it is the owner's decision only. Keys: Railway variables `FRIEND_ALPACA_KEY`, `FRIEND_ALPACA_SECRET`. It starts only while the app lock is shut. The friend's page is `/friend/<view key>`. The older `_alpaca_order` in `trading_engine.py` never closes a trade: do not use it.
 - `research/test_lock.py`: the lock, every address of the app asked with and without the key. `research/test_lock_browser.js`: the same with real browsers on a local server with a made-up key.
 - `python frozen_v2/verify_frozen.py` must print OK.
 

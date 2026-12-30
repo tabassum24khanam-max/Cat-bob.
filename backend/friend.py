@@ -1,8 +1,10 @@
 """
-THE CONNECTOR: copies V3.5's picks into one Alpaca account (the owner's friend, asked for on 30 December 2026). PRACTICE MONEY ONLY.
+THE CONNECTOR: copies V3.5's picks into one Alpaca account (the owner's friend, asked for on 30 December 2026). Practice money, or a little real money.
 
 V3.5 opens a pick -> the same part of the friend's account goes into the same name. V3.5 closes it -> the account sells it again, within seconds.
-Only the practice address of Alpaca stands here. Real money needs a code change, on purpose, and only after the owner says so in plain words.
+Practice is the normal state. Real money (the owner's plain words, 30 December 2026: "Let's do real money", a very small amount) needs three things done by hand: the variable
+FRIEND_REAL_MONEY=yes, the keys of the real account, and START pressed again. With real money never more than REAL_CAP dollars are at work, however big the account is.
+Raising REAL_CAP is a new decision of the owner, never of an AI.
 The keys stand in the Railway variables FRIEND_ALPACA_KEY and FRIEND_ALPACA_SECRET, nowhere else. This file can buy and sell; it has no way to move money out.
 
 Rules: it touches only what it bought itself, never what the friend holds. It never runs after a pick older than FRESH seconds. A bet on a fall needs whole shares and a name that is
@@ -26,12 +28,12 @@ import picker
 import trade_ledger
 from us_calendar import closes_at
 
-URL = 'https://paper-api.alpaca.markets'
+PRACTICE, REAL, REAL_CAP = 'https://paper-api.alpaca.markets', 'https://api.alpaca.markets', 50.0
 VIEW_HASH = '78651aaa6ce55a35c505e9a7718ca56c7eba67700b516e89b012d36a1c194123'
 FILE = os.path.join(trade_ledger.STORAGE_DIR, 'friend.json')
 FRESH, LOSS, LOST_ORDER, TICK = 300, .03, 30, 5
 OVER = {'filled', 'canceled', 'expired', 'rejected', 'done_for_day', 'replaced'}
-S = {'on': False, 'sell_all': False, 'day': '', 'base': 0.0, 'low': 0, 'halt': '', 'equity': 0.0, 'trades': {}, 'done': [], 'last_error': '', 'last_look': 0}
+S = {'on': False, 'real': False, 'sell_all': False, 'day': '', 'base': 0.0, 'low': 0, 'halt': '', 'equity': 0.0, 'trades': {}, 'done': [], 'last_error': '', 'last_look': 0}
 _busy = asyncio.Lock()
 
 
@@ -47,6 +49,17 @@ def right(key) -> bool:
 
 def keys() -> tuple:
     return os.environ.get('FRIEND_ALPACA_KEY', '').strip(), os.environ.get('FRIEND_ALPACA_SECRET', '').strip()
+
+
+def real() -> bool:
+    return os.environ.get('FRIEND_REAL_MONEY', '').strip().lower() == 'yes'
+
+
+def same_money():
+    """Changed between practice and real: off, and nothing is carried over. START has to be pressed again."""
+    if S['real'] != real():
+        S.update(on=False, sell_all=False, real=real(), day='', base=0.0, low=0, halt='', equity=0.0, trades={}, done=[], last_error='', last_look=0)
+        save()
 
 
 def load():
@@ -68,7 +81,7 @@ def save():
 async def ask(method: str, path: str, **more):
     k, s = keys()
     async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.request(method, URL + path, headers={'APCA-API-KEY-ID': k, 'APCA-API-SECRET-KEY': s}, **more)
+        r = await c.request(method, (REAL if S['real'] else PRACTICE) + path, headers={'APCA-API-KEY-ID': k, 'APCA-API-SECRET-KEY': s}, **more)
     if r.status_code >= 400:
         try:
             text = r.json().get('message') or r.text
@@ -156,7 +169,7 @@ async def buy(p, part: float, acct: dict, held: dict):
         return end(p.id, t, 'left out: the account already holds it')
     try:
         a = await ask('GET', f"/v2/assets/{t['symbol']}")
-        money = round(part * float(acct['equity']), 2)
+        money = round(part * (min(float(acct['equity']), REAL_CAP) if S['real'] else float(acct['equity'])), 2)
         whole = math.floor(money / p.entry_price)
         if not a.get('tradable') or t['side'] < 0 and not (a.get('shortable') and a.get('easy_to_borrow') and acct.get('shorting_enabled')):
             return end(p.id, t, 'left out: Alpaca does not offer it' if t['side'] > 0 else 'left out: no bet on a fall possible')
@@ -215,6 +228,7 @@ async def step(engine):
 
 async def loop(engine):
     load()
+    same_money()
     await asyncio.sleep(25)
     while True:
         try:
@@ -233,6 +247,7 @@ def start() -> dict:
         return {'ok': False, 'say': 'Turn the app lock on first, else strangers could press the buttons.'}
     if S['sell_all']:
         return {'ok': False, 'say': 'It is still selling. Try again when that is done.'}
+    same_money()
     S['on'] = True
     save()
     return {'ok': True}
@@ -247,7 +262,7 @@ def stop(sell_all: bool = False) -> dict:
 
 def status() -> dict:
     day = S['day'] == datetime.fromtimestamp(time.time(), picker.N.NY).strftime('%Y-%m-%d')
-    return {'on': S['on'], 'keys': all(keys()), 'practice': True, 'selling': S['sell_all'], 'stopped_today': day and S['halt'] == S['day'], 'equity': S['equity'],
+    return {'on': S['on'], 'keys': all(keys()), 'practice': not S['real'], 'cap': REAL_CAP if S['real'] else None, 'selling': S['sell_all'], 'stopped_today': day and S['halt'] == S['day'], 'equity': S['equity'],
             'today_usd': round(S['equity'] - S['base'], 2) if day else 0, 'last_look': S['last_look'], 'last_error': S['last_error'],
             'open': [{k: t.get(k) for k in ('asset', 'side', 'qty', 'entry', 'state', 't')} for t in S['trades'].values()],
             'done': [{k: t.get(k) for k in ('asset', 'side', 'qty', 'entry', 'exit', 'usd', 'state', 'end')} for t in S['done'][-30:][::-1]]}

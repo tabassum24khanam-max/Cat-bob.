@@ -237,10 +237,11 @@ let secret = '';
 async function loadFriend() {   // only shown when the Alpaca keys are on the server
   const d = await get('/broker/status'); $('friend').hidden = !d.keys; if (!d.keys) return;
   const what = d.selling ? 'selling everything' : d.stopped_today ? 'stopped for today, daily loss limit' : d.on ? 'copies V3.5' : 'stopped';
-  $('friend').innerHTML = `<span style="flex:1 1 220px"><b>Friend's Alpaca, practice money:</b> ${what}. ${d.last_look ? `${money(d.equity)}, holds ${d.open.length}.` : ''} ${esc(d.last_error || '')}</span><button data-friend="${d.on ? 'stop' : 'start'}">${d.on ? 'Stop and sell' : 'Start'}</button>`;
+  $('friend').innerHTML = `<span style="flex:1 1 220px"><b>Friend's Alpaca, ${d.practice ? 'practice money' : `REAL MONEY, at most ${money(d.cap)}`}:</b> ${what}. ${d.last_look ? `${money(d.equity)}, holds ${d.open.length}.` : ''} ${esc(d.last_error || '')}</span><button data-real="${d.practice ? '' : d.cap}" data-friend="${d.on ? 'stop' : 'start'}">${d.on ? 'Stop and sell' : 'Start'}</button>`;
 }
 document.addEventListener('click', async e => {
   const k = e.target.dataset && e.target.dataset.friend; if (!k || k === 'stop' && !confirm("Stop, and sell everything the bot bought in your friend's account?")) return;
+  if (k === 'start' && e.target.dataset.real && !confirm(`Start with REAL MONEY?\n\nAt most $${e.target.dataset.real} of your friend's account is used. It can be lost.`)) return;
   e.target.disabled = true; try { const d = await (await fetch('/broker/' + k, {method:'POST'})).json(); $('msg').textContent = d.ok ? 'Done.' : d.say; } catch (x) { $('msg').textContent = 'That did not work. Press it again.'; } loadFriend();
 });
 async function loadLock() {   // only a device that is in with the secret link sees this
