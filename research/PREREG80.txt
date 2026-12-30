@@ -1,0 +1,16 @@
+ROUND 80 (30 December 2026), written before looking. QUESTION: the friend's small real account can only BUY. Is the UP half of V3.5 good enough alone?
+A: only the UP picks of the live rule ("new"), the same tenth of the money each. B: the same, but against simply owning SPY over the same hours (is there anything left?).
+PASS for A: after costs positive in all four periods (09-13, 14-18, 19-22, 23-26), t of all days above 2, and positive on the unseen days April-December 2026.
+Nothing is tuned. Whatever comes out is told.
+RESULT
+  17 years, a pick after costs:   09-13    14-18    19-22    23-26   | all                              | whole account
+    both sides                   +13.4bp  +23.0bp  +22.9bp  +31.9bp | +21.9bp, 52.2% won, t 6.8, 39,426 | +15.2% a year, worst drop 13%
+    UP only                      +10.6bp  +22.2bp  +19.2bp  +22.7bp | +18.1bp, 51.4% won, t 4.8, 17,819 |  +5.5% a year, worst drop 12%
+    DOWN only                    +15.8bp  +23.7bp  +26.3bp  +39.9bp | +25.1bp, 52.9% won, t 6.1, 21,607 |  +9.9% a year, worst drop 10%
+    UP only minus SPY same hours  +6.1bp  +21.5bp  +18.0bp  +20.4bp
+  never seen, 1 April to 24 December 2026:
+    both       +12.5bp, 50.4% won, t 0.6, account +5.2%, drop 9.0%     October to 24 December: -13.4bp, account -4.2%
+    UP only    +22.2bp, 50.4% won, t 1.0, account +6.1%, drop 5.3%     October to 24 December: -35.4bp, account -3.7%
+    DOWN only   +3.0bp, 50.4% won, t 0.1, account -0.8%, drop 9.0%     October to 24 December:  +8.6bp, account -0.5%
+A: PASSED. All four periods and the unseen days positive, t 4.8. But on the unseen days t is only 1.0: not proven on new prices. The accounts above use the first look at 10:00 and hold to 15:50.
+SMALL ACCOUNT: Alpaca rounds each kind of fee up to a cent a day. Up to 3 cents a day on $50 is about 15% a year, more than UP only earns. With $50 the real account tests the machine, it is not expected to make money.
