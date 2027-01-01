@@ -1,0 +1,12 @@
+ROUNDS 90 TO 99. Written 1 January 2027. The owner asked Claude to do ChatGPT's four jobs too. Every plan and pass mark stands here before its result.
+
+ROUND 90. CHECKING MY OWN HOMEWORK: IS THE COST I ASSUMED THE REAL ONE?
+Everything V3.5 and the day half of Night & Day earn in the tests hangs on one guess: buying and selling together cost 0.04% plus 1 cent a share. Nobody measured it. If the real gap between the buying and the selling price of
+these wild funds is bigger, the test is too kind and some names should never be picked.
+Data: a second public copy of the minute prices of every US stock (the first copy is closed now), 2009 to March 2026. The gap is measured from the trades themselves with the method of Ardia, Guidotti and Kroencke (Journal of
+Financial Economics 2024, "EDGE"), for every name and month, on the minutes from 10:00 to 15:50. Checked first on names whose gap is known (SPY about 0.2bp, TQQQ about 1 to 2bp).
+  90a. The measured cost of the picks of research/data/picks_2009_2026-03.csv.gz (one whole gap for in and out together) against the assumed cost. MISTAKE if it is 2bp or more higher on the average pick of 2019 to March 2026.
+  90b. Bought 1, 2, 3, 5 and 10 minutes after 10:00 instead of at the first price after 10:00. MISTAKE if one minute costs 3bp or more on the average pick of 2015 to March 2026. (Live it buys after 8 to 32 seconds.)
+  90c. Only if 90a shows a difference between names: the line of every day made again with the measured cost (gap of the name in the month BEFORE, never the same month) instead of the guess. TAKEN if the whole account, always paid
+       with the measured gap, gets a better sharpe in 2009-2018 in both halves (2009-13, 2014-18) and then in 2019 - March 2026.
+  90d. The night half: the 40 names of every night paid with the measured gap (half a gap at 15:50, half a gap at the open) against the assumed 0.07%. MISTAKE if it is 2bp or more higher on 2019 - March 2026.
