@@ -57,3 +57,17 @@ ROUND 95 (written before any run). WHY DID OCTOBER TO DECEMBER 2026 GO WRONG, TH
 NAMED as a reason only if all four hold: (a) the picks under it lost money in October - 24 December 2026 and did worse than the rest; (b) on 2009-2018 they were also worse than the rest with a t of 3 or more by day (47 things are looked at, so 2 is not
   enough) and worse in both halves; (c) worse again on 2019 - March 2026; (d) leaving them out makes the whole account better (sharpe) in 2009-13, 2014-18 and 2019 - March 2026. If nothing passes, the honest answer is "no reason known beforehand".
 Also counted, decides nothing: how often since 2009 a stretch of 59 trading days was as bad as this one.
+RESULT 95: no reason that was known beforehand. All 47 things looked at, nothing passes all four marks. 1 October - 24 December: -807bp of the money in the picks in 60 days; 7% of all stretches of 59 days since 2009 were as bad.
+  Where it was lost: on days with high fear (-60bp a day, the other days +87), on UP picks (-35 a pick, DOWN +9), on 2x/3x/upside-down funds (-27). But since 2009 high fear was the BEST weather (+26 against +9 a day in 2009-2018, +42 against +11 in
+  2019-2026), and 2x/3x funds the best names (+23 against +14, +40 against +12). Leaving them out would have thrown away the machine's income to avoid one bad quarter.
+  Nearly passed in 2009-2018, and true again in 2019-2026: days when the brain is less sure than usual (+6 against +26 a day, t -2.8; October - December -37 against +9), quiet names (+7 against +24 a pick, t -2.9), place 4 and 5 of a side (+11
+  against +22, t -3.0, but better than the others in October - December). All three are weaker, not losing: they still earn after costs, so leaving them out takes money away.
+
+ROUND 90, A BETTER METER FOUND ON THE WAY (written before any result with it). The meter of the plan cannot read wild funds: the gap comes out below zero for half of them (the price drifts a little from minute to minute, that hides the gap); a
+second one, which can only read too high, gives 9.6bp for in and out together on 21,642 picks (assumed 7.6). The truth lies between, that decides nothing. But there is an official source: SEC Rule 605. Every firm that fills orders of customers must
+publish each month, for every name and size, what market orders really paid ("effective spread"). Merrill Lynch since September 2007, HRT since 2022, Robinhood and Morgan Stanley (E*Trade) since August 2026: https://public.s3.com/rule605/
+From here on the cost of a name = what market orders of 100 to 4,999 shares paid in that month (all firms together, by shares), in and out together one full effective spread. Same marks as in the plan:
+  90a MISTAKE if the picks of 2019 - March 2026 really cost 2bp or more above the assumed 0.04% + 1 cent.
+  90c the picks made again with the real cost of each name as it was known that day: the files of a month come out at the end of the next one, so always two months old (no file: the old rule). Both old and new picks are then charged what that very
+  month really cost. TAKEN if the sharpe is better in 2009-13 and in 2014-18, and then on 2019 - March 2026 (one look).
+  90d the night half the same way: real cost of its names against the assumed 0.07%.
