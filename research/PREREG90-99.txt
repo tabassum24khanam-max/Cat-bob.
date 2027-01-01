@@ -10,3 +10,13 @@ Financial Economics 2024, "EDGE"), for every name and month, on the minutes from
   90c. Only if 90a shows a difference between names: the line of every day made again with the measured cost (gap of the name in the month BEFORE, never the same month) instead of the guess. TAKEN if the whole account, always paid
        with the measured gap, gets a better sharpe in 2009-2018 in both halves (2009-13, 2014-18) and then in 2019 - March 2026.
   90d. The night half: the 40 names of every night paid with the measured gap (half a gap at 15:50, half a gap at the open) against the assumed 0.07%. MISTAKE if it is 2bp or more higher on 2019 - March 2026.
+
+ROUND 91 (written before any run). THE FORCED REBALANCERS. An idea from outside (Harvey, Mazzoleni, Melone, "The Unintended Consequences of Rebalancing", NBER paper 33554). Big pension and target-date funds must hold a fixed mix, say
+60% stocks and 40% bonds. After stocks ran ahead they have to sell stocks, after a fall they have to buy, when the mix is too far off and at the end of the month. They know that others earn on them and do it anyway: their rules say so. That
+is why somebody keeps paying. Nothing on the dead list, not connected with what V3.5, Night, Dip or Coin do (the Dip bot also buys after falls: the overlap has to be measured).
+Signals exactly as in the paper: a 60/40 mix of SPY and the 7-10 year bond fund drifts every day with both returns. THRESHOLD = how far the stock part is above 60%, the average over mixes that go back to 60/40 when they are 0%, 0.1% ... 2.5% off.
+CALENDAR = the same for a mix that goes back only on the last trading day of the month; used only on the last five trading days of a month. Every evening: bet = average of (-THRESHOLD / 1.5%) and (- the sign of CALENDAR in the last five days, else 0),
+held from this close to the next one. Only the stock half is traded (the owner wants no government bonds), at most 100% of the money each way, 1bp cost on everything that is changed.
+Data: SPY with dividends 1993 - 2026, bonds IEF (from 2002), before that the fund VFITX. Practice 1994-2014. The paper's own data end in March 2023, so April 2023 - December 2026 is a clean exam.
+PASS only if: practice t of 2 or more after costs; 2015 - March 2023 above zero with sharpe 0.3 or more; April 2023 - December 2026 above zero; and the account of all bots together gets a better sharpe (0.10 or more) with one more equal part for it.
+Shown next to it, decides nothing: stocks minus bonds as in the paper (did I build it right?), each signal alone, only the buying side.
