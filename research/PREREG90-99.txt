@@ -89,3 +89,10 @@ RESULT 96a (90d with it): the 40 night names really cost 5.6 - 6.2bp, I had assu
   names that flew). A list three months old does as well, one year old still +0.7bp. BUILD IT.
 RESULT 96b: single stocks by day, real cost: 2009-14 +14.5bp a day (t 10.2), 2015 - March 2026 +4.7bp (t 3.1), but 2019-22 only +3.4, 2023-26 +1.5, unseen months of 2026 -3.4bp; all bots together get worse (sharpe 3.24 -> 2.94). Traded away. DEAD, the old verdict was right.
 RESULT 96c: 2009-2018, 4 times the real cost (1.5 swaps a day) and 2 times (3.9 swaps a day): +1.33bp a day at best against the live rule, t 1.1. Asked was +2bp and t 2. DEAD: even at the real cost there is nothing in changing horses during the day.
+
+ROUND 97 (written before any run). PAID FOR HOLDING THROUGH THE RESULTS NIGHT. Four times a year a company opens its books, mostly after the close or before the open. Many holders do not want that night, they sell before; whoever holds it takes their risk
+and was paid for it for decades (Frazzini, Lamont, "The Earnings Announcement Premium", NBER 13090; a later paper says it has faded in the US). The days are known weeks before, the calendar is free. Our night bot buys at 15:51 and sells at the next open:
+exactly that night. Data: the second of every results filing (SEC, item 2.02) of the 503 companies of today's S&P 500, 2004 - 2026. Today's list only has winners in it, so a results night is always compared with the other nights OF THE SAME COMPANY.
+  97a Is a results night (filing between 16:00 and 9:30) better than the same company's other nights? GO ON only if +15bp or more with t of 3 by day on 2005-2014 and the same sign, over 10bp, in 2005-09 and 2010-14. Then a book: all companies with results
+      tonight, same money each, after the real cost, one look at 2015 - March 2026: PASS if above +10bp a night with t over 2, and all bots together better by 0.10 sharpe.
+  97b The night bot's own 40 names: leave out those with results tonight (big swings, maybe nothing for it). TAKEN if the sharpe is better by 0.10 in 2009-11 and in 2012-14, then better on 2015 - March 2026.
