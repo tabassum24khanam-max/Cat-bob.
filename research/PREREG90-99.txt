@@ -149,3 +149,8 @@ ROUND 103b (written before its run; the second and last try, so the marks are ha
   Then April - 22 December 2026 (unseen): the whole must not be worse than now by more than chance (t of the difference above -2).
   Honest note: I know from round 44 that the worst 20 of all names fell in all 12 years 2015-26 (-10.2bp a night before costs). What I do not know: if that is left in the easy names, and after costs.
   Shown, decides nothing: the same with up to 150% of the money in both sides together (no cash is borrowed for that), and the whole Night & Day account.
+RESULT 102, 2025 (495 day files, 1,576 names a day, facts for 68% of the lines): eight looks, t over 3 was asked, the best is t 2.7: at night names with many calls against few puts do 4.1bp better than foreseen (raw +6.0bp, t 3.3; first half of the year +2.2, second +6.0). Options against shares: t 0.7 by day, 1.0 at night. FAILED, 2026 stays closed.
+  The share of calls at night is a near miss with too little data: OCC shows only the last two years. Worth another look when there are four.
+RESULT 103b, practice years: sharpe 2009-11 2.65 -> 4.45, 2012-14 2.24 -> 3.19. With 3bp worse trades on both versions 2.24 -> 3.36, but 2012-14 1.67 -> 1.55. "Also in the hard test" was asked: FAILED, and it was the last try. The years after 2014 stay closed for it.
+  What it is: a brake, not an engine. The easy names sold short bring +1.3bp a night after everything (t 0.6), 2009 to 2012 a little plus, 2013 and 2014 a little minus. The account would swing half as much but grow slower (2012-14 +25% -> +15% a year at 100% of the money).
+  For later: with much more money than a beginner has, and trades at better prices than market orders, this could be looked at again. Not now.
