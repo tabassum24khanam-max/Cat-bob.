@@ -206,10 +206,12 @@ async def start_tick_stream(assets: List[str]):
     engine = get_tick_engine()
     engine._running = True
 
+    wait = 5
     while engine._running:
         try:
             async with websockets.connect(url) as ws:
                 async for msg in ws:
+                    wait = 5
                     import json
                     data = json.loads(msg)
                     if 'e' in data and data['e'] == 'trade':
@@ -224,7 +226,9 @@ async def start_tick_stream(assets: List[str]):
                                 data.get('T', int(time.time() * 1000)),
                             )
         except Exception:
-            await asyncio.sleep(5)
+            pass
+        await asyncio.sleep(wait)
+        wait = min(wait * 2, 600)              # Binance refuses this server: that was 17,000 new connections a day for nothing
 
 
 async def get_micro_structure_async(asset: str) -> dict:

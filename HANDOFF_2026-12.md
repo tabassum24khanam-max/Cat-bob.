@@ -15,6 +15,7 @@ Read this first. The owner wants short, simple answers and real tests before any
   - `/v2o/bot`: V2 FROZEN
   - `/bot2`: BOT/HYBRID
 - **Railway Volume:** mounted at `/data` (added Dec 9). The DB, bot memory, forensic log, trade ledger and AI-usage log all live there.
+- **What the app needs (measured 1 January 2027, all bots on):** 110 to 140 MB of memory, before that 300 to 400 (Railway bills $10 per GB a month, $5 are in the plan). The old per-asset models (Predict page, V2) are trained after a start and then weekly in a process of their own with the lowest priority (`ml_trainer.py`, about 18 minutes), not inside the app any more: there they made the big reading of 2,776 names take 65 seconds instead of 31, just after every restart. They and pandas, yfinance, sklearn, xgboost are loaded only when somebody asks for a prediction. Keep it that way: no heavy import at the top of a file, no long work inside the app's process.
   - Check health with `GET /storage/status`. After a restart, `boots_seen_by_marker` should go up.
 - **Read-only endpoints (safe to curl):**
   - `/storage/status`

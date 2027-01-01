@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import re
+import sys
 import time
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Request
@@ -1334,6 +1335,17 @@ def build_state_vector(ind: dict) -> list:
 
 
 _ml_cache = {}  # asset -> trained ensemble model artifact
+_training, _trainer = asyncio.Lock(), None
+
+
+async def _train_apart(assets: list):
+    """Trains the old per-asset models (Predict page, V2) in a process of its own with the lowest priority, one after the other: about a minute of
+    work each that does not slow the bots, and its 250 MB are free again afterwards (Railway bills memory by the second). Saved to data/ml_*.pkl.gz."""
+    global _trainer
+    async with _training:
+        _trainer = await asyncio.create_subprocess_exec(sys.executable, 'ml_trainer.py', ','.join(assets), cwd=os.path.dirname(os.path.abspath(__file__)))
+        code = await _trainer.wait()
+    print(f"🎓 ML training of {len(assets)} model(s) ended with code {code}")
 
 
 async def _async_retrain(asset_name: str):
@@ -1341,81 +1353,28 @@ async def _async_retrain(asset_name: str):
     on real 2y history PLUS our accumulated trades (honest, per-asset)."""
     await asyncio.sleep(1)
     try:
-        from ml_trainer import train_asset
-        r = await train_asset(asset_name)
-        if r.get('ok'):
-            _ml_cache[asset_name] = {'available': True, 'cv_accuracy': r.get('cv_accuracy'),
-                                      'n_train': r.get('n_train', 0)}
-            print(f"✓ ML retrained for {asset_name}: {r['n_train']} samples "
-                  f"({r['n_our_data']} ours), {r['cv_accuracy']}% out-of-sample")
+        await _train_apart([asset_name])
     except Exception as e:
         print(f"⚠ retrain {asset_name} failed: {str(e)[:80]}")
 
 
 async def warm_ml_models():
-    """Load per-asset ML models trained on real historical data (ml_trainer).
-    If any are missing or stale (>7 days), retrain them in the background.
-    This replaces the old path that overfit on 15 of the bot's own trades."""
+    """Refreshes missing and old per-asset models in the background. They are read from disk when somebody asks for a prediction, not kept in memory from the start."""
     await asyncio.sleep(2)  # Let DB init complete
-    from ml_engine import _asset_model_path, load_ensemble
-    # Register whatever models already exist on disk so predictions can use them
-    present = []
-    for asset_name in ALL_ASSETS:
-        try:
-            md = load_ensemble(asset_name)
-            if md and md.get('source', '').startswith('yahoo'):
-                _ml_cache[asset_name] = {'available': True, 'cv_accuracy': md.get('cv_accuracy'),
-                                          'n_train': md.get('n_train', 0)}
-                present.append(asset_name)
-        except Exception:
-            continue
-    if present:
-        print(f"✓ ML models loaded for {len(present)} assets (real historical training)")
-    # Retrain any missing/stale models in the background (non-blocking)
     asyncio.create_task(_state_saver())
     asyncio.create_task(_ensure_ml_models_fresh())
 
 
 async def _ensure_ml_models_fresh(max_age_days: float = 7.0):
-    """Train per-asset models that are missing or older than max_age_days.
-    Runs in the background so startup is never blocked by ~13 min of training."""
-    import gzip, pickle
+    """Train per-asset models that are missing or older than max_age_days."""
     from ml_engine import _asset_model_path
-    try:
-        from ml_trainer import train_asset
-    except Exception as e:
-        print(f"⚠ ml_trainer unavailable: {e}")
-        return
-    now = time.time()
-    stale = []
-    for asset_name in ALL_ASSETS:
-        p = _asset_model_path(asset_name)
-        if not p.exists():
-            stale.append(asset_name); continue
+    stale = [a for a in ALL_ASSETS if not _asset_model_path(a).exists() or time.time() - _asset_model_path(a).stat().st_mtime > max_age_days * 86400]
+    if stale:
+        print(f"🎓 Training {len(stale)} ML models on real historical data: {stale}")
         try:
-            with gzip.open(p, 'rb') as f:
-                md = pickle.load(f)
-            if (now - md.get('trained_at', 0)) > max_age_days * 86400:
-                stale.append(asset_name)
-        except Exception:
-            stale.append(asset_name)
-    if not stale:
-        return
-    print(f"🎓 Training {len(stale)} ML models on real historical data: {stale}")
-    for asset_name in stale:
-        try:
-            r = await train_asset(asset_name)
-            if r.get('ok'):
-                _ml_cache[asset_name] = {'available': True, 'cv_accuracy': r.get('cv_accuracy'),
-                                          'n_train': r.get('n_train', 0)}
-                print(f"  ✓ {asset_name}: {r['n_train']} samples, {r['cv_accuracy']}% out-of-sample")
+            await _train_apart(stale)
         except Exception as e:
-            print(f"  ✗ {asset_name}: {str(e)[:80]}")
-        # Yield/breathe between assets so the 30s stop monitor and sentry get
-        # scheduled reliably even when 18 trainings queue up back-to-back on a
-        # small Railway box.
-        await asyncio.sleep(2)
-    print("🎓 ML historical training complete")
+            print(f"⚠ ML training failed: {str(e)[:80]}")
 
 
 def compute_pqs(quant_result: dict, news_result: dict, ml_result: dict,
@@ -2991,7 +2950,9 @@ async def serve_appjs():
 
 
 @app.on_event("shutdown")
-async def _stop_frozen_box():
+async def _stop_children():
+    if _trainer and _trainer.returncode is None:
+        _trainer.kill()
     await frozen_box.stop()
 
 

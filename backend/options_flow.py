@@ -1,11 +1,8 @@
 """ULTRAMAX Options Flow — Free delayed options data via yfinance"""
 import asyncio
+import importlib.util
 
-try:
-    import yfinance as yf
-    HAS_YFINANCE = True
-except ImportError:
-    HAS_YFINANCE = False
+HAS_YFINANCE = importlib.util.find_spec('yfinance') is not None      # loaded when it is needed: with pandas it takes 60 MB
 
 from config import ASSETS, BINANCE_SYMBOLS
 
@@ -18,6 +15,7 @@ def _fetch_options(symbol: str) -> dict:
     Must be run in an executor since yfinance is blocking.
     """
     try:
+        import yfinance as yf
         ticker = yf.Ticker(symbol)
         expiry_dates = ticker.options
         if not expiry_dates:

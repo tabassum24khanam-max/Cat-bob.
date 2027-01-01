@@ -3,17 +3,14 @@ ULTRAMAX Data Fetcher — Consolidated data fetching from all sources
 Binance, Yahoo, Worker proxy, FRED, CoinGecko
 """
 import asyncio
+import importlib.util
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import httpx
 from config import BINANCE_SYMBOLS, YAHOO_SYMBOLS, WORKER_URL, FRED_API_KEY, is_configured
 
-# yfinance for direct Yahoo fallback (no worker needed)
-try:
-    import yfinance as yf
-    HAS_YFINANCE = True
-except ImportError:
-    HAS_YFINANCE = False
+# yfinance for direct Yahoo fallback (no worker needed). Loaded when it is needed: with pandas it takes 60 MB
+HAS_YFINANCE = importlib.util.find_spec('yfinance') is not None
 
 
 async def fetch_binance_candles(symbol: str, interval: str = '1h', limit: int = 300,
@@ -207,6 +204,7 @@ async def fetch_macro(worker_url: str = None) -> dict:
 
 def _fetch_macro_yfinance() -> dict:
     """Sync helper to fetch VIX/DXY/10Y from yfinance."""
+    import yfinance as yf
     result = {}
     tickers = {'^VIX': 'vix', 'DX-Y.NYB': 'dxy', '^TNX': 'ten_year_yield'}
     for sym, key in tickers.items():
@@ -388,5 +386,6 @@ async def fetch_current_price(asset: str, worker_url: str = None) -> dict:
 
 def _get_yfinance_price(symbol: str) -> float:
     """Sync helper to get latest price from yfinance."""
+    import yfinance as yf
     t = yf.Ticker(symbol)
     return t.fast_info.last_price
