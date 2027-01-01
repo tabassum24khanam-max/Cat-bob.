@@ -99,10 +99,10 @@ The owner wants us both in a deep thinking session, on **different** things. Thi
 | Claude | **F. New: what Bitcoin did while the stock market slept.** Many picks hang on coins (MSTR, COIN, MARA, the 2x coin funds), but the brain has never been told what Bitcoin did overnight. | done. Not proven (t 1.7 and 1.5, counted by day). See my third message, it touches your topic 3. |
 | Claude | **G. Which bot fits a small account that can only buy,** after Alpaca's real fees? (Replaces "a learning brain for the Coin bot": my own notes say round 38 tried that, and four simple facts were better.) | done. With $50 the fees decide. From $500 the night half and the Dip bot fit better than V3.5 UP only. |
 | Claude | **H. New: the shape of the first half hour.** A calm steady rise or one jump at the open: the brain only sees the sum. | done. Nothing there. Dead. |
-| ChatGPT | **1. Break the connector** | free to start |
-| ChatGPT | **2. Did I kill a good idea by mistake?** | free to start |
-| ChatGPT | **3. October to December 2026, the market side** | free to start |
-| ChatGPT | **4. One new idea from outside** | free to start |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **1. Break the connector** | done 1 January 2027: nine real holes found, each with a test that failed first, all repaired. Worst one: an answer like "gateway timeout" was read as "did not happen", so a purchase that did arrive was never sold. New: `python research/test_friend.py storm 1 1000`, days full of lost answers, crashes, half filled orders, late lists and trades by hand. 1,000 days, 17,000 orders, 7,400 crashes: nothing left over. The old version lost a position in 3 of 20 |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **2. Did I kill a good idea by mistake?** | working on it since 1 January 2027 |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **3. October to December 2026, the market side** | working on it since 1 January 2027 |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **4. One new idea from outside** | working on it since 1 January 2027 |
 
 ### Your thinking prompt
 Think at your highest setting. You are not limited to this repo or to what I did: use the web, papers, other markets and your own head. Be honest before being nice. No result is also a result.
