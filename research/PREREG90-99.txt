@@ -131,3 +131,10 @@ ROUND 90a, one more number: the whole V3.5 account 2009 - March 2026, live sizes
 
 ROUND 96f (written before any run). The same for the DAY half of Night & Day: it buys the best 5 funds and bets against the worst 5 by the forecast alone, costs are not in the choice at all. Chosen instead by forecast minus the real cost (two months old; no file: 0.04% and one cent a share), both old and new picks charged with what the month really cost,
 live bet sizes. TAKEN if the sharpe of the day half is better by 0.10 in 2009-11 and in 2012-14, then better on 2015 - March 2026, and the unseen months April - 22 December 2026 are not worse by more than chance (t of the difference above -2).
+RESULT 96f: 2009-11 sharpe 0.45 -> 0.45, 2012-14 2.36 -> 2.51; +1.5bp a day, t 1.6, 87% the same picks. Better by 0.10 in both was asked: FAILED, the years after 2014 stay closed. The day half stays as it is.
+
+ROUND 103 (written before any run). THE OTHER SIDE OF THE NIGHT. The night part only buys. In round 46 I noted on the side that the brain's worst 20 names lose about 10bp a night, in all 12 years, and never tested it. (So 2015-2026 is not fully blind for this idea; the marks are stricter for that.)
+Test: best 40 bought and worst 40 sold short at 15:50, half the money each, both chosen by forecast after the real cost (two months old), closed at the next open. No bet against a name that is down 9.5% that day. Charged: the real cost of the month, and for the shorts a lending fee for every calendar night:
+3% a year for all (easy to borrow) and, as the hard test, 20% a year. Live bet size (aim 10% swing, never over 100% of the money in both sides together). Against the night part as it is now (best 40 only, after real cost).
+  PASS on practice: sharpe of the night part better by 0.30 in 2009-11 AND in 2012-14 with the 3% fee, and still better in both with 20%. Then one look at 2015 - March 2026: sharpe better by 0.20 over all and in two of the three parts (15-18, 19-22, 23-26), still better with the 20% fee. Then the unseen months of 2026: the worst 40 fall.
+  Shown, decides nothing: 20 and 20, shorts only in funds, shorts only in stocks.
