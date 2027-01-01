@@ -71,3 +71,16 @@ From here on the cost of a name = what market orders of 100 to 4,999 shares paid
   90c the picks made again with the real cost of each name as it was known that day: the files of a month come out at the end of the next one, so always two months old (no file: the old rule). Both old and new picks are then charged what that very
   month really cost. TAKEN if the sharpe is better in 2009-13 and in 2014-18, and then on 2019 - March 2026 (one look).
   90d the night half the same way: real cost of its names against the assumed 0.07%.
+RESULT 90a (real paid costs, 38,414 of 39,426 picks have a file): NO MISTAKE ON THE DANGEROUS SIDE, the opposite. In and out together the picks really cost 3.8bp, I had assumed 7.3bp (2009-2018: 3.4 against 7.2; 2019 - March 2026: 4.3 against 7.6).
+  Every pick is worth about 3.5bp more than my reports said: +26.2 instead of +22.6bp. But single names are far off: MSTR 12bp (assumed 4), GME 15 (6), UPST 9 (6), new funds on one stock 15 (6); cheap busy names much better: TSLL 4 (12), SNAP 2 (10).
+RESULT 90b (35,525 picks with minute prices): NO MISTAKE. Bought one minute later: -1.1bp on 2015 - March 2026 (mark was -3), ten minutes later +0.6bp; in 2009-2014 -2.9 and -5.6. Sold five minutes later: +1.7bp. The profit is not in the first second.
+RESULT 90c (picks chosen with the real cost of each name, two months old): 2009-13 sharpe 1.35 -> 1.36, 2014-18 2.23 -> 2.25, then 2019 - March 2026 2.04 -> 1.87. NOT TAKEN. The rough old rule leaves out weak picks that the exact one lets in (the added ones
+  earned +6.9 and +0.7bp, the ones that left +8.4 and +10.9).
+
+ROUND 96 (written before any run). WHAT DID THE WRONG COST KILL? With half the cost three old verdicts deserve one fair second look. Everything charged with what the month really cost (no file: the old rule).
+  96a NIGHT, 90d included: what do its 40 names really cost against the assumed 7bp? And: the best 40 by forecast minus the real cost known then, instead of the forecast alone. TAKEN if the sharpe of the nights is better by 0.10 or more in 2009-11 and in
+      2012-14, and then better on 2015 - March 2026 (one look).
+  96b SINGLE STOCKS BY DAY (section 26: +1.0bp, dead): the best 20 and the worst 20 stocks, no funds, over $50 million a day, by forecast minus real cost. TAKEN as one more part only if t is 3 or more in 2009-14 and in 2015 - March 2026, the unseen months
+      April - December 2026 are above zero, and all bots together get a better sharpe (0.10 or more).
+  96c SWAPPING A PICK DURING THE DAY (round 59, live rule: a new one must promise 4 times the assumed cost more). Now 4 times and 2 times the real cost. TAKEN if the day gets 2bp better at full money with a t of the difference over 2 on 2009-2018, and again
+      on 2019 - March 2026.
