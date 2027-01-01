@@ -3,7 +3,8 @@ NIGHT & DAY BOT. No AI, $0 to run. Paper money only.
 
 The same money works twice a day:
   night   ten minutes before the US close it puts about 1,800 stocks and funds in a line and buys the best 40, the same amount of
-          each. All of them are sold at the next official open.
+          each. Best = the forecast minus what buying and selling this name really costs (night_cost.json, made from the official
+          monthly files by research/night_cost.py, new every three months). All of them are sold at the next official open.
   day     at 10:00 it puts them in a line again, but takes only funds: it buys the best 5 and bets against the worst 5. All are
           closed at 15:50, just before the night part buys.
 
@@ -56,6 +57,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(trade_ledger.STORAGE_DIR, 'night_state.json')
 NAMES = json.load(open(os.path.join(_HERE, 'night_names.json')))
 MODEL = dict(np.load(os.path.join(_HERE, 'night_model.npz')))
+REAL = json.load(open(os.path.join(_HERE, 'night_cost.json')))['bp']                     # {name: what its market orders really paid, in and out together, in hundredths of a percent}
 
 NIGHT_RANKS = ['n5', 'n20', 'n60', 'n120', 'd5', 'd20', 'd60', 'g5', 'g20', 'g60', 'g250', 'sw', 'sn', 'vr', 'hh', 'z', 'px', 'la', 'ln', 'tod', 'lh']
 NIGHT_RAW = ['sw', 'sn', 'n60', 'tod', 'ln', 'wd']
@@ -224,9 +226,14 @@ def line_up(book: dict, now: dict, weekday: int, morning: bool) -> tuple:
     return sorted(zip(F, score.tolist()), key=lambda p: -p[1]), F
 
 
+def real_cost(a: str, price: float) -> float:
+    """Only for choosing. What the account is charged is cost() below, a little more than this on average."""
+    return REAL[a] / 1e4 if a in REAL else .0003 + SHARE / price
+
+
 def pick_night(book: dict, now: dict, weekday: int) -> dict:
     line, _ = line_up(book, now, weekday, False)
-    best = [a for a, _ in line[:NIGHT_N]]
+    best = [a for a, _ in sorted(line, key=lambda p: real_cost(p[0], now[p[0]]) - p[1])[:NIGHT_N]]
     return {'names': len(line), 'up': best, 'down': [], 'swing': together(best, [1] * len(best), 'night', book)}
 
 

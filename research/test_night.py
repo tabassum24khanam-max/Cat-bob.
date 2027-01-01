@@ -156,6 +156,15 @@ async def once(names, days=400):
     n.append(len(names)); return await (stale if len(n) == 1 else right)(names, days)
 B.charts = once; x = asyncio.run(B._read_names(d1)); check('the morning reading asks once more for names with an old open', n == [420, 13] and all(x[a]['o'][-1] == O[CAL.index(d1), N.index(a)] for a in N), n); B.charts = right
 
+# ── the 40 are chosen after what buying and selling each name really costs ──
+J = json.load(open(os.path.join(HERE, '..', 'backend', 'night_cost.json'))); real, names = B.REAL, json.load(open(os.path.join(HERE, '..', 'backend', 'night_names.json')))
+check('the cost list: nearly all our names, every number between 0.01% and 2%', real == J['bp'] and len(J['month']) == 7 and sum(a in real for a in names) > .95 * len(names) and all(1 <= x <= 200 for x in real.values()), (J['month'], sum(a in real for a in names)))
+fresh(); CLOCK['t'] = ny(d0, '15:50', 4); book, now = asyncio.run(charts(N)), asyncio.run(quotes(N, d0)); line = [a for a, _ in B.line_up(book, now, 1, False)[0]]
+B.REAL = {a: 3.0 for a in N}; up = B.pick_night(book, now, 1)['up']; check('everything costs the same: simply the best 40 by forecast', up == line[:40])
+B.REAL = {**B.REAL, line[0]: 200.0, line[7]: 200.0}; up = B.pick_night(book, now, 1)['up']; check('two names that cost 2%: left out, the next two come in', up == [a for a in line if a not in (line[0], line[7])][:40])
+B.REAL = {}; check('a name that is not in the list: 0.03% and one cent a share', abs(B.real_cost('NEW', 20.0) - .0008) < 1e-12)
+B.REAL = real; check('what the account is charged stays as careful as it was', B.cost('night', 20.0) == .0007)
+
 # ── one Yahoo answer ──
 t0 = int(ny('2026-10-02', '09:30')); t1 = int(ny('2026-10-05', '09:30')); y = {'meta': {'instrumentType': 'ETF', 'regularMarketPrice': 11.5}, 'timestamp': [t0, t1, t1 + 3600], 'events': {'splits': {'1': {'date': t1, 'numerator': 1, 'denominator': 10}}},
      'indicators': {'quote': [{'open': [9, 10, 11], 'high': [10, 12, 11.6], 'low': [8, 9.5, 11], 'close': [9.5, 11, 11.5], 'volume': [100, None, 900]}]}}
