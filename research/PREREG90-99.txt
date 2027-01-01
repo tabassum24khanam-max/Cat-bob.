@@ -73,7 +73,7 @@ From here on the cost of a name = what market orders of 100 to 4,999 shares paid
   90d the night half the same way: real cost of its names against the assumed 0.07%.
 RESULT 90a (real paid costs, 38,414 of 39,426 picks have a file): NO MISTAKE ON THE DANGEROUS SIDE, the opposite. In and out together the picks really cost 3.8bp, I had assumed 7.3bp (2009-2018: 3.4 against 7.2; 2019 - March 2026: 4.3 against 7.6).
   Every pick is worth about 3.5bp more than my reports said: +26.2 instead of +22.6bp. But single names are far off: MSTR 12bp (assumed 4), GME 15 (6), UPST 9 (6), new funds on one stock 15 (6); cheap busy names much better: TSLL 4 (12), SNAP 2 (10).
-RESULT 90b (35,525 picks with minute prices): NO MISTAKE. Bought one minute later: -1.1bp on 2015 - March 2026 (mark was -3), ten minutes later +0.6bp; in 2009-2014 -2.9 and -5.6. Sold five minutes later: +1.7bp. The profit is not in the first second.
+RESULT 90b (all 39,426 picks with minute prices): NO MISTAKE. Bought one minute later: -1.4bp on 2015 - March 2026 (mark was -3), ten minutes later -0.7bp; in 2009-2014 -2.9 and -5.6. Sold five minutes later: +1.4bp. The profit is not in the first second.
 RESULT 90c (picks chosen with the real cost of each name, two months old): 2009-13 sharpe 1.35 -> 1.36, 2014-18 2.23 -> 2.25, then 2019 - March 2026 2.04 -> 1.87. NOT TAKEN. The rough old rule leaves out weak picks that the exact one lets in (the added ones
   earned +6.9 and +0.7bp, the ones that left +8.4 and +10.9).
 
@@ -84,3 +84,8 @@ ROUND 96 (written before any run). WHAT DID THE WRONG COST KILL? With half the c
       April - December 2026 are above zero, and all bots together get a better sharpe (0.10 or more).
   96c SWAPPING A PICK DURING THE DAY (round 59, live rule: a new one must promise 4 times the assumed cost more). Now 4 times and 2 times the real cost. TAKEN if the day gets 2bp better at full money with a t of the difference over 2 on 2009-2018, and again
       on 2019 - March 2026.
+RESULT 96a (90d with it): the 40 night names really cost 5.6 - 6.2bp, I had assumed 7bp: no mistake. Chosen by forecast minus their real cost (two months old): 2009-11 sharpe 2.47 -> 2.58, 2012-14 2.18 -> 2.31, then 2015 - March 2026 1.44 -> 1.68, +14.0 -> +16.2bp
+  a night (t of the difference 4.8, better in 11 of 12 years, 84% the same names). The names that leave cost 15bp, the ones that come in 3bp. PASSED. Unseen April - 22 December 2026: +15.9 against +18.4bp (t of the difference -0.8, two or three memory-chip
+  names that flew). A list three months old does as well, one year old still +0.7bp. BUILD IT.
+RESULT 96b: single stocks by day, real cost: 2009-14 +14.5bp a day (t 10.2), 2015 - March 2026 +4.7bp (t 3.1), but 2019-22 only +3.4, 2023-26 +1.5, unseen months of 2026 -3.4bp; all bots together get worse (sharpe 3.24 -> 2.94). Traded away. DEAD, the old verdict was right.
+RESULT 96c: 2009-2018, 4 times the real cost (1.5 swaps a day) and 2 times (3.9 swaps a day): +1.33bp a day at best against the live rule, t 1.1. Asked was +2bp and t 2. DEAD: even at the real cost there is nothing in changing horses during the day.
