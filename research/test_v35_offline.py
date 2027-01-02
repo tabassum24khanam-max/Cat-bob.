@@ -64,6 +64,15 @@ async def cycle(version=3, size=10000, force=True, have=()):
     return {p.asset: (p.direction, round(p.size, 2)) for p in e.positions.values() if p.status == 'open'}
 
 
+async def v2_cycle(mode):
+    async def quick(*_):
+        if main._autotrader_v2['status'] == 'sleeping': main._autotrader_v2['enabled'] = False
+        await _sleep(0)
+    main._autotrader_v2.update(enabled=True, assets=['BTC'], engine_mode=mode, status='stopped', trade_size=1000); main._autotrader_v2['_run_generation'] += 1; asyncio.sleep = quick
+    try: await asyncio.wait_for(main._autotrader_v2_loop(), 60)
+    finally: asyncio.sleep = _sleep
+
+
 async def go():
     await main.init_db()
     bad = 0
@@ -103,5 +112,15 @@ async def go():
     c = main.build_risk_evidence('BTC', {}, {}, {}, {'value': 10}, {}, {}, True); ok('but it is for coins', any('Fear&Greed 10' in x for x in c), c)
     r = await main.predict(main.PredictRequest(asset='BTC', horizon=4, api_key='x' * 20, ds_key='x' * 20, pipeline_version=3))
     ok('the answer of a single prediction can be sent', json.loads(json.dumps(r['mtf'])) == {f'{k}_{s}': s == 'bull' for k in ('daily', 'h4', 'h1') for s in ('bull', 'bear')}, r['mtf'])
+    import smart_money_intel, threading, types; seen, beside, model = {}, lambda: threading.current_thread() is not threading.main_thread(), main.predict_ensemble
+    class Ticker:
+        options = ()
+        def __init__(self, *_): seen['options'] = beside()
+    sys.modules['yfinance'] = types.SimpleNamespace(Ticker=Ticker); await smart_money_intel._fetch_options_flow('NVDA')
+    for who in ('predict', 'bot', 'hybrid'):
+        def watched(*a, **k): seen[who] = beside(); return model(*a, **k)
+        main.predict_ensemble = watched
+        await (main.predict(main.PredictRequest(asset='BTC', horizon=4, api_key='x' * 20, ds_key='x' * 20, pipeline_version=3)) if who == 'predict' else v2_cycle(who))
+    ok('old models (7 seconds the first time) and the options of Yahoo load beside the app, the bots do not wait', seen == dict.fromkeys(('options', 'predict', 'bot', 'hybrid'), True), seen)
     sys.exit(bad)
 asyncio.run(go())

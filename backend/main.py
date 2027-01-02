@@ -461,7 +461,7 @@ async def _autotrader_v2_loop():
                         cycle_summary.append(f"{asset_name}: insufficient data")
                         continue
                     price = ind.get('cur', 0)
-                    direction, confidence = _v2_bot_decision(ind, asset_name)
+                    direction, confidence = await asyncio.to_thread(_v2_bot_decision, ind, asset_name)   # beside the app: the first use loads the model for seconds
                     if direction is None:
                         cycle_summary.append(f"{asset_name}: no ML model / no conviction — flat")
                         print(f"  V2-BOT {asset_name}: SKIP — no model or score too close to 50")
@@ -490,7 +490,7 @@ async def _autotrader_v2_loop():
                     interval_min = _autotrader_v2.get('interval_minutes', 30)
                     bot_horizon = max(1, round(interval_min * 1.5 / 60))
                     mc = monte_carlo(ind['cur'], ind['atr'], bot_horizon, is_crypto_asset)
-                    ml_result = predict_ensemble(ind, asset=asset_name)
+                    ml_result = await asyncio.to_thread(predict_ensemble, ind, asset=asset_name)
                     asset_type = ('crypto' if is_crypto_asset else
                                   'macro' if asset_name in ['GC=F', 'CL=F', 'SI=F'] else 'stock')
                     try:
@@ -3338,7 +3338,7 @@ async def _run_prediction(req, worker, start_time, logs, slog):
             slog(f"✓ 1H: {'BULL' if mtf_data['h1_bull'] else 'BEAR' if mtf_data['h1_bear'] else 'NEUTRAL'} RSI={h1_ind['rsi14']:.1f}")
 
     # ── ML Ensemble (per-asset, trained on real 2y history by ml_trainer) ──
-    ml_result = predict_ensemble(ind, asset=req.asset)
+    ml_result = await asyncio.to_thread(predict_ensemble, ind, asset=req.asset)   # beside the app: the first use loads the model for seconds
     if ml_result.get('available'):
         cv = ml_result.get('cv_accuracy')
         cv_txt = f"{cv}% real out-of-sample" if cv is not None else "accuracy n/a"

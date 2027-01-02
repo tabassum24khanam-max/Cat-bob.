@@ -350,7 +350,7 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
       87 A small account that can only buy, after Alpaca's fees (3 cents on every day with a sale), 2021 - March 2026: with $500 the night half +15%, the Dip bot +15%, V3.5's UP picks +4% a year. With $50: +1%, +9%, -10%.
         The American day-trading rule ($25,000) is gone since 4 June 2026, at Alpaca too.
 
-38. THINKING SESSION OF 1 JANUARY 2027 (rounds 90 to 102, plans written first, all numbers in research/PREREG90-99.txt). Also ChatGPT's four topics, which had not been started.
+38. THINKING SESSION OF 1 JANUARY 2027 (rounds 90 to 104, plans written first, all numbers in research/PREREG90-99.txt). Also ChatGPT's four topics, which had not been started.
     TAKEN:
       96a The night part buys the best 40 by forecast MINUS WHAT THE NAME REALLY COSTS. Every market maker must publish what its customers' market orders really paid (SEC Rule 605, by name and month). The bot used one flat cost for all names.
         2009-11 sharpe 2.47 -> 2.58, 2012-14 2.18 -> 2.31, 2015 - March 2026 1.44 -> 1.68 (+14.0 -> +16.2bp a night, t 4.8, better in 11 of 12 years). Whole Night & Day account 2015 - March 2026 +34% -> +37% a year, worst drop 20% -> 17%.
@@ -369,3 +369,9 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
       93 new money in 2x and 3x funds: real in step 1 (t -3 to -4.5), no better picks. 94 the average first half hour of the last 60 days: +1.5bp a pick over three seeds, asked was +2. A near miss, to be looked at when the brain learns again (January 2028).
       97 holding through the night of a company's results: +9.5bp, t 1.2, too wild to tell from luck. 98 the January bounce of last year's losers: not there in names this liquid (23 Januaries, -0.5% against the average stock).
       99 who trades a name (share of small orders, crowd, served better than the quote): strong by itself (t -8 at night), but the brain knows it already from the prices.
+      96f the real cost in the choice of the DAY half too: +1.5bp a day, t 1.6, nothing in 2009-11. The day half stays.
+      102 customers' option volume of the day before (OCC, two years): nothing by day. At night names with many calls against few puts do 4bp better than foreseen, t 2.7 in one year: too little data, look again when there are four years.
+      103 the night part also selling the worst 40 short: a brake, not an engine. Sharpe 2.2 -> 3.2 and 2.7 -> 4.5 in practice, but the short side itself brings +1.3bp a night after costs (t 0.6), the account would grow slower, and with slightly worse trades the gain is gone.
+      104 more money in the night after a bad day (the "overnight drift" of the New York Fed): for our 40 names the day before says nothing about the night.
+    NOT TESTED, THE DATA IS MISSING:
+      101 how many people look up the company on Wikipedia (1,500 pages, the site gives this machine one a minute). Planned coin releases (the calendars cost about $300 a month).
