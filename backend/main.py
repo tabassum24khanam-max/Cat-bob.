@@ -1167,6 +1167,7 @@ async def startup():
     asyncio.create_task(votes.loop(fetch_current_price))
     asyncio.create_task(_resolve_outcomes_loop())
     asyncio.create_task(_event_sentry_loop())
+    asyncio.create_task(_stay_awake())
     # Crash-proof memory: restore the previous run and auto-resume if it was live
     resume_v3, resume_v2 = load_bot_state()
     if resume_v3:
@@ -5487,7 +5488,7 @@ class AiModeRequest(BaseModel):
 async def frozen_start():
     """Turn the V2 FROZEN box on (it is off by default to save Railway money)."""
     ok = await frozen_box.ensure_running()
-    return {"ok": ok, "running": frozen_box.alive()}
+    return {"ok": ok, "running": frozen_box.alive(), "why": frozen_box.why_not()}
 
 
 @app.post("/frozen/stop")
@@ -5500,7 +5501,7 @@ async def frozen_stop():
 
 @app.get("/frozen/status")
 async def frozen_status():
-    return {"enabled": frozen_box.ENABLED, "running": frozen_box.alive(), "wanted": frozen_box.wanted()}
+    return {"enabled": frozen_box.ENABLED, "running": frozen_box.alive(), "wanted": frozen_box.wanted(), "why": frozen_box.why_not()}
 
 
 async def _v2_box_stop_loops() -> dict:
@@ -5679,6 +5680,7 @@ async def storage_status():
         'bot_state_saved_at': _state_save_info.get('ok_at') or None,
         'bot_state_last_error': _state_save_info.get('last_error') or None,
     })
+    _out['server_mb'] = frozen_box.server_mb()
     gone = _out['missing_keys'] = missing_keys()
     need, spare = [k for k in gone if k != 'OPENAI_API_KEY'], 'OPENAI_API_KEY' in gone
     if need:
@@ -5754,6 +5756,28 @@ async def _take_snapshot(reason: str = 'hourly') -> dict:
         snap['ai_spend_today'] = {'error': str(e)[:120]}
     snapshots.save(snap)
     return snap
+
+
+def _at_work() -> bool:
+    """A bot is on, a trade is open somewhere, or AUTO waits for the market: the server must not fall asleep."""
+    bots = [b.S for b in (night_bot, dip_bot, coin_bot, carry_bot, claude_bot)]
+    return bool(auto.S['on'] or friend.S['on'] or friend.S['trades'] or _autotrader['enabled'] or _autotrader_v2['enabled'] or frozen_box.alive()
+                or any(s['enabled'] or s.get('positions') for s in bots) or night_bot.S['night'] or night_bot.S['day'] or dip_bot.S['park']
+                or any(p.status == 'open' for e in (get_trading_engine(), get_v2_engine()) for p in e.positions.values()))
+
+
+async def _stay_awake(pause: float = 200):
+    """Railway's free plan puts a server to sleep after five minutes without outgoing traffic, and nothing wakes it at the opening bell. A bot that keeps
+    sending stays awake, its page says so. So while there is work, the app asks an exchange for the time now and then. All off: it may sleep, that is free."""
+    import httpx
+    while True:
+        await asyncio.sleep(pause)
+        try:
+            if _at_work():
+                async with httpx.AsyncClient(timeout=10) as c:
+                    await c.get('https://www.okx.com/api/v5/public/time')
+        except Exception:
+            pass
 
 
 async def _snapshot_loop():

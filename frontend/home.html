@@ -217,7 +217,8 @@ async function loadV2() {
   let last = {}; try { last = await get('/v2/last'); } catch (e) {}
   const lp = last.position_health || [];
   card('v2', 'V2 (original)', false, last.saved_at ? money((last.heartbeat || {}).equity) : 'Off', ['The old bot, untouched. Costs AI credit.', last.saved_at ? `When it was stopped (${new Date(last.saved_at * 1000).toLocaleString()}): ` + opens(lp.map(h => ({a:h.asset, d:h.direction, p:h.unrealized_pnl_pct}))) : '']);
-  $('v2').insertAdjacentHTML('beforeend', (last.saved_at ? cashNow(last).replace('If you cash out now', 'If cashed out at that moment') : '') + sw('v2', false));
+  const why = (await get('/frozen/status').catch(() => ({}))).why;
+  $('v2').insertAdjacentHTML('beforeend', (last.saved_at ? cashNow(last).replace('If you cash out now', 'If cashed out at that moment') : '') + (why ? `<div class="note">${esc(why)}</div>` : sw('v2', false)));
 }
 async function loadClaude() {
   const d = await get('/claude/status'), at = t => new Date(t * 1000).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}); on.claude = d.enabled;
