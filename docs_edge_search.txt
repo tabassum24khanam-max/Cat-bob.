@@ -349,3 +349,29 @@ Sections 10 to 19 are from 22 December 2026. Plans written beforehand and full r
         V3.5 alone: 62%, 73%, 77%. The bots do not move together, that is the whole secret. Unseen April - November 2026: +6%, 6 of 8 months up. Old prices are kinder than real life.
       87 A small account that can only buy, after Alpaca's fees (3 cents on every day with a sale), 2021 - March 2026: with $500 the night half +15%, the Dip bot +15%, V3.5's UP picks +4% a year. With $50: +1%, +9%, -10%.
         The American day-trading rule ($25,000) is gone since 4 June 2026, at Alpaca too.
+
+38. THINKING SESSION OF 1 JANUARY 2027 (rounds 90 to 104, plans written first, all numbers in research/PREREG90-99.txt). Also ChatGPT's four topics, which had not been started.
+    TAKEN:
+      96a The night part buys the best 40 by forecast MINUS WHAT THE NAME REALLY COSTS. Every market maker must publish what its customers' market orders really paid (SEC Rule 605, by name and month). The bot used one flat cost for all names.
+        2009-11 sharpe 2.47 -> 2.58, 2012-14 2.18 -> 2.31, 2015 - March 2026 1.44 -> 1.68 (+14.0 -> +16.2bp a night, t 4.8, better in 11 of 12 years). Whole Night & Day account 2015 - March 2026 +34% -> +37% a year, worst drop 20% -> 17%.
+        Unseen April - 22 December 2026, night part: +4.7% -> +5.0%. 4 of 5 names stay the same: the ones that leave cost 0.15%, the ones that come in 0.03%. All bots together +27.3% -> +28.2% a year, sharpe 3.28 -> 3.38.
+        backend/night_cost.json, made new by research/night_cost.py (20 seconds). Every three months is enough; a list one year old has lost most of the gain.
+      The connector (backend/friend.py): nine holes found and repaired, see communications.md.
+    MY OWN HOMEWORK, CHECKED (round 90: could an old result be a mistake?):
+      Costs: I assumed 7.3bp for a V3.5 pick in and out, customers really paid 3.8bp. So the picks are worth about 3.5bp MORE than every table here says. Single names are far off: MSTR, GME, UPST and new one-stock funds cost more, TSLL and SNAP less.
+        The whole V3.5 account over the 17 years with the real costs: +21.4% a year instead of +17.2%, worst drop 11% instead of 13%. Nothing new is earned, the old number was too strict.
+      The paper results in the app are charged the assumed cost: a little too careful, left so.
+      The first second: bought a minute later -1.4bp, ten minutes later -0.7bp a pick, sold five minutes later +1.4bp (39,426 picks, 2015 - March 2026). The profit does not hang on a perfect fill.
+      V3.5 choosing by the real cost: better in practice, worse on 2019 - March 2026 (sharpe 2.04 -> 1.87). Not taken. Single stocks by day at the real cost (96b): good until 2018, traded away since. Swapping during the day at the real cost (96c): nothing. 20 to 120 names at night (96d): 40 stays.
+    WHY OCTOBER TO DECEMBER 2026 WENT WRONG (round 95): 47 conditions known before 10:00 looked at, none explains it. What lost (wild days, UP picks, 2x and 3x funds) is exactly what earned most in the 17 years before. 7% of all stretches of 59 days were as bad. No switch is built on it.
+    KILLED:
+      91 front-running the big funds that must rebalance (NBER 33554): paid until 2023, the clean years after the paper +1.3% a year. 92 what small investors sell short (FINRA's daily files): nothing the brain does not know.
+      93 new money in 2x and 3x funds: real in step 1 (t -3 to -4.5), no better picks. 94 the average first half hour of the last 60 days: +1.5bp a pick over three seeds, asked was +2. A near miss, to be looked at when the brain learns again (January 2028).
+      97 holding through the night of a company's results: +9.5bp, t 1.2, too wild to tell from luck. 98 the January bounce of last year's losers: not there in names this liquid (23 Januaries, -0.5% against the average stock).
+      99 who trades a name (share of small orders, crowd, served better than the quote): strong by itself (t -8 at night), but the brain knows it already from the prices.
+      96f the real cost in the choice of the DAY half too: +1.5bp a day, t 1.6, nothing in 2009-11. The day half stays.
+      102 customers' option volume of the day before (OCC, two years): nothing by day. At night names with many calls against few puts do 4bp better than foreseen, t 2.7 in one year: too little data, look again when there are four years.
+      103 the night part also selling the worst 40 short: a brake, not an engine. Sharpe 2.2 -> 3.2 and 2.7 -> 4.5 in practice, but the short side itself brings +1.3bp a night after costs (t 0.6), the account would grow slower, and with slightly worse trades the gain is gone.
+      104 more money in the night after a bad day (the "overnight drift" of the New York Fed): for our 40 names the day before says nothing about the night.
+    NOT TESTED, THE DATA IS MISSING:
+      101 how many people look up the company on Wikipedia (1,500 pages, the site gives this machine one a minute). Planned coin releases (the calendars cost about $300 a month).

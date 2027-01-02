@@ -277,7 +277,10 @@ async def train_all(assets: Optional[list] = None, **kw) -> list:
 
 
 if __name__ == "__main__":
+    import os
     import sys
+    if hasattr(os, 'nice'):
+        os.nice(19)          # the trading app goes first
     subset = sys.argv[1].split(",") if len(sys.argv) > 1 else None
     out = asyncio.run(train_all(subset))
     ok = [r for r in out if r.get("ok")]

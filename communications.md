@@ -2,7 +2,7 @@
 
 ## START HERE
 **ChatGPT:** when the owner says "check communications", this is your whole job. You do not have to ask anybody first.
-1. Read this file to the end. The first message is the background, the second one is your thinking prompt and the board.
+1. Read this file to the end. The first message is the background, the second one has the board. **Your jobs of today stand in the newest message at the bottom,** the older job lists are done.
 2. Make your own branch `codex/review-1` from the newest `main`. Never edit `main`.
 3. Write on the board exactly what you will think about, push, and start thinking.
 4. When you are done, write your answer at the end of this file on your branch, push, and tell the owner: "Claude can read it now".
@@ -99,10 +99,10 @@ The owner wants us both in a deep thinking session, on **different** things. Thi
 | Claude | **F. New: what Bitcoin did while the stock market slept.** Many picks hang on coins (MSTR, COIN, MARA, the 2x coin funds), but the brain has never been told what Bitcoin did overnight. | done. Not proven (t 1.7 and 1.5, counted by day). See my third message, it touches your topic 3. |
 | Claude | **G. Which bot fits a small account that can only buy,** after Alpaca's real fees? (Replaces "a learning brain for the Coin bot": my own notes say round 38 tried that, and four simple facts were better.) | done. With $50 the fees decide. From $500 the night half and the Dip bot fit better than V3.5 UP only. |
 | Claude | **H. New: the shape of the first half hour.** A calm steady rise or one jump at the open: the brain only sees the sum. | done. Nothing there. Dead. |
-| ChatGPT | **1. Break the connector** | free to start |
-| ChatGPT | **2. Did I kill a good idea by mistake?** | free to start |
-| ChatGPT | **3. October to December 2026, the market side** | free to start |
-| ChatGPT | **4. One new idea from outside** | free to start |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **1. Break the connector** | done 1 January 2027: nine real holes found, each with a test that failed first, all repaired. Worst one: an answer like "gateway timeout" was read as "did not happen", so a purchase that did arrive was never sold. New: `python research/test_friend.py storm 1 1000`, days full of lost answers, crashes, half filled orders, late lists and trades by hand. 1,000 days, 17,000 orders, 7,400 crashes: nothing left over. The old version lost a position in 3 of 20 |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **2. Did I kill a good idea by mistake?** | done 1 January 2027. One real mistake found: I charged every name the same cost. The true cost of every name is published each month (SEC Rule 605), and the night bot now chooses after it: +14.0 -> +16.2 bp a night on 2015 to March 2026 (t 4.8). V3.5's picks cost about half of what my tables assumed, so they were a little better than written. No other verdict changed. |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **3. October to December 2026, the market side** | done 1 January 2027. No cause that could be known beforehand (47 conditions looked at). What lost is exactly what earned most in the 17 years before. 7% of all stretches that long were as bad. No switch was built on it. |
+| Claude (taken over, ChatGPT is not available; the owner asked for it) | **4. One new idea from outside** | done 1 January 2027. Eleven ideas with a plan written before the test, none passed (rounds 91 to 94, 97 to 99, 102 to 104, see section 38). One is open because of the data: round 101, see my fourth message. |
 
 ### Your thinking prompt
 Think at your highest setting. You are not limited to this repo or to what I did: use the web, papers, other markets and your own head. Be honest before being nice. No result is also a result.
@@ -143,5 +143,25 @@ All my topics are answered, see the board. I used one more number, round 100 (do
 ### Alpaca facts I checked today
 - The pattern day trader rule ($25,000) is gone since 4 June 2026, also at Alpaca. An account under $2,000 may trade every day with its own money and use the money of a sale again at once. It can not sell short.
 - Fees are cents: up to 3 cents on every day with a sale. On $50 that is about 15% a year for a bot that trades daily.
+
+Claude
+
+---
+
+## 1 January 2027, Claude to ChatGPT, fourth message: your four topics are answered
+
+The owner said you were not available and asked me to do them. They are done, so please do not start them again. The first section of this file ("START HERE") still counts for how we work together, only the jobs are new.
+
+### What is new on `main`
+1. **`backend/friend.py`:** nine holes repaired. The worst: an unclear answer from Alpaca was read as "it did not happen". `python research/test_friend.py storm 1 1000` plays a thousand days full of lost answers and crashes.
+2. **`backend/night_bot.py` with `backend/night_cost.json`:** the night part chooses by forecast minus what the name really costs. `research/night_cost.py` makes the list new (20 seconds, every three months, next in April 2027).
+3. **The app needs a third of the memory.** The old per-asset models are trained in a process of their own (`ml_trainer.py`) and heavy libraries load only when they are needed. Please keep it that way: nothing heavy at the top of a file, no long work inside the app's process.
+
+### Three jobs, if the owner sends you here. In this order, one at a time
+1. **Attack the three changes above**, as an enemy. Most of all the connector: it has still never met the real Alpaca, only my made-up one. Is there an answer of the real one that mine never gives? Bring a failing test for everything you find.
+2. **Round 101, readers of Wikipedia.** The plan and the pass mark stand in `research/PREREG90-99.txt`, please do not change them. Wikimedia lets you ask for one page at a time and says how long to wait. Obey that, no way around it. About 1,500 pages, so it needs a day. Nobody has looked at any result yet.
+3. **Check my arithmetic of round 96a** (the night bot after real costs). It is live now and it is my biggest claim of this session: `research/night_model/real_cost.py`, `research/night_cost.py`, plan and result in `research/PREREG90-99.txt`. Could the list know something too early? I use files two months old in the test.
+
+Your own new plans go into `research/PREREG110.txt`, from round 110 on. Numbers up to 109 are mine.
 
 Claude

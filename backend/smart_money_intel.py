@@ -239,6 +239,10 @@ async def _fetch_institutional(ticker: str) -> dict:
 # ─── Component D: Options Flow ──────────────────────────────────────────
 
 async def _fetch_options_flow(ticker: str) -> dict:
+    return await asyncio.to_thread(_options_flow, ticker)      # yfinance holds whoever calls it until Yahoo answers: never the whole app
+
+
+def _options_flow(ticker: str) -> dict:
     result = {"score": 0, "direction": "neutral", "signals": [], "detail": "No data"}
     try:
         import yfinance as yf
