@@ -13,13 +13,32 @@ DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
 # ─── API Keys (set via Railway Variables or .env file) ───────────────────
+# The names stand in /.env.example, the values only in Railway -> Variables. Nothing here is needed to start: the free bots
+# work without a key, and open trades must be looked after in any case. So a missing key is named loudly, it stops nothing.
+KEYS = {
+    'DEEPSEEK_API_KEY': "the AI; without it V3.5 picks without reading the news, and V2 does not trade",
+    'FINNHUB_API_KEY': "the dates when companies report results",
+    'FRED_API_KEY': "interest rates and the fear index",
+    'OPENAI_API_KEY': "the spare AI, only used when DeepSeek fails",
+}
+
+
+def _key(name: str) -> str:
+    """A key pasted by hand often brings quotes, blanks or a line break with it."""
+    return os.getenv(name, "").strip().strip("\"'").strip()
+
+
+def missing_keys() -> list:
+    return [k for k in KEYS if not globals().get(k)]
+
+
 WORKER_URL = os.getenv("WORKER_URL", "https://winter-sunset-e359.azk40772corp.workers.dev")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-FRED_API_KEY = os.getenv("FRED_API_KEY", "")
+OPENAI_API_KEY = _key("OPENAI_API_KEY")
+DEEPSEEK_API_KEY = _key("DEEPSEEK_API_KEY")
+FRED_API_KEY = _key("FRED_API_KEY")
 ALPACA_KEY = os.getenv("ALPACA_KEY", "")
 ALPACA_SECRET = os.getenv("ALPACA_SECRET", "")
-FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "")
+FINNHUB_API_KEY = _key("FINNHUB_API_KEY")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 

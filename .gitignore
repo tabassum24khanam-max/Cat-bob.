@@ -1,7 +1,10 @@
 __pycache__/
 *.pyc
 *.pyo
+# real keys: never on GitHub. Only the names, in .env.example
 .env
+.env.*
+!.env.example
 *.db
 *.sqlite3
 .DS_Store

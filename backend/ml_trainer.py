@@ -276,11 +276,21 @@ async def train_all(assets: Optional[list] = None, **kw) -> list:
     return results
 
 
-if __name__ == "__main__":
+def go_last():
+    """The trading app goes first: this gets the processor only when nobody else wants it, and it is the one to be stopped when the memory runs out."""
     import os
-    import sys
     if hasattr(os, 'nice'):
-        os.nice(19)          # the trading app goes first
+        os.nice(19)
+    try:
+        with open('/proc/self/oom_score_adj', 'w') as f:
+            f.write('1000')
+    except OSError:
+        pass
+
+
+if __name__ == "__main__":
+    import sys
+    go_last()
     subset = sys.argv[1].split(",") if len(sys.argv) > 1 else None
     out = asyncio.run(train_all(subset))
     ok = [r for r in out if r.get("ok")]

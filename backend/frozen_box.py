@@ -26,6 +26,7 @@ from pathlib import Path
 import httpx
 from fastapi import Request, Response
 
+import config
 import trade_ledger
 
 FROZEN_COMMIT = "622fdd2"   # the code frozen_v2/ was copied from
@@ -36,6 +37,9 @@ PORT = int(os.environ.get("FROZEN_PORT", "8101"))
 ENABLED = os.environ.get("FROZEN_BOX", "1") != "0" and FROZEN_BACKEND.is_dir()
 
 _WANT_FILE = os.path.join(trade_ledger.STORAGE_DIR, ".frozen_wanted")
+# V2 and the app together take up to 700 MB (measured 2 January 2027). Railway's free plan has 500: there V2 would knock over every other bot, again and again.
+NEEDS = 900_000_000
+LIMITS = ['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes']     # where a server writes down how much memory it may use
 _proc: subprocess.Popen = None
 _client: httpx.AsyncClient = None
 _HOP = {"host", "content-length", "connection", "transfer-encoding", "keep-alive",
@@ -44,6 +48,7 @@ _HOP = {"host", "content-length", "connection", "transfer-encoding", "keep-alive
 
 def _frozen_env() -> dict:
     env = dict(os.environ)
+    env.update({k: getattr(config, k) for k in config.KEYS})      # cleaned: a key pasted with quotes works here too
     env["PORT"] = str(PORT)
     # Own saved state / ML models. With a /data volume (Railway) the live box owns
     # /data, so the frozen box gets its own subfolder; without one, the copy's own
@@ -81,6 +86,23 @@ def _spawn():
     print(f"🧊 frozen V2 box started (pid {_proc.pid}, port {PORT})")
 
 
+def server_mb() -> int:
+    """How much memory this server may use, in MB. 0 = no limit, or it does not say."""
+    for f in LIMITS:
+        try:
+            n = int(open(f).read())
+            return round(n / 1e6) if n < 1e12 else 0
+        except Exception:
+            pass
+    return 0
+
+
+def why_not() -> str:
+    """Why V2 can not run on this server, '' if it can."""
+    mb = server_mb()
+    return f"V2 needs a server with 1 GB of memory, this one has {mb} MB. It stays off, so it can not stop the other bots." if 0 < mb < NEEDS / 1e6 else ''
+
+
 def alive() -> bool:
     return _proc is not None and _proc.poll() is None
 
@@ -104,7 +126,7 @@ async def ensure_running(timeout: int = 90) -> bool:
     """Turn the V2 FROZEN box on (it is OFF by default to save Railway memory/CPU) and wait
     until it answers. Remembers that it is wanted, so it comes back after a server restart."""
     global _client
-    if not ENABLED:
+    if not ENABLED or why_not():
         return False
     if _client is None:
         _client = httpx.AsyncClient(base_url=f"http://127.0.0.1:{PORT}", timeout=300.0)
@@ -211,7 +233,9 @@ async def start():
         print("frozen V2 box disabled")
         return
     _client = httpx.AsyncClient(base_url=f"http://127.0.0.1:{PORT}", timeout=300.0)
-    if wanted():          # it was running when the server last stopped: bring it back
+    if why_not():
+        print(why_not())
+    elif wanted():        # it was running when the server last stopped: bring it back
         _spawn()
     else:
         print("frozen V2 box is OFF (starts when you press START COMPARISON on Home)")
