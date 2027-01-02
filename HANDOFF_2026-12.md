@@ -15,7 +15,8 @@ Read this first. The owner wants short, simple answers and real tests before any
   - `/v2o/bot`: V2 FROZEN
   - `/bot2`: BOT/HYBRID
 - **Railway Volume:** mounted at `/data` (added Dec 9). The DB, bot memory, forensic log, trade ledger and AI-usage log all live there.
-- **The app is offline since the end of December 2026** (the hosting trial ran out). The owner moves it to a new Railway account. When it is back: volume at `/data`, all bots off as before, then give the new address to the nightly check and to the trading chat (both are paused until then, they only cost the owner's credits). Start a NEW trading chat: the old one reads 350,000 tokens of its own past at every look.
+- **The app is offline since the end of December 2026**: the credit of the hosting trial ran out. Nobody broke in: no key was ever in this repo, in any version of any file (checked 2 January 2027). When it is back: volume at `/data`, all bots off as before, then give the address to the nightly check and to the trading chat (both are paused until then, they only cost the owner's credits). Start a NEW trading chat: the old one reads 350,000 tokens of its own past at every look.
+- **Putting it on a Railway account, old or new:** connect this repo. Railway reads `.env.example` and offers the four names, the owner pastes the values there and nowhere else. Add a volume with mount path `/data` by hand (no file can do that), then make the address. Home and the log name every key that is missing (`KEYS` in `backend/config.py`, test `research/test_keys.py`); the app starts without them, because the free bots need none and open trades must be looked after. `.env` and every `.env.something` stay out of git. Real values never go into code, notes or chats. If a key ever leaks: make a new one at the company and delete the old one.
 - **What the app needs (measured 1 January 2027, all bots on):** 110 to 140 MB of memory, before that 300 to 400; about 240 once somebody has asked for a prediction, until the next restart (Railway bills $10 per GB a month, $5 are in the plan). The old per-asset models (Predict page, V2) are trained after a start and then weekly in a process of their own with the lowest priority (`ml_trainer.py`, about 18 minutes), not inside the app any more: there they made the big reading of 2,776 names take 65 seconds instead of 31, just after every restart. They and pandas, yfinance, sklearn, xgboost are loaded only when somebody asks for a prediction. Keep it that way: no heavy import at the top of a file, no long work inside the app's process, and whatever loads or waits for seconds goes through `asyncio.to_thread`.
   - Check health with `GET /storage/status`. After a restart, `boots_seen_by_marker` should go up.
 - **Read-only endpoints (safe to curl):**
@@ -67,6 +68,7 @@ Read this first. The owner wants short, simple answers and real tests before any
 
 ## Tests (all offline, no AI calls)
 - `research/test_picker.py [day] [switches] [trouble] [broken] [waiting] [twins] [claude]`: V3.5's picks. 20 real days of the research must give the same picks, then whole made-up trading days through `main.py`. The parts can run side by side.
+- `research/test_keys.py`: the names of the keys are on GitHub, the values never, and the app says which one is missing.
 - `research/test_v35_offline.py`: the old AI pipeline of V3.5 (coins) with a fake AI and fake prices.
 - `research/test_votes.py`: voting power rules and a luck simulation.
 - `research/test_news.py`: the news desk on made-up feeds.

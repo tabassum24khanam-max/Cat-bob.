@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from config import BINANCE_SYMBOLS, ASSET_NAMES, WORKER_URL, ALL_ASSETS, TRADEABLE, get_asset_type, set_setting, is_configured, DEEPSEEK_CHAT_URL
+from config import BINANCE_SYMBOLS, ASSET_NAMES, WORKER_URL, ALL_ASSETS, TRADEABLE, get_asset_type, set_setting, is_configured, DEEPSEEK_CHAT_URL, KEYS, missing_keys
 from database import (init_db, get_predictions, save_prediction, update_prediction_outcome,
                       similarity_search, get_news_history, get_macro_history, DB_PATH,
                       get_accuracy_stats, update_accuracy_stats, get_upcoming_events)
@@ -1098,9 +1098,16 @@ if os.path.exists(frontend_path):
 
 # ─── Startup ────────────────────────────────────────────────────────────────
 
+def say_missing_keys() -> str:
+    """One line for every key that is not set, for the log of Railway. Names only, never a value."""
+    return '\n'.join(f"✗ MISSING in Railway -> Variables: {k} ({KEYS[k]})" for k in missing_keys())
+
+
 @app.on_event("startup")
 async def startup():
     await init_db()
+    if missing_keys():
+        print(say_missing_keys())
     # Frozen V2 box (original V3 code, own process + own book). Never let it block the live app.
     try:
         _b = trade_ledger.boot()
@@ -5672,6 +5679,13 @@ async def storage_status():
         'bot_state_saved_at': _state_save_info.get('ok_at') or None,
         'bot_state_last_error': _state_save_info.get('last_error') or None,
     })
+    gone = _out['missing_keys'] = missing_keys()
+    need, spare = [k for k in gone if k != 'OPENAI_API_KEY'], 'OPENAI_API_KEY' in gone
+    if need:
+        _out['problems'] = list(_out.get('problems') or []) + [
+            "Missing in Railway -> your service -> Variables: " + "; ".join(f"{k} ({KEYS[k]})" for k in need) + "."]
+    if spare:
+        _out['notes'] = list(_out.get('notes') or []) + [f"OPENAI_API_KEY is not set: {KEYS['OPENAI_API_KEY']}."]
     if _state_save_info.get('last_error'):
         _out['problems'] = list(_out.get('problems') or []) + [
             "The bot's memory could not be saved (" + _state_save_info['last_error'] + "). "

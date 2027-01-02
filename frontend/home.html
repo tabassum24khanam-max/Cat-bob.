@@ -46,7 +46,7 @@
   a { color:var(--blue); text-decoration:none; } .dl { display:inline-block; padding:12px 18px; border-radius:11px; background:var(--blue); color:#fff; font-weight:600; }
   #msg { color:var(--amber); font-size:14px; } #msg:empty, #warn:empty { display:none; }
   .picks td { padding:7px 0; vertical-align:top; } .picks td:last-child { white-space:nowrap; font-weight:600; } .picks .note { font-size:12px; }
-  #warn { border-color:#e8c27a; color:var(--amber); font-size:14px; }
+  #warn { border-color:#e8c27a; color:var(--amber); font-size:14px; white-space:pre-line; overflow-wrap:anywhere; }
   @media (max-width:640px) { .grid { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -265,7 +265,7 @@ async function loadExtras() {
   const [g, c, s] = await Promise.all([get('/ghosts').catch(() => null), get('/ai/cost').catch(() => null), get('/storage/status').catch(() => null)]);
   if (g) $('ghosts').innerHTML = '<table><tr><th>Copy</th><th>Trades</th><th>Wins</th><th>Avg per trade</th></tr>' + Object.values(g.ghosts).map(x => `<tr><td>${esc(x.label)}</td><td>${x.trades}</td><td>${plain(x.win_rate_real)}</td><td>${pct(x.avg_return_pct)}</td></tr>`).join('') + '</table>';
   if (c) $('cost').textContent = 'AI spend today (V3.5 and BOT / HYBRID): $' + Object.values(c.by_book || {}).reduce((a, x) => a + (x.usd || 0), 0).toFixed(3);
-  if (s) { $('warn').textContent = (s.problems || []).join(' '); $('store').textContent = (s.volume_mounted ? 'Data is saved on the server disk. ' : '') + 'Version ' + s.commit + ' · ' + location.origin; }
+  if (s) { $('warn').textContent = (s.problems || []).join('\n\n'); $('store').textContent = (s.volume_mounted ? 'Data is saved on the server disk. ' : '') + 'Version ' + s.commit + ' · ' + location.origin; }
 }
 async function loadVotes() {
   const d = await get('/votes'), row = (n, checked, right, p, cls) => `<tr><td>${n}</td><td>${checked}</td><td>${right}</td><td><span class="pill ${cls}">${p}</span></td></tr>`;

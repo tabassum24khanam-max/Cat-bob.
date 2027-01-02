@@ -26,6 +26,7 @@ from pathlib import Path
 import httpx
 from fastapi import Request, Response
 
+import config
 import trade_ledger
 
 FROZEN_COMMIT = "622fdd2"   # the code frozen_v2/ was copied from
@@ -44,6 +45,7 @@ _HOP = {"host", "content-length", "connection", "transfer-encoding", "keep-alive
 
 def _frozen_env() -> dict:
     env = dict(os.environ)
+    env.update({k: getattr(config, k) for k in config.KEYS})      # cleaned: a key pasted with quotes works here too
     env["PORT"] = str(PORT)
     # Own saved state / ML models. With a /data volume (Railway) the live box owns
     # /data, so the frozen box gets its own subfolder; without one, the copy's own
